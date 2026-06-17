@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Create | PrintBridge</title>
+    <meta name="description" content="Upload a photo and PrintBridge converts it into a print-ready 3D model. Route it to verified makers instantly.">
+    <meta property="og:title" content="Create a Commission | PrintBridge">
+    <meta property="og:description" content="Turn any photo into a 3D-printed object. Upload, generate, route to a maker — all in minutes.">
+    <meta property="og:image" content="https://printbridge.com/og-image.png">
+    <link rel="canonical" href="https://printbridge.com/create.html">
+    <link rel="icon" href="/favicon.ico">
+    <link rel="stylesheet" href="styles.css?v=10">
+  </head>
+  <body data-page="create">
+    <header class="site-header">
+      <a class="brand" href="index.html"><span class="brand-mark">PB</span><span>PrintBridge</span></a>
+      <button class="nav-toggle" type="button" aria-label="Toggle navigation" aria-expanded="false">Menu</button>
+      <nav class="nav-links" aria-label="Primary">
+        <a data-nav="home" href="index.html">Home</a><a data-nav="create" href="create.html">Create</a><a data-nav="marketplace" href="marketplace.html">Marketplace</a><a data-nav="makers" href="makers.html">Makers</a><a data-nav="pricing" href="pricing.html">Pricing</a><a data-nav="about" href="about.html">About</a>
+      </nav>
+      <button class="nav-auth" id="nav-auth-btn">Sign in</button><a class="nav-cta" href="create.html">Start a commission</a>
+    </header>
+
+    <main>
+      <section class="create-hero">
+        <div>
+          <p class="signal-label">Commission desk</p>
+          <h1>Upload a photo. We handle the rest.</h1>
+          <p class="lead">Share a reference photo and describe what you need — size, material, what it's for. Makers will review the brief and bid.</p>
+        </div>
+      </section>
+
+      <section class="studio-layout">
+        <form class="control-panel" aria-label="Commission request">
+          <div class="panel-title">
+            <span>Input</span>
+            <div>
+              <h2 id="request-title">Photo upload</h2>
+            </div>
+          </div>
+
+          <div class="mode-tabs" role="tablist" aria-label="Request type">
+            <button class="mode-tab is-active" type="button" data-mode="photo">Photo</button>
+            <button class="mode-tab" type="button" data-mode="model">Model</button>
+          </div>
+
+          <label class="upload-zone" for="file-input">
+            <input id="file-input" type="file" accept=".jpg,.jpeg,.png,.webp">
+            <span class="upload-glyph">+</span>
+            <span id="upload-label">Drop a reference photo or browse</span>
+            <small id="file-name">JPG, PNG, or WEBP</small>
+          </label>
+
+          <label class="field-label" for="idea-text">Item brief</label>
+          <textarea id="idea-text" rows="6">Mini desk sculpture based on one reference photo, smooth matte finish, stable display base.</textarea>
+
+          <div class="range-grid">
+            <label><span>Height</span><input id="size-range" type="range" min="3" max="12" value="6"><strong><span id="size-value">6</span> in</strong></label>
+            <label><span>Quantity</span><input id="quantity-range" type="range" min="1" max="8" value="1"><strong><span id="quantity-value">1</span> item</strong></label>
+          </div>
+        </form>
+
+        <section class="model-panel" aria-label="Generated model preview">
+          <div class="panel-title">
+            <span>Output</span>
+            <div>
+              <h2 id="preview-title">Awaiting worker</h2>
+            </div>
+          </div>
+          <div class="viewer-shell">
+            <canvas id="model-canvas" width="900" height="640" aria-label="3D model preview"></canvas>
+            <div class="glb-viewer" id="glb-viewer" hidden>
+              <canvas id="glb-canvas" aria-label="Interactive generated model preview"></canvas>
+              <div class="viewer-help">Drag to spin · scroll to zoom</div>
+            </div>
+            <div class="viewer-badge" id="viewer-badge">No generated model</div>
+          </div>
+          <div class="generator-strip" hidden>
+            <div><span>Engine</span><strong id="engine-status">Compute worker needed</strong></div>
+            <div><span>Mesh</span><strong id="mesh-stats">No model yet</strong></div>
+            <div><span>Print check</span><strong id="printability-status">Waiting</strong></div>
+            <div><span>Texture</span><strong id="texture-status">Waiting</strong></div>
+          </div>
+          <div class="worker-panel">
+            <label class="field-label" for="worker-url">Compute worker URL</label>
+            <input id="worker-url" type="url" value="http://127.0.0.1:8787/generate" spellcheck="false">
+            <div class="compute-presets">
+              <button class="preset-button is-selected" type="button" data-worker-url="http://127.0.0.1:8787/generate">Local Mac</button>
+              <button class="preset-button" type="button" data-worker-url="https://your-gpu-worker.example/generate">External GPU</button>
+            </div>
+            <div class="compute-options">
+              <label><span>Resolution</span><select id="resolution-select"><option value="256">Balanced</option><option value="384" selected>Detailed</option><option value="512">Heavy</option><option value="640">Ultra</option><option value="768">Max</option></select></label>
+              <label><span>Cutout</span><select id="cutout-select"><option value="rembg" selected>AI cutout</option><option value="border">Plain background</option><option value="none">Already cut out</option></select></label>
+            </div>
+            <div class="preflight-panel" id="preflight-panel" hidden></div>
+            <div class="worker-actions">
+              <button class="button button-primary" type="button" id="run-worker-button">Generate model</button>
+            </div>
+            <div class="model-links" id="model-links" aria-live="polite"></div>
+          </div>
+        </section>
+
+        <aside class="quote-panel" aria-label="Live quote and routing">
+          <div class="quote-total">$<span id="quote-total">—</span></div>
+          <p class="signal-label">Estimated cost</p>
+
+          <div class="calc-rows">
+            <div class="calc-row"><span>Material + machine time</span><span id="q-material">—</span></div>
+            <div class="calc-row"><span>Setup</span><span id="q-setup">—</span></div>
+            <div class="calc-row"><span>Cleanup labor</span><span id="q-cleanup">—</span></div>
+            <div class="calc-row discount-row" id="q-discount-row" hidden><span>Quantity discount</span><span id="q-discount" class="calc-discount">—</span></div>
+            <div class="calc-row"><span>Platform fee (12%)</span><span id="q-platform">—</span></div>
+            <div class="calc-row"><span>Shipping</span><span id="q-shipping">—</span></div>
+          </div>
+
+          <div class="q-selects">
+            <label class="field-label" for="q-cleanup-select">Cleanup needed</label>
+            <select id="q-cleanup-select" class="calc-select">
+              <option value="none">None — already print-ready</option>
+              <option value="basic" selected>Support removal</option>
+              <option value="mesh">Mesh cleanup</option>
+              <option value="sculpt">Full sculpt / repair</option>
+            </select>
+            <label class="field-label" for="q-region">Shipping to</label>
+            <select id="q-region" class="calc-select">
+              <option value="north-america">North America</option>
+              <option value="europe">Europe</option>
+              <option value="australia">Australia</option>
+              <option value="rest">Rest of world</option>
+            </select>
+          </div>
+
+          <div class="material-row">
+            <button class="material is-selected" type="button" data-material="PLA"><span class="swatch swatch-cyan"></span>PLA</button>
+            <button class="material" type="button" data-material="Resin"><span class="swatch swatch-amber"></span>Resin</button>
+            <button class="material" type="button" data-material="NylonFDM"><span class="swatch swatch-blue"></span>Nylon</button>
+          </div>
+          <button class="button button-light" type="button" id="approve-button">Approve draft</button>
+          <button class="button button-ghost" type="button" id="rotate-toggle">Pause preview</button>
+          <button class="button button-primary" type="button" id="checkout-button">Route to makers</button>
+          <p class="small-note"><strong id="order-status">Model not approved</strong><br><span id="order-name">Photo commission</span></p>
+          <p class="small-note"><span id="request-status">Draft</span></p>
+        </aside>
+      </section>
+    </main>
+
+    <footer class="site-footer"><span>PrintBridge</span><a href="marketplace.html">Marketplace</a><a href="makers.html">For makers</a><a href="pricing.html">Pricing</a></footer>
+    <script type="importmap">
+      {
+        "imports": {
+          "three": "./vendor/three/three.module.js"
+        }
+      }
+    </script>
+    <script src="config.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
+    <script src="db.js?v=4"></script>
+    <script src="auth.js?v=2"></script>
+    <script src="app.js?v=12"></script>
+  </body>
+</html>

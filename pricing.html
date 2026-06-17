@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Pricing | PrintBridge</title>
+    <meta name="description" content="Transparent, real-world pricing for 3D printing commissions. Live calculator for PLA, PETG, Resin, and Nylon with cleanup, shipping, and platform fees shown up front.">
+    <meta property="og:title" content="Pricing | PrintBridge">
+    <meta property="og:description" content="No hidden fees. Instant cost estimates for any 3D printing commission based on real service-bureau rates.">
+    <meta property="og:image" content="https://printbridge.com/og-image.png">
+    <link rel="canonical" href="https://printbridge.com/pricing.html">
+    <link rel="icon" href="/favicon.ico">
+    <link rel="stylesheet" href="styles.css?v=10">
+  </head>
+  <body data-page="pricing">
+    <header class="site-header">
+      <a class="brand" href="index.html"><span class="brand-mark">PB</span><span>PrintBridge</span></a>
+      <button class="nav-toggle" type="button" aria-label="Toggle navigation" aria-expanded="false">Menu</button>
+      <nav class="nav-links" aria-label="Primary">
+        <a data-nav="home" href="index.html">Home</a><a data-nav="create" href="create.html">Create</a><a data-nav="marketplace" href="marketplace.html">Marketplace</a><a data-nav="makers" href="makers.html">Makers</a><a data-nav="pricing" href="pricing.html">Pricing</a><a data-nav="about" href="about.html">About</a>
+      </nav>
+      <button class="nav-auth" id="nav-auth-btn">Sign in</button><a class="nav-cta" href="create.html">Start a commission</a>
+    </header>
+    <main>
+      <section class="page-hero compact-hero">
+        <p class="signal-label">Pricing</p>
+        <h1>Know what you're paying before you commit.</h1>
+        <p class="lead">We break every order into its parts — design work, printing, materials, and shipping — so there are no surprises when it's time to pay.</p>
+      </section>
+      <section class="section price-grid">
+        <article class="price-card reveal" style="--reveal-delay: 0s">
+          <p class="signal-label">Getting started</p>
+          <h2>$8–25</h2>
+          <p>We turn your photo or description into a 3D model you can review before anything is printed or paid for.</p>
+        </article>
+        <article class="price-card featured reveal" style="--reveal-delay: 0.1s">
+          <p class="signal-label">Full commission</p>
+          <h2>$45+</h2>
+          <p>A maker takes your design all the way — cleaning it up, printing it in your chosen material, and shipping it to you.</p>
+        </article>
+        <article class="price-card reveal" style="--reveal-delay: 0.2s">
+          <p class="signal-label">For makers</p>
+          <h2>10–15%</h2>
+          <p>We take a small cut when you win a job. No monthly fees, no upfront costs — just a commission when you get paid.</p>
+        </article>
+      </section>
+      <section class="section calc-section reveal">
+        <div class="calc-header">
+          <p class="signal-label">Live estimator</p>
+          <h2>Get a real-world cost breakdown.</h2>
+          <p class="lead" style="max-width:52ch">Rates sourced from US service bureaus and freelance studios. Adjust your specs and see each line item update instantly.</p>
+        </div>
+
+        <div class="calc-layout">
+          <!-- Inputs -->
+          <div class="calc-inputs">
+
+            <div class="calc-field">
+              <div class="calc-field-header">
+                <label for="calc-size">Longest dimension</label>
+                <span id="size-label" class="calc-val">10 cm</span>
+              </div>
+              <input type="range" id="calc-size" min="2" max="35" step="1" value="10" class="calc-slider">
+              <div class="calc-slider-ticks">
+                <span>2 cm</span><span>10 cm</span><span>20 cm</span><span>35 cm</span>
+              </div>
+            </div>
+
+            <div class="calc-field">
+              <div class="calc-field-header">
+                <label for="calc-qty">Quantity</label>
+              </div>
+              <input type="number" id="calc-qty" min="1" max="50" value="1" class="calc-number">
+              <p class="calc-hint">3+ = 10% off &nbsp;·&nbsp; 6+ = 15% off &nbsp;·&nbsp; 11+ = 20% off</p>
+            </div>
+
+            <div class="calc-field">
+              <label for="calc-material">Material &amp; process</label>
+              <select id="calc-material" class="calc-select">
+                <option value="PLA">PLA (FDM) — standard</option>
+                <option value="PETG">PETG (FDM) — heat-resistant</option>
+                <option value="Resin">Resin (MSLA/SLA) — high detail</option>
+                <option value="NylonFDM">Nylon (FDM) — tough</option>
+                <option value="NylonSLS">Nylon (SLS) — industrial</option>
+              </select>
+              <p id="material-note" class="calc-hint"></p>
+            </div>
+
+            <div class="calc-field" id="infill-row">
+              <label for="calc-infill">Infill density</label>
+              <select id="calc-infill" class="calc-select">
+                <option value="0.15">15% — lightweight / decorative</option>
+                <option value="0.30" selected>30% — standard</option>
+                <option value="0.50">50% — structural</option>
+                <option value="1.00">Solid — maximum strength</option>
+              </select>
+            </div>
+
+            <div class="calc-field">
+              <label for="calc-cleanup">Model cleanup</label>
+              <select id="calc-cleanup" class="calc-select">
+                <option value="none">None — file is print-ready</option>
+                <option value="basic">Support removal (~45 min)</option>
+                <option value="mesh">Mesh cleanup (~2.5 hrs)</option>
+                <option value="sculpt">Full sculpt/repair (~4.5 hrs)</option>
+              </select>
+            </div>
+
+            <div class="calc-field">
+              <label for="calc-region">Shipping destination</label>
+              <select id="calc-region" class="calc-select">
+                <option value="north-america">North America</option>
+                <option value="europe">Europe</option>
+                <option value="australia">Australia</option>
+                <option value="rest">Rest of world</option>
+              </select>
+            </div>
+
+          </div>
+
+          <!-- Breakdown -->
+          <div class="calc-breakdown">
+            <div class="calc-weight-line" id="out-weight"></div>
+
+            <div class="calc-rows">
+              <div class="calc-row">
+                <span>Material + machine time</span>
+                <span id="out-material"></span>
+              </div>
+              <div class="calc-row">
+                <span>Job setup</span>
+                <span id="out-setup"></span>
+              </div>
+              <div class="calc-row">
+                <span>Cleanup labor</span>
+                <span id="out-cleanup"></span>
+              </div>
+              <div class="calc-row discount-row" id="discount-row">
+                <span>Quantity discount</span>
+                <span id="out-discount" class="calc-discount"></span>
+              </div>
+              <div class="calc-row">
+                <span>Platform fee (12%)</span>
+                <span id="out-platform"></span>
+              </div>
+              <div class="calc-row">
+                <span>Shipping</span>
+                <span id="out-shipping"></span>
+              </div>
+            </div>
+
+            <div class="calc-total-row">
+              <span>Estimated total</span>
+              <span id="out-total" class="calc-total-num"></span>
+            </div>
+
+            <p class="calc-disclaimer">Estimate only. Final price depends on your actual mesh, complexity, and maker quote. Cleanup labor uses US studio rates ($37–41/hr).</p>
+
+            <button id="calc-cta" class="button button-primary" style="width:100%;margin-top:1rem;">Start a commission with these specs</button>
+          </div>
+        </div>
+      </section>
+
+      <section class="section split-section">
+        <div class="reveal"><p class="signal-label">Why it's broken down</p><h2>A real quote should tell you what you're actually paying for.</h2></div>
+        <div class="copy-stack reveal" style="--reveal-delay: 0.12s"><p>Some jobs are a simple print. Others need sculpting, sanding, post-processing, or multiple materials across multiple shipments. PrintBridge separates those costs so the final price never comes out of nowhere.</p></div>
+      </section>
+    </main>
+    <footer class="site-footer"><span>PrintBridge</span><a href="create.html">Create</a><a href="makers.html">For makers</a><a href="pricing.html">Pricing</a></footer>
+    <script src="config.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
+    <script src="db.js?v=4"></script>
+    <script src="auth.js?v=2"></script>
+    <script src="app.js?v=11"></script>
+    <script src="pricing.js?v=1"></script>
+  </body>
+</html>

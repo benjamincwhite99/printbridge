@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>My Account | PrintBridge</title>
+    <link rel="stylesheet" href="styles.css?v=10">
+  </head>
+  <body data-page="dashboard">
+    <header class="site-header">
+      <a class="brand" href="index.html"><span class="brand-mark">PB</span><span>PrintBridge</span></a>
+      <button class="nav-toggle" type="button" aria-label="Toggle navigation" aria-expanded="false">Menu</button>
+      <nav class="nav-links" aria-label="Primary">
+        <a data-nav="home" href="index.html">Home</a><a data-nav="create" href="create.html">Create</a><a data-nav="marketplace" href="marketplace.html">Marketplace</a><a data-nav="makers" href="makers.html">Makers</a><a data-nav="pricing" href="pricing.html">Pricing</a><a data-nav="about" href="about.html">About</a>
+      </nav>
+      <button class="nav-auth" id="nav-auth-btn">Sign in</button><a class="nav-cta" href="create.html">Start a commission</a>
+    </header>
+
+    <main>
+      <section class="page-hero compact-hero">
+        <canvas class="motion-canvas" data-scene="routes" aria-hidden="true"></canvas>
+        <p class="signal-label">My Account</p>
+        <h1>Your commissions and bids.</h1>
+        <p class="lead">Track every job you've submitted and every bid you've placed, all in one place.</p>
+      </section>
+
+      <section class="section dashboard-section">
+        <div class="dash-tabs" role="tablist">
+          <button class="dash-tab is-active" data-tab="commissions" role="tab" aria-selected="true">My Commissions</button>
+          <button class="dash-tab" data-tab="bids" role="tab" aria-selected="false">My Bids</button>
+        </div>
+
+        <!-- Buyer: jobs I've submitted -->
+        <div id="tab-commissions">
+          <div class="dash-tab-intro">
+            <p>Jobs you've routed to the marketplace. Expand any job to review bids and accept a maker.</p>
+          </div>
+          <p class="dash-loading" id="commissions-loading">Loading your commissions…</p>
+          <p class="dash-empty" id="commissions-empty" hidden>
+            You haven't submitted any commissions yet.
+            <a href="create.html" class="dash-empty-link">Start one now →</a>
+          </p>
+          <div class="dash-grid" id="commissions-grid" role="list" aria-label="My commissions"></div>
+        </div>
+
+        <!-- Maker: bids I've placed -->
+        <div id="tab-bids" hidden>
+          <div class="dash-tab-intro">
+            <p>Bids you've placed on marketplace jobs. You'll be notified when a buyer accepts your bid.</p>
+          </div>
+          <p class="dash-loading" id="bids-loading">Loading your bids…</p>
+          <p class="dash-empty" id="bids-empty" hidden>
+            You haven't placed any bids yet.
+            <a href="marketplace.html" class="dash-empty-link">Browse open jobs →</a>
+          </p>
+          <div class="dash-grid" id="bids-grid" role="list" aria-label="My bids"></div>
+        </div>
+      </section>
+    </main>
+
+    <div class="pb-toast" id="pb-toast" aria-live="polite"></div>
+
+    <footer class="site-footer">
+      <div class="footer-inner">
+        <a class="brand" href="index.html"><span class="brand-mark">PB</span><span>PrintBridge</span></a>
+        <nav class="footer-links" aria-label="Footer">
+          <a href="marketplace.html">Marketplace</a>
+          <a href="makers.html">For Makers</a>
+          <a href="pricing.html">Pricing</a>
+          <a href="about.html">About</a>
+        </nav>
+        <p class="footer-copy">&copy; 2026 PrintBridge</p>
+      </div>
+    </footer>
+
+    <script src="config.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
+    <script src="db.js?v=4"></script>
+    <script src="auth.js?v=2"></script>
+    <script src="app.js?v=11"></script>
+    <script src="dashboard.js?v=1"></script>
+  </body>
+</html>

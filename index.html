@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>PrintBridge | Custom 3D print commissioning</title>
+    <meta name="description" content="Commission custom 3D prints from photos or model files. AI drafting, human cleanup, maker matching, and shipping.">
+    <link rel="stylesheet" href="styles.css?v=10">
+  </head>
+  <body data-page="home">
+    <header class="site-header">
+      <a class="brand" href="index.html" aria-label="PrintBridge home"><span class="brand-mark">PB</span><span>PrintBridge</span></a>
+      <button class="nav-toggle" type="button" aria-label="Toggle navigation" aria-expanded="false">Menu</button>
+      <nav class="nav-links" aria-label="Primary">
+        <a data-nav="home" href="index.html">Home</a>
+        <a data-nav="create" href="create.html">Create</a>
+        <a data-nav="marketplace" href="marketplace.html">Marketplace</a>
+        <a data-nav="makers" href="makers.html">Makers</a>
+        <a data-nav="pricing" href="pricing.html">Pricing</a>
+        <a data-nav="about" href="about.html">About</a>
+      </nav>
+      <button class="nav-auth" id="nav-auth-btn">Sign in</button><a class="nav-cta" href="create.html">Start a commission</a>
+    </header>
+
+    <main>
+      <section class="hero hero-home">
+        <canvas class="motion-canvas" data-scene="network" aria-hidden="true"></canvas>
+        <div class="hero-grid">
+          <div class="hero-copy-block">
+            <p class="signal-label">Custom 3D printing</p>
+            <h1>Bridging the gap from photo to print.</h1>
+            <p class="lead">Upload a photo or describe what you need. We match you with makers who draft, print, and ship it — no technical knowledge required.</p>
+            <div class="hero-actions">
+              <a class="button button-primary" href="create.html">Start a commission</a>
+              <a class="button button-ghost" href="marketplace.html">See network</a>
+            </div>
+          </div>
+          <figure class="hero-media" aria-label="Reference image becoming a printed object">
+            <img src="assets/hero-print-studio.png" alt="3D printer producing a small sculpture from a reference photo and model preview">
+            <figcaption>
+              <span>Photo</span>
+              <span>Mesh review</span>
+              <span>Maker quote</span>
+              <span>Ship</span>
+            </figcaption>
+          </figure>
+        </div>
+      </section>
+
+      <section class="section thesis-section">
+        <div class="thesis-copy reveal">
+          <h2>You have an idea. We handle everything between that and a finished object at your door.</h2>
+          <p>Most people who want something 3D printed don't know where to start — you need a model file, someone to check it prints correctly, a printer that can handle it, and then someone to actually ship it. PrintBridge handles all of that in one place.</p>
+          <p>We use AI to turn your photo or description into a first draft, then real makers take it the rest of the way — refining the model, printing it, and getting it to you.</p>
+        </div>
+        <div class="thesis-ledger reveal" style="--reveal-delay: 0.12s" aria-label="Who PrintBridge is for">
+          <div><span>Buyers</span><p>Share a photo or describe what you want. Get a quote and track your order from first draft to front door.</p></div>
+          <div><span>Modelers</span><p>Earn money turning AI drafts into print-ready files. Pick jobs that match your skills and availability.</p></div>
+          <div><span>Print shops</span><p>Receive jobs that are already designed and ready to print, with the buyer's budget, timeline, and shipping details attached.</p></div>
+        </div>
+      </section>
+
+      <section class="section pipeline-section">
+        <div class="section-heading reveal">
+          <h2>Four steps from photo to finished object.</h2>
+        </div>
+        <div class="pipeline">
+          <article class="pipeline-step reveal" style="--reveal-delay: 0s">
+            <span>1</span>
+            <h3>Start with a photo.</h3>
+            <p>Snap a photo or upload one. Tell us the size, material, and what it's for — that's all we need.</p>
+          </article>
+          <article class="pipeline-step reveal" style="--reveal-delay: 0.09s">
+            <span>2</span>
+            <h3>We generate a 3D model draft.</h3>
+            <p>Our system creates a first-draft 3D model from your input. You can preview it before anything goes to a maker.</p>
+          </article>
+          <article class="pipeline-step reveal" style="--reveal-delay: 0.18s">
+            <span>3</span>
+            <h3>A real modeler cleans it up.</h3>
+            <p>Professional modelers review the draft, fix any issues, and make sure the file is ready to print correctly.</p>
+          </article>
+          <article class="pipeline-step reveal" style="--reveal-delay: 0.27s">
+            <span>4</span>
+            <h3>A print shop makes and ships it.</h3>
+            <p>A verified print shop takes the final file, prints it in the material you chose, and ships it straight to you.</p>
+          </article>
+        </div>
+      </section>
+
+      <section class="section proof-band reveal">
+        <div>
+          <h2>Takes about 60 seconds to submit your first commission.</h2>
+          <p>Upload a photo or describe what you want — we'll draft a 3D model and match you with makers who can build it.</p>
+        </div>
+        <a class="button button-light" href="create.html">Start a commission</a>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <span>PrintBridge</span>
+      <a href="create.html">Create</a>
+      <a href="makers.html">For makers</a>
+      <a href="pricing.html">Pricing</a>
+    </footer>
+
+    <script src="config.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
+    <script src="db.js?v=4"></script>
+    <script src="auth.js?v=2"></script>
+    <script src="app.js?v=11"></script>
+  </body>
+</html>
