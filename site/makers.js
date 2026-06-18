@@ -111,7 +111,7 @@ async function loadProfile() {
     .getMakerProfile(user?.id || null);
   if (data) return data;
   // local fallback
-  try { return JSON.parse(localStorage.getItem("pb_maker") || "null"); } catch { return null; }
+  try { return JSON.parse(localStorage.getItem("fc_maker") || "null"); } catch { return null; }
 }
 
 async function saveProfile(p) {
@@ -125,7 +125,7 @@ async function saveProfile(p) {
 function loadJobs() {
   const jobs = [...SEED_JOBS];
   try {
-    const stored = JSON.parse(localStorage.getItem("pb_jobs") || "[]");
+    const stored = JSON.parse(localStorage.getItem("fc_jobs") || "[]");
     return [...stored, ...jobs];
   } catch { return jobs; }
 }

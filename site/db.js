@@ -1,6 +1,6 @@
-// PrintBridge DB layer — wraps Supabase; falls back to localStorage when unconfigured.
+// FotosCraft DB layer — wraps Supabase; falls back to localStorage when unconfigured.
 
-const _cfg = window.PB_CONFIG || {};
+const _cfg = window.FC_CONFIG || {};
 const _hasSupabase = !!(
   _cfg.supabaseUrl &&
   _cfg.supabaseKey &&
@@ -11,7 +11,7 @@ let _client = null;
 if (_hasSupabase) {
   _client = window.supabase.createClient(_cfg.supabaseUrl, _cfg.supabaseKey);
 } else {
-  console.warn("[PrintBridge] Supabase not configured — running in localStorage fallback mode.");
+  console.warn("[FotosCraft] Supabase not configured — running in localStorage fallback mode.");
 }
 
 // ── Seed jobs (fallback only — real data lives in Supabase) ──────────────────
@@ -29,19 +29,19 @@ const SEED_JOBS = [
 // ── Local helpers (fallback) ─────────────────────────────────────────────────
 
 function _localJobs() {
-  try { return JSON.parse(localStorage.getItem("pb_jobs") || "[]"); } catch { return []; }
+  try { return JSON.parse(localStorage.getItem("fc_jobs") || "[]"); } catch { return []; }
 }
 
 function _localSaveJobs(jobs) {
-  try { localStorage.setItem("pb_jobs", JSON.stringify(jobs)); } catch {}
+  try { localStorage.setItem("fc_jobs", JSON.stringify(jobs)); } catch {}
 }
 
 function _localProfile() {
-  try { return JSON.parse(localStorage.getItem("pb_maker") || "null"); } catch { return null; }
+  try { return JSON.parse(localStorage.getItem("fc_maker") || "null"); } catch { return null; }
 }
 
 function _localSaveProfile(p) {
-  try { localStorage.setItem("pb_maker", JSON.stringify(p)); } catch {}
+  try { localStorage.setItem("fc_maker", JSON.stringify(p)); } catch {}
 }
 
 function _applyFilters(jobs, { status, material, sort } = {}) {

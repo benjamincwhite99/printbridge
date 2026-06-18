@@ -1,4 +1,4 @@
-// PrintBridge Auth — wraps Supabase Auth; no-ops gracefully when DB not configured.
+// FotosCraft Auth — wraps Supabase Auth; no-ops gracefully when DB not configured.
 
 const auth = (() => {
   const client = window.db?._client || null;
@@ -87,7 +87,7 @@ const auth = (() => {
     modal.innerHTML = `
       <button class="auth-close" id="auth-close" aria-label="Close">&#x2715;</button>
       <p class="signal-label" style="margin-bottom:0.5rem">Account</p>
-      <h2 style="margin:0 0 1.5rem;font-size:1.3rem;">Sign in to PrintBridge</h2>
+      <h2 style="margin:0 0 1.5rem;font-size:1.3rem;">Sign in to FotosCraft</h2>
 
       <div class="auth-tabs" role="tablist">
         <button class="auth-tab is-active" data-tab="signin" role="tab" aria-selected="true">Sign in</button>
@@ -110,7 +110,7 @@ const auth = (() => {
       </form>
 
       <p class="auth-note" id="auth-note">
-        New to PrintBridge? <button class="auth-link" data-tab="signup">Create an account</button>
+        New to FotosCraft? <button class="auth-link" data-tab="signup">Create an account</button>
       </p>
     `;
 
@@ -134,7 +134,7 @@ const auth = (() => {
         if (tab === "signin") {
           submit.textContent = "Sign in";
           pwInput.autocomplete = "current-password";
-          note.innerHTML = `New to PrintBridge? <button class="auth-link" data-tab="signup">Create an account</button>`;
+          note.innerHTML = `New to FotosCraft? <button class="auth-link" data-tab="signup">Create an account</button>`;
         } else {
           submit.textContent = "Create account";
           pwInput.autocomplete = "new-password";

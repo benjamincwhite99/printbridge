@@ -743,7 +743,7 @@ function initCreatePage() {
     const job = {
       id,
       title,
-      description: brief || "Custom commission routed from PrintBridge.",
+      description: brief || "Custom commission routed from FotosCraft.",
       status,
       price_min:    budget ? Math.round(budget * 0.85) : null,
       price_max:    budget ? Math.round(budget * 1.15) : null,
@@ -763,9 +763,9 @@ function initCreatePage() {
       const { error } = await (window.db || { insertJob: async () => ({ error: null }) }).insertJob(job);
       if (error) {
         try {
-          const stored = JSON.parse(localStorage.getItem("pb_jobs") || "[]");
+          const stored = JSON.parse(localStorage.getItem("fc_jobs") || "[]");
           stored.unshift(job);
-          localStorage.setItem("pb_jobs", JSON.stringify(stored));
+          localStorage.setItem("fc_jobs", JSON.stringify(stored));
         } catch {}
       }
 

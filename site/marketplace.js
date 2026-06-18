@@ -153,7 +153,7 @@ async function loadJobs() {
     // Pure fallback if db module not loaded
     jobs = [...SEED_JOBS];
     try {
-      const stored = JSON.parse(localStorage.getItem("pb_jobs") || "[]");
+      const stored = JSON.parse(localStorage.getItem("fc_jobs") || "[]");
       jobs = [...stored, ...jobs];
     } catch {}
   }

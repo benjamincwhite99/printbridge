@@ -1,7 +1,7 @@
-// PrintBridge — Supabase config
+// FotosCraft — Supabase config
 // After creating your project at supabase.com, paste your credentials here.
 // Never commit this file with real keys.
-window.PB_CONFIG = {
+window.FC_CONFIG = {
   supabaseUrl: "https://upzezsbapkcdpaezrmox.supabase.co",
   supabaseKey: "sb_publishable_KWlZK6EhgFzWKk4FAPpBoA_Mh97vFH3",
   // Fill in after creating your Stripe account → Developers → API keys

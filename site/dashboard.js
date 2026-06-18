@@ -1,4 +1,4 @@
-// PrintBridge dashboard — My Commissions (buyer) + My Bids (maker)
+// FotosCraft dashboard — My Commissions (buyer) + My Bids (maker)
 
 const STATUS_LABEL = {
   needs_quote:    "Needs quote",
@@ -107,7 +107,7 @@ function closeAcceptModal() {
 // ── Stripe checkout ───────────────────────────────────────────────────────────
 
 async function startCheckout(job, bid) {
-  const cfg = window.PB_CONFIG || {};
+  const cfg = window.FC_CONFIG || {};
   const fnUrl = `${cfg.supabaseUrl}/functions/v1/create-checkout-session`;
 
   const session = await window.db._client.auth.getSession();
@@ -303,7 +303,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         .single()
         .then(({ data }) => {
           if (!data?.accepted_bid_id) return;
-          const cfg = window.PB_CONFIG || {};
+          const cfg = window.FC_CONFIG || {};
           return fetch(`${cfg.supabaseUrl}/functions/v1/notify-bid-accepted`, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
