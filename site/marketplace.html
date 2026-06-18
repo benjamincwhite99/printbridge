@@ -9,12 +9,14 @@
     <meta property="og:description" content="Open 3D printing jobs for modelers and print shops. Filter by material, status, and price — then place your bid.">
     <meta property="og:image" content="https://fotoscraft.com/og-image.png">
     <link rel="canonical" href="https://fotoscraft.com/marketplace.html">
-    <link rel="icon" href="/favicon.ico">
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+    <link rel="icon" href="/favicon-32.png" sizes="32x32" type="image/png">
+    <link rel="icon" href="/favicon-16.png" sizes="16x16" type="image/png">
     <link rel="stylesheet" href="styles.css?v=10">
   </head>
   <body data-page="marketplace">
     <header class="site-header">
-      <a class="brand" href="index.html"><span class="brand-mark">FC</span><span>FotosCraft</span></a>
+      <a class="brand" href="index.html" aria-label="FotosCraft home"><img src="assets/logo-horizontal.svg" alt="FotosCraft" height="32" class="brand-logo"></a>
       <button class="nav-toggle" type="button" aria-label="Toggle navigation" aria-expanded="false">Menu</button>
       <nav class="nav-links" aria-label="Primary">
         <a data-nav="home" href="index.html">Home</a><a data-nav="create" href="create.html">Create</a><a data-nav="marketplace" href="marketplace.html">Marketplace</a><a data-nav="makers" href="makers.html">Makers</a><a data-nav="pricing" href="pricing.html">Pricing</a><a data-nav="about" href="about.html">About</a>
@@ -63,7 +65,7 @@
       </section>
     </main>
 
-    <footer class="site-footer"><span>FotosCraft</span><a href="create.html">Create</a><a href="makers.html">For makers</a><a href="pricing.html">Pricing</a></footer>
+    <footer class="site-footer"><img src="assets/logo-wordmark.svg" alt="FotosCraft" height="18" class="footer-wordmark"><a href="create.html">Create</a><a href="makers.html">For makers</a><a href="pricing.html">Pricing</a></footer>
 
     <!-- Detail overlay -->
     <div class="detail-overlay" id="detail-overlay" aria-hidden="true"></div>
@@ -173,5 +175,34 @@
     <script src="auth.js?v=2"></script>
     <script src="app.js?v=11"></script>
     <script type="module" src="marketplace.js?v=1"></script>
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "ItemList",
+    "name": "Open 3D Printing Commissions",
+    "description": "Browse open commissions from buyers who need 3D models designed, printed, and shipped.",
+    "url": "https://fotoscraft.com/marketplace.html",
+    "itemListElement": [
+      {
+        "@type": "ListItem",
+        "position": 1,
+        "name": "Model cleanup jobs",
+        "description": "Commissions that need a modeler to repair, refine, or prepare an AI-generated mesh for printing."
+      },
+      {
+        "@type": "ListItem",
+        "position": 2,
+        "name": "Print-ready jobs",
+        "description": "Commissions with a finalized model file ready for a print shop to produce and ship."
+      },
+      {
+        "@type": "ListItem",
+        "position": 3,
+        "name": "Quote-needed jobs",
+        "description": "Commissions where buyers need a maker to assess complexity and submit a price."
+      }
+    ]
+  }
+  </script>
   </body>
 </html>

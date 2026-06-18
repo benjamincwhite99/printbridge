@@ -3,13 +3,27 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>FotosCraft | Custom 3D print commissioning</title>
-    <meta name="description" content="Commission custom 3D prints from photos or model files. AI drafting, human cleanup, maker matching, and shipping.">
+    <title>FotosCraft — Custom 3D Print Commissioning from Any Photo</title>
+    <meta name="description" content="Upload a photo, get a 3D model draft, then real makers print and ship it. FotosCraft is the marketplace connecting buyers with modelers and print shops.">
+    <meta property="og:type" content="website">
+    <meta property="og:title" content="FotosCraft — Custom 3D Print Commissioning from Any Photo">
+    <meta property="og:description" content="Upload a photo, get a 3D model draft, then real makers print and ship it. No technical knowledge needed.">
+    <meta property="og:image" content="https://fotoscraft.com/og-image.png">
+    <meta property="og:url" content="https://fotoscraft.com/">
+    <meta property="og:site_name" content="FotosCraft">
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="FotosCraft — Custom 3D Print Commissioning from Any Photo">
+    <meta name="twitter:description" content="Upload a photo, get a 3D model draft, then real makers print and ship it.">
+    <meta name="twitter:image" content="https://fotoscraft.com/og-image.png">
+    <link rel="canonical" href="https://fotoscraft.com/">
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+    <link rel="icon" href="/favicon-32.png" sizes="32x32" type="image/png">
+    <link rel="icon" href="/favicon-16.png" sizes="16x16" type="image/png">
     <link rel="stylesheet" href="styles.css?v=10">
   </head>
   <body data-page="home">
     <header class="site-header">
-      <a class="brand" href="index.html" aria-label="FotosCraft home"><span class="brand-mark">FC</span><span>FotosCraft</span></a>
+      <a class="brand" href="index.html" aria-label="FotosCraft home"><img src="assets/logo-horizontal.svg" alt="FotosCraft" height="32" class="brand-logo"></a>
       <button class="nav-toggle" type="button" aria-label="Toggle navigation" aria-expanded="false">Menu</button>
       <nav class="nav-links" aria-label="Primary">
         <a data-nav="home" href="index.html">Home</a>
@@ -36,7 +50,7 @@
             </div>
           </div>
           <figure class="hero-media" aria-label="Reference image becoming a printed object">
-            <img src="assets/hero-print-studio.png" alt="3D printer producing a small sculpture from a reference photo and model preview">
+            <img src="assets/hero-print-studio.png" alt="3D printer producing a small sculpture from a reference photo and model preview" width="1672" height="941" loading="eager" fetchpriority="high">
             <figcaption>
               <span>Photo</span>
               <span>Mesh review</span>
@@ -98,7 +112,7 @@
     </main>
 
     <footer class="site-footer">
-      <span>FotosCraft</span>
+      <img src="assets/logo-wordmark.svg" alt="FotosCraft" height="18" class="footer-wordmark">
       <a href="create.html">Create</a>
       <a href="makers.html">For makers</a>
       <a href="pricing.html">Pricing</a>
@@ -109,5 +123,38 @@
     <script src="db.js?v=4"></script>
     <script src="auth.js?v=2"></script>
     <script src="app.js?v=11"></script>
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "WebSite",
+        "@id": "https://fotoscraft.com/#website",
+        "url": "https://fotoscraft.com/",
+        "name": "FotosCraft",
+        "description": "Custom 3D print commissioning marketplace. Upload a photo, get a model, get it printed.",
+        "potentialAction": {
+          "@type": "SearchAction",
+          "target": {
+            "@type": "EntryPoint",
+            "urlTemplate": "https://fotoscraft.com/marketplace.html?q={search_term_string}"
+          },
+          "query-input": "required name=search_term_string"
+        }
+      },
+      {
+        "@type": "Organization",
+        "@id": "https://fotoscraft.com/#organization",
+        "name": "FotosCraft",
+        "url": "https://fotoscraft.com/",
+        "logo": {
+          "@type": "ImageObject",
+          "url": "https://fotoscraft.com/og-image.png"
+        },
+        "description": "Marketplace connecting buyers who want custom 3D printed objects with professional modelers and print shops."
+      }
+    ]
+  }
+  </script>
   </body>
 </html>

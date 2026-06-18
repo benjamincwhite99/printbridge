@@ -9,12 +9,14 @@
     <meta property="og:description" content="No hidden fees. Instant cost estimates for any 3D printing commission based on real service-bureau rates.">
     <meta property="og:image" content="https://fotoscraft.com/og-image.png">
     <link rel="canonical" href="https://fotoscraft.com/pricing.html">
-    <link rel="icon" href="/favicon.ico">
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+    <link rel="icon" href="/favicon-32.png" sizes="32x32" type="image/png">
+    <link rel="icon" href="/favicon-16.png" sizes="16x16" type="image/png">
     <link rel="stylesheet" href="styles.css?v=10">
   </head>
   <body data-page="pricing">
     <header class="site-header">
-      <a class="brand" href="index.html"><span class="brand-mark">FC</span><span>FotosCraft</span></a>
+      <a class="brand" href="index.html" aria-label="FotosCraft home"><img src="assets/logo-horizontal.svg" alt="FotosCraft" height="32" class="brand-logo"></a>
       <button class="nav-toggle" type="button" aria-label="Toggle navigation" aria-expanded="false">Menu</button>
       <nav class="nav-links" aria-label="Primary">
         <a data-nav="home" href="index.html">Home</a><a data-nav="create" href="create.html">Create</a><a data-nav="marketplace" href="marketplace.html">Marketplace</a><a data-nav="makers" href="makers.html">Makers</a><a data-nav="pricing" href="pricing.html">Pricing</a><a data-nav="about" href="about.html">About</a>
@@ -166,12 +168,52 @@
         <div class="copy-stack reveal" style="--reveal-delay: 0.12s"><p>Some jobs are a simple print. Others need sculpting, sanding, post-processing, or multiple materials across multiple shipments. FotosCraft separates those costs so the final price never comes out of nowhere.</p></div>
       </section>
     </main>
-    <footer class="site-footer"><span>FotosCraft</span><a href="create.html">Create</a><a href="makers.html">For makers</a><a href="pricing.html">Pricing</a></footer>
+    <footer class="site-footer"><img src="assets/logo-wordmark.svg" alt="FotosCraft" height="18" class="footer-wordmark"><a href="create.html">Create</a><a href="makers.html">For makers</a><a href="pricing.html">Pricing</a></footer>
     <script src="config.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
     <script src="db.js?v=4"></script>
     <script src="auth.js?v=2"></script>
     <script src="app.js?v=11"></script>
     <script src="pricing.js?v=1"></script>
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    "mainEntity": [
+      {
+        "@type": "Question",
+        "name": "How much does a 3D printing commission cost on FotosCraft?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Getting started costs $8–25 to turn your photo or description into a reviewable 3D model. A full commission — model cleanup, printing, and shipping — starts at $45 and varies by size, material, and complexity."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "What materials can I order 3D prints in?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "FotosCraft makers support PLA (FDM, standard), PETG (FDM, heat-resistant), Resin (MSLA/SLA, high detail), Nylon FDM (tough), and Nylon SLS (industrial). You select your material when submitting a commission."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "Does FotosCraft charge a monthly fee for makers?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "No monthly fees. FotosCraft takes a commission only when a maker wins a job. There is no upfront cost to register or bid."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "How are prices broken down?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Every order shows separate line items: material and machine time, job setup, cleanup labor, platform fee, and shipping. You see the itemized breakdown before you pay."
+        }
+      }
+    ]
+  }
+  </script>
   </body>
 </html>
