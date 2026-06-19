@@ -152,7 +152,7 @@ const db = {
     if (!_client || !userId) return { data: [], error: null };
     const result = await _client
       .from("bids")
-      .select("*, jobs!bids_job_id_fkey(id, title, status, accepted_bid_id)")
+      .select("*, jobs!bids_job_id_fkey(id, title, status, accepted_bid_id, file_url)")
       .eq("bidder_id", userId)
       .order("created_at", { ascending: false });
     if (result.error) console.warn("[db] getBidsByBidder:", result.error.message);
@@ -169,6 +169,26 @@ const db = {
       .single();
     if (result.error) console.warn("[db] acceptBid:", result.error.message);
     return result;
+  },
+
+  async updateJobStatus(jobId, status) {
+    if (!_client) return { error: { message: "DB not configured" } };
+    const result = await _client
+      .from("jobs")
+      .update({ status })
+      .eq("id", jobId)
+      .select()
+      .single();
+    if (result.error) console.warn("[db] updateJobStatus:", result.error.message);
+    return result;
+  },
+
+  async uploadJobFile(userId, jobId, fileBlob, filename) {
+    if (!_client) throw new Error("DB not configured");
+    const path = `${userId}/${jobId}/${filename}`;
+    const { error } = await _client.storage.from("job-files").upload(path, fileBlob, { upsert: true });
+    if (error) throw error;
+    return _client.storage.from("job-files").getPublicUrl(path).data.publicUrl;
   },
 
   // Expose raw client for auth.js

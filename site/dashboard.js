@@ -1,11 +1,12 @@
 // FotosCraft dashboard — My Commissions (buyer) + My Bids (maker)
 
 const STATUS_LABEL = {
-  needs_quote:    "Needs quote",
-  needs_cleanup:  "Needs cleanup",
-  ready_to_print: "Ready to print",
-  routing:        "Routing",
+  needs_quote:    "Awaiting quotes",
+  needs_cleanup:  "Needs modeling",
+  ready_to_print: "Print-ready",
+  routing:        "Open for bids",
   in_progress:    "In progress",
+  delivered:      "Delivered",
   complete:       "Complete",
 };
 
@@ -15,6 +16,7 @@ const STATUS_CLASS = {
   ready_to_print: "ready",
   routing:        "routing",
   in_progress:    "active",
+  delivered:      "delivered",
   complete:       "done",
 };
 
@@ -187,9 +189,14 @@ function buildJobCard(job) {
   const sl = STATUS_LABEL[job.status] || job.status;
   const bids = job.bids || [];
   const bidCount = bids.length;
+  const isDelivered = job.status === "delivered";
 
   const card = document.createElement("article");
   card.className = "dash-job-card";
+
+  const confirmBtn = isDelivered
+    ? `<button class="button button-primary dash-confirm-btn" style="margin-top:0.75rem">Confirm delivery &amp; close job</button>`
+    : "";
 
   card.innerHTML = `
     <div class="dash-job-header">
@@ -203,6 +210,7 @@ function buildJobCard(job) {
         <span>${job.timeline_days ? `${job.timeline_days}d timeline` : ""}</span>
         ${(job.materials || []).map((m) => `<span class="dash-chip">${m}</span>`).join("")}
       </div>
+      ${confirmBtn}
       <button class="dash-expand-btn" aria-expanded="false">
         ${bidCount} bid${bidCount !== 1 ? "s" : ""} <span class="dash-expand-arrow">▾</span>
       </button>
@@ -215,6 +223,25 @@ function buildJobCard(job) {
       <div class="dash-bids-list"></div>
     </div>
   `;
+
+  if (isDelivered) {
+    card.querySelector(".dash-confirm-btn").addEventListener("click", async (e) => {
+      const btn = e.currentTarget;
+      btn.disabled = true;
+      btn.textContent = "Closing job…";
+      const { error } = await window.db.updateJobStatus(job.id, "complete");
+      if (error) {
+        btn.disabled = false;
+        btn.textContent = "Confirm delivery & close job";
+        showToast("Could not update status — please try again.");
+      } else {
+        btn.remove();
+        card.querySelector(".job-status").textContent = STATUS_LABEL.complete;
+        card.querySelector(".job-status").className = `job-status ${STATUS_CLASS.complete}`;
+        showToast("Job marked complete. Thanks for using FotosCraft!");
+      }
+    });
+  }
 
   const expandBtn = card.querySelector(".dash-expand-btn");
   const panel = card.querySelector(".dash-bids-panel");
@@ -241,9 +268,21 @@ function buildMakerBidCard(bid) {
   const sc = STATUS_CLASS[job.status] || "";
   const sl = STATUS_LABEL[job.status] || (job.status || "");
   const isAccepted = job.accepted_bid_id === bid.id;
+  const canDeliver = isAccepted && job.status === "in_progress";
+  const fileUrl = job.file_url || null;
 
   const card = document.createElement("article");
   card.className = "dash-job-card";
+
+  const downloadBtn = isAccepted && fileUrl
+    ? `<a href="${fileUrl}" download class="button button-ghost dash-file-btn">Download print files</a>`
+    : isAccepted
+      ? `<p class="dash-no-file">Contact buyer for print files.</p>`
+      : "";
+
+  const deliverBtn = canDeliver
+    ? `<button class="button button-ghost dash-deliver-btn">Mark as delivered</button>`
+    : "";
 
   card.innerHTML = `
     <div class="dash-job-header">
@@ -259,8 +298,28 @@ function buildMakerBidCard(bid) {
         ${bid.specialty ? `<span class="dash-chip">${{ model: "Modeler", print: "Print shop", studio: "Studio" }[bid.specialty] || bid.specialty}</span>` : ""}
       </div>
       ${bid.note ? `<p class="dash-bid-note-display">"${bid.note}"</p>` : ""}
+      ${downloadBtn}
+      ${deliverBtn}
     </div>
   `;
+
+  if (canDeliver) {
+    card.querySelector(".dash-deliver-btn").addEventListener("click", async (e) => {
+      const btn = e.currentTarget;
+      btn.disabled = true;
+      btn.textContent = "Saving…";
+      const { error } = await window.db.updateJobStatus(job.id, "delivered");
+      if (error) {
+        btn.disabled = false;
+        btn.textContent = "Mark as delivered";
+        showToast("Could not update status — please try again.");
+      } else {
+        btn.textContent = "Delivered ✓";
+        card.querySelector(".job-status").textContent = STATUS_LABEL.delivered;
+        card.querySelector(".job-status").className = `job-status ${STATUS_CLASS.delivered}`;
+      }
+    });
+  }
 
   return card;
 }
@@ -298,7 +357,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     if (jobId && window.db?._client) {
       window.db._client
         .from("jobs")
-        .select("accepted_bid_id")
+        .select("accepted_bid_id, file_url")
         .eq("id", jobId)
         .single()
         .then(({ data }) => {
@@ -307,7 +366,7 @@ document.addEventListener("DOMContentLoaded", async () => {
           return fetch(`${cfg.supabaseUrl}/functions/v1/notify-bid-accepted`, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ jobId, bidId: data.accepted_bid_id }),
+            body: JSON.stringify({ jobId, bidId: data.accepted_bid_id, fileUrl: data.file_url || null }),
           });
         })
         .catch(() => {});

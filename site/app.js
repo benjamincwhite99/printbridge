@@ -270,6 +270,8 @@ function initCreatePage() {
   let workerPreviewImage = null;
   let modelViewerPromise = null;
   let modelViewer = null;
+  let currentStlUrl = null;       // STL URL returned by the local worker
+  let currentUploadedFile = null; // File object from model-mode upload
 
   function setMode(mode) {
     currentMode = mode;
@@ -568,6 +570,8 @@ function initCreatePage() {
         stl: resolveWorkerAssetUrl(result.print_ready_stl_url || result.stl_url, endpoint),
         preview: resolveWorkerAssetUrl(result.preview_url, endpoint)
       };
+      currentStlUrl = urls.stl || null;
+      currentUploadedFile = null; // worker output takes precedence over any uploaded file
       refs.requestStatus.textContent = "Generated";
       refs.viewerBadge.textContent = "Worker output ready";
       if (refs.engineStatus) refs.engineStatus.textContent = result.engine || "Compute worker";
@@ -611,6 +615,8 @@ function initCreatePage() {
 
     if (currentMode === "photo" || file.type.startsWith("image/")) {
       currentImageFile = file;
+      currentStlUrl = null;       // new photo resets any previous worker output
+      currentUploadedFile = null;
       hideGlbPreview();
       previewState = "waiting";
       refs.requestStatus.textContent = "Photo ready";
@@ -619,6 +625,8 @@ function initCreatePage() {
       refs.modelLinks.textContent = "Image loaded. Generate with the local worker or external compute.";
     } else {
       // Model file uploaded in model mode — load GLB in viewer, show badge for other formats
+      currentUploadedFile = file;
+      currentStlUrl = null;
       refs.requestStatus.textContent = "Uploaded";
       refs.orderStatus.textContent = "Model uploaded";
       refs.orderName.textContent = "Uploaded model print";
@@ -760,6 +768,25 @@ function initCreatePage() {
 
     const doRoute = async () => {
       job.owner_id = window.auth?.getUser()?.id || null;
+
+      // Upload the print file to Supabase Storage so the maker can download it after acceptance
+      if (window.db?._client && job.owner_id) {
+        try {
+          if (currentStlUrl) {
+            const res = await fetch(currentStlUrl);
+            if (res.ok) {
+              const blob = await res.blob();
+              job.file_url = await window.db.uploadJobFile(job.owner_id, id, blob, "model.stl");
+            }
+          } else if (currentUploadedFile) {
+            const ext = currentUploadedFile.name.split(".").pop().toLowerCase() || "bin";
+            job.file_url = await window.db.uploadJobFile(job.owner_id, id, currentUploadedFile, `model.${ext}`);
+          }
+        } catch (uploadErr) {
+          console.warn("[create] File upload failed, submitting without file:", uploadErr);
+        }
+      }
+
       const { error } = await (window.db || { insertJob: async () => ({ error: null }) }).insertJob(job);
       if (error) {
         try {

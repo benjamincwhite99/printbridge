@@ -1458,6 +1458,39 @@ input[type="range"] {
   background: #ede9fe;
 }
 
+.job-status.active {
+  color: #065f46;
+  background: #d1fae5;
+}
+
+.job-status.delivered {
+  color: #1e40af;
+  background: #dbeafe;
+}
+
+.job-status.done {
+  color: #374151;
+  background: #f3f4f6;
+}
+
+/* ── Maker bid card: file download + delivery actions ──── */
+.dash-file-btn {
+  display: inline-block;
+  margin-top: 0.75rem;
+  font-size: 0.85rem;
+}
+
+.dash-no-file {
+  margin-top: 0.75rem;
+  font-size: 0.82rem;
+  color: var(--color-muted);
+}
+
+.dash-deliver-btn {
+  margin-top: 0.5rem;
+  font-size: 0.85rem;
+}
+
 /* ── Marketplace filter bar ────────────────────────────── */
 .marketplace-section {
   padding-top: clamp(1.5rem, 3vw, 2.5rem);
