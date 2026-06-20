@@ -1279,7 +1279,7 @@ input[type="range"] {
   .maker-grid,
   .price-grid,
   .trust-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .job-card.large-card {
@@ -1384,10 +1384,15 @@ input[type="range"] {
     min-height: 300px;
   }
 
-  .viewer-shell,
+  .viewer-shell {
+    aspect-ratio: auto;
+    width: 100%;
+    min-height: 260px;
+  }
+
   .glb-viewer,
   .glb-viewer canvas {
-    min-height: 300px;
+    min-height: 260px;
   }
 
   .hero-actions,
