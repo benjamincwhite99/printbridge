@@ -1,0 +1,4 @@
+# Real credentials — never commit; keep a config.example.js as reference
+site/config.js
+.DS_Store
+node_modules/

@@ -111,7 +111,7 @@ async function loadProfile() {
     .getMakerProfile(user?.id || null);
   if (data) return data;
   // local fallback
-  try { return JSON.parse(localStorage.getItem("fc_maker") || "null"); } catch { return null; }
+  try { return JSON.parse(localStorage.getItem("pb_maker") || "null"); } catch { return null; }
 }
 
 async function saveProfile(p) {
@@ -125,7 +125,7 @@ async function saveProfile(p) {
 function loadJobs() {
   const jobs = [...SEED_JOBS];
   try {
-    const stored = JSON.parse(localStorage.getItem("fc_jobs") || "[]");
+    const stored = JSON.parse(localStorage.getItem("pb_jobs") || "[]");
     return [...stored, ...jobs];
   } catch { return jobs; }
 }
@@ -201,10 +201,18 @@ function daysAgo(iso) {
   return `${d} days ago`;
 }
 
+function safeText(str) {
+  const d = document.createElement("div");
+  d.textContent = String(str ?? "");
+  return d.innerHTML;
+}
+
 function makerJobCard(job, profile) {
   const bid = suggestBid(job, profile);
   const sc = STATUS_CLASS[job.status] || "";
   const sl = STATUS_LABEL[job.status] || job.status;
+  const complexity = job.complexity || "moderate";
+  const complexityLabel = complexity.charAt(0).toUpperCase() + complexity.slice(1);
 
   const el = document.createElement("article");
   el.className = "maker-job-card";
@@ -214,20 +222,20 @@ function makerJobCard(job, profile) {
       <div class="job-status${sc ? " " + sc : ""}">${sl}</div>
       <span class="maker-card-age">${daysAgo(job.created_at)}</span>
     </div>
-    <h3 class="maker-card-title">${job.title}</h3>
-    <p class="maker-card-desc">${job.description}</p>
+    <h3 class="maker-card-title">${safeText(job.title)}</h3>
+    <p class="maker-card-desc">${safeText(job.description)}</p>
     <div class="maker-card-chips">
-      <span>${job.complexity.charAt(0).toUpperCase() + job.complexity.slice(1)}</span>
-      <span>${job.timeline_days}d timeline</span>
-      ${job.materials.map((m) => `<span>${m}</span>`).join("")}
-      <span>${job.region}</span>
+      <span>${safeText(complexityLabel)}</span>
+      <span>${safeText(String(job.timeline_days))}d timeline</span>
+      ${(job.materials || []).map((m) => `<span>${safeText(m)}</span>`).join("")}
+      <span>${safeText(job.region)}</span>
     </div>
     <div class="maker-bid-row">
       <div class="maker-bid-suggest">
         <span class="maker-bid-label">Suggested bid</span>
         <span class="maker-bid-range">$${bid.low}–$${bid.high}</span>
       </div>
-      <a href="marketplace.html?highlight=${job.id}" class="button button-primary maker-bid-btn">Bid on this</a>
+      <a href="marketplace.html?highlight=${encodeURIComponent(job.id)}" class="button button-primary maker-bid-btn">Bid on this</a>
     </div>
   `;
 

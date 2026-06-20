@@ -1,10 +1,25 @@
-// FotosCraft dashboard — My Commissions (buyer) + My Bids (maker)
+// PrintBridge dashboard — My Commissions (buyer) + My Bids (maker)
+
+// Escape user-supplied strings before injecting into innerHTML
+function safeText(str) {
+  const d = document.createElement("div");
+  d.textContent = String(str ?? "");
+  return d.innerHTML;
+}
+
+// Validate a URL is https before using in href — prevents javascript: injection
+function safeUrl(str) {
+  try {
+    const u = new URL(String(str ?? ""));
+    return u.protocol === "https:" ? u.href : "#";
+  } catch { return "#"; }
+}
 
 const STATUS_LABEL = {
-  needs_quote:    "Awaiting quotes",
-  needs_cleanup:  "Needs modeling",
-  ready_to_print: "Print-ready",
-  routing:        "Open for bids",
+  needs_quote:    "Needs quote",
+  needs_cleanup:  "Needs cleanup",
+  ready_to_print: "Ready to print",
+  routing:        "Routing",
   in_progress:    "In progress",
   delivered:      "Delivered",
   complete:       "Complete",
@@ -16,7 +31,7 @@ const STATUS_CLASS = {
   ready_to_print: "ready",
   routing:        "routing",
   in_progress:    "active",
-  delivered:      "delivered",
+  delivered:      "done",
   complete:       "done",
 };
 
@@ -60,13 +75,13 @@ function openAcceptModal({ job, bid, onConfirm }) {
 
   modal.innerHTML = `
     <p class="signal-label" style="margin-bottom:0.5rem">Accept bid</p>
-    <h2 class="accept-title">Hire ${makerLabel}?</h2>
+    <h2 class="accept-title">Hire ${safeText(makerLabel)}?</h2>
     <div class="accept-details">
-      <div class="accept-row"><span>Commission</span><strong>${job.title}</strong></div>
-      <div class="accept-row"><span>Maker</span><strong>${makerLabel}</strong></div>
-      <div class="accept-row"><span>Price</span><strong>$${bid.price}</strong></div>
-      <div class="accept-row"><span>Timeline</span><strong>${bid.days_estimate} day${bid.days_estimate !== 1 ? "s" : ""}</strong></div>
-      ${bid.note ? `<div class="accept-row accept-note"><span>Note</span><span>${bid.note}</span></div>` : ""}
+      <div class="accept-row"><span>Commission</span><strong>${safeText(job.title)}</strong></div>
+      <div class="accept-row"><span>Maker</span><strong>${safeText(makerLabel)}</strong></div>
+      <div class="accept-row"><span>Price</span><strong>$${safeText(String(bid.price))}</strong></div>
+      <div class="accept-row"><span>Timeline</span><strong>${safeText(String(bid.days_estimate))} day${bid.days_estimate !== 1 ? "s" : ""}</strong></div>
+      ${bid.note ? `<div class="accept-row accept-note"><span>Note</span><span>${safeText(bid.note)}</span></div>` : ""}
     </div>
     <p class="accept-info">Accepting locks in this maker and starts the payment process. You'll be taken to a secure checkout page.</p>
     <div class="accept-actions">
@@ -109,26 +124,21 @@ function closeAcceptModal() {
 // ── Stripe checkout ───────────────────────────────────────────────────────────
 
 async function startCheckout(job, bid) {
-  const cfg = window.FC_CONFIG || {};
+  const cfg = window.PB_CONFIG || {};
   const fnUrl = `${cfg.supabaseUrl}/functions/v1/create-checkout-session`;
 
   const session = await window.db._client.auth.getSession();
   const token = session.data?.session?.access_token;
+  if (!token) throw new Error("Not signed in — please reload and try again.");
 
+  // Send only jobId + bidId — price and other fields are fetched server-side
   const res = await fetch(fnUrl, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      Authorization: `Bearer ${token}`,
     },
-    body: JSON.stringify({
-      jobId: job.id,
-      bidId: bid.id,
-      bidderId: bid.bidder_id,
-      price: bid.price,
-      jobTitle: job.title,
-      makerName: bid.bidder_name,
-    }),
+    body: JSON.stringify({ jobId: job.id, bidId: bid.id }),
   });
 
   if (!res.ok) {
@@ -139,8 +149,9 @@ async function startCheckout(job, bid) {
   const { url } = await res.json();
   if (!url) throw new Error("No checkout URL returned");
 
-  // Accept the bid in DB first, then redirect
-  await window.db.acceptBid(job.id, bid.id, bid.bidder_id);
+  // Lock the bid in DB before redirecting to Stripe
+  const { error: acceptErr } = await window.db.acceptBid(job.id, bid.id, bid.bidder_id);
+  if (acceptErr) throw new Error("Could not confirm bid — please try again.");
   window.location.href = url;
 }
 
@@ -160,12 +171,12 @@ function buildBidRow(bid, job, isOwner) {
 
   row.innerHTML = `
     <div class="dash-bid-meta">
-      <span class="dash-bid-maker">${bid.bidder_name}</span>
-      ${specialty ? `<span class="dash-bid-specialty">${specialty}</span>` : ""}
+      <span class="dash-bid-maker">${safeText(bid.bidder_name)}</span>
+      ${specialty ? `<span class="dash-bid-specialty">${safeText(specialty)}</span>` : ""}
     </div>
-    <div class="dash-bid-price">$${bid.price}</div>
-    <div class="dash-bid-days">${bid.days_estimate}d</div>
-    ${bid.note ? `<div class="dash-bid-note">${bid.note}</div>` : ""}
+    <div class="dash-bid-price">$${safeText(String(bid.price))}</div>
+    <div class="dash-bid-days">${safeText(String(bid.days_estimate))}d</div>
+    ${bid.note ? `<div class="dash-bid-note">${safeText(bid.note)}</div>` : ""}
     <div class="dash-bid-actions">${acceptedBadge}${acceptBtn}</div>
   `;
 
@@ -189,13 +200,12 @@ function buildJobCard(job) {
   const sl = STATUS_LABEL[job.status] || job.status;
   const bids = job.bids || [];
   const bidCount = bids.length;
-  const isDelivered = job.status === "delivered";
 
   const card = document.createElement("article");
   card.className = "dash-job-card";
 
-  const confirmBtn = isDelivered
-    ? `<button class="button button-primary dash-confirm-btn" style="margin-top:0.75rem">Confirm delivery &amp; close job</button>`
+  const confirmBtn = job.status === "delivered"
+    ? `<button class="button button-primary dash-confirm-delivery-btn" style="margin-top:0.75rem">Confirm delivery &amp; close job</button>`
     : "";
 
   card.innerHTML = `
@@ -204,11 +214,11 @@ function buildJobCard(job) {
         <span class="job-status${sc ? " " + sc : ""}">${sl}</span>
         <span class="dash-job-date">${fmtDate(job.created_at)}</span>
       </div>
-      <h3 class="dash-job-title">${job.title}</h3>
+      <h3 class="dash-job-title">${safeText(job.title)}</h3>
       <div class="dash-job-meta">
         <span>${fmtPrice(job.price_min, job.price_max)}</span>
         <span>${job.timeline_days ? `${job.timeline_days}d timeline` : ""}</span>
-        ${(job.materials || []).map((m) => `<span class="dash-chip">${m}</span>`).join("")}
+        ${(job.materials || []).map((m) => `<span class="dash-chip">${safeText(m)}</span>`).join("")}
       </div>
       ${confirmBtn}
       <button class="dash-expand-btn" aria-expanded="false">
@@ -223,25 +233,6 @@ function buildJobCard(job) {
       <div class="dash-bids-list"></div>
     </div>
   `;
-
-  if (isDelivered) {
-    card.querySelector(".dash-confirm-btn").addEventListener("click", async (e) => {
-      const btn = e.currentTarget;
-      btn.disabled = true;
-      btn.textContent = "Closing job…";
-      const { error } = await window.db.updateJobStatus(job.id, "complete");
-      if (error) {
-        btn.disabled = false;
-        btn.textContent = "Confirm delivery & close job";
-        showToast("Could not update status — please try again.");
-      } else {
-        btn.remove();
-        card.querySelector(".job-status").textContent = STATUS_LABEL.complete;
-        card.querySelector(".job-status").className = `job-status ${STATUS_CLASS.complete}`;
-        showToast("Job marked complete. Thanks for using FotosCraft!");
-      }
-    });
-  }
 
   const expandBtn = card.querySelector(".dash-expand-btn");
   const panel = card.querySelector(".dash-bids-panel");
@@ -258,6 +249,26 @@ function buildJobCard(job) {
     }
   });
 
+  if (job.status === "delivered") {
+    card.querySelector(".dash-confirm-delivery-btn")?.addEventListener("click", async (e) => {
+      const btn = e.currentTarget;
+      btn.disabled = true;
+      btn.textContent = "Closing job…";
+      const { error } = await window.db.updateJobStatus(job.id, "complete");
+      if (error) {
+        btn.disabled = false;
+        btn.textContent = "Confirm delivery & close job";
+        showToast("Error — please try again");
+      } else {
+        btn.remove();
+        const badge = card.querySelector(".job-status");
+        badge.textContent = STATUS_LABEL.complete;
+        badge.className = `job-status ${STATUS_CLASS.complete}`;
+        showToast("Job complete! Thank you for using FotosCraft.");
+      }
+    });
+  }
+
   return card;
 }
 
@@ -268,21 +279,22 @@ function buildMakerBidCard(bid) {
   const sc = STATUS_CLASS[job.status] || "";
   const sl = STATUS_LABEL[job.status] || (job.status || "");
   const isAccepted = job.accepted_bid_id === bid.id;
-  const canDeliver = isAccepted && job.status === "in_progress";
-  const fileUrl = job.file_url || null;
+  const specialtyMap = { model: "Modeler", print: "Print shop", studio: "Studio" };
+  const specialtyLabel = bid.specialty ? (specialtyMap[bid.specialty] || bid.specialty) : "";
+
+  // Delivery action elements (only shown when this bid is the accepted one)
+  const downloadBtn = isAccepted && job.file_url
+    ? `<a href="${safeUrl(job.file_url)}" class="button button-ghost dash-download-btn" target="_blank" rel="noreferrer noopener" style="margin-top:0.75rem;display:inline-block">Download print files</a>`
+    : "";
+  const markDeliveredBtn = isAccepted && job.status === "in_progress"
+    ? `<button class="button button-primary dash-mark-delivered-btn" style="margin-top:0.75rem">Mark as delivered</button>`
+    : "";
+  const awaitingLabel = isAccepted && job.status === "delivered"
+    ? `<p class="dash-bid-note-display" style="margin-top:0.75rem">Awaiting buyer confirmation</p>`
+    : "";
 
   const card = document.createElement("article");
   card.className = "dash-job-card";
-
-  const downloadBtn = isAccepted && fileUrl
-    ? `<a href="${fileUrl}" download class="button button-ghost dash-file-btn">Download print files</a>`
-    : isAccepted
-      ? `<p class="dash-no-file">Contact buyer for print files.</p>`
-      : "";
-
-  const deliverBtn = canDeliver
-    ? `<button class="button button-ghost dash-deliver-btn">Mark as delivered</button>`
-    : "";
 
   card.innerHTML = `
     <div class="dash-job-header">
@@ -291,32 +303,37 @@ function buildMakerBidCard(bid) {
         ${isAccepted ? `<span class="dash-accepted-badge">Your bid accepted</span>` : ""}
         <span class="dash-job-date">${fmtDate(bid.created_at)}</span>
       </div>
-      <h3 class="dash-job-title">${job.title || "Commission"}</h3>
+      <h3 class="dash-job-title">${safeText(job.title || "Commission")}</h3>
       <div class="dash-job-meta">
-        <span>Your bid: <strong>$${bid.price}</strong></span>
-        <span>${bid.days_estimate}d timeline</span>
-        ${bid.specialty ? `<span class="dash-chip">${{ model: "Modeler", print: "Print shop", studio: "Studio" }[bid.specialty] || bid.specialty}</span>` : ""}
+        <span>Your bid: <strong>$${safeText(String(bid.price))}</strong></span>
+        <span>${safeText(String(bid.days_estimate))}d timeline</span>
+        ${bid.specialty ? `<span class="dash-chip">${safeText(specialtyLabel)}</span>` : ""}
       </div>
-      ${bid.note ? `<p class="dash-bid-note-display">"${bid.note}"</p>` : ""}
-      ${downloadBtn}
-      ${deliverBtn}
+      ${bid.note ? `<p class="dash-bid-note-display">"${safeText(bid.note)}"</p>` : ""}
+      ${downloadBtn}${markDeliveredBtn}${awaitingLabel}
     </div>
   `;
 
-  if (canDeliver) {
-    card.querySelector(".dash-deliver-btn").addEventListener("click", async (e) => {
+  if (isAccepted && job.status === "in_progress") {
+    card.querySelector(".dash-mark-delivered-btn")?.addEventListener("click", async (e) => {
       const btn = e.currentTarget;
       btn.disabled = true;
-      btn.textContent = "Saving…";
+      btn.textContent = "Marking…";
       const { error } = await window.db.updateJobStatus(job.id, "delivered");
       if (error) {
         btn.disabled = false;
         btn.textContent = "Mark as delivered";
-        showToast("Could not update status — please try again.");
+        showToast("Error — please try again");
       } else {
-        btn.textContent = "Delivered ✓";
-        card.querySelector(".job-status").textContent = STATUS_LABEL.delivered;
-        card.querySelector(".job-status").className = `job-status ${STATUS_CLASS.delivered}`;
+        btn.replaceWith(Object.assign(document.createElement("p"), {
+          className: "dash-bid-note-display",
+          style: "margin-top:0.75rem",
+          textContent: "Awaiting buyer confirmation",
+        }));
+        const badge = card.querySelector(".job-status");
+        badge.textContent = STATUS_LABEL.delivered;
+        badge.className = `job-status ${STATUS_CLASS.delivered}`;
+        showToast("Job marked as delivered. Awaiting buyer confirmation.");
       }
     });
   }
@@ -351,26 +368,8 @@ document.addEventListener("DOMContentLoaded", async () => {
   // Check for payment success redirect
   const params = new URLSearchParams(location.search);
   if (params.get("payment") === "success") {
+    // Maker notification is sent by the Stripe webhook (stripe-webhook edge function)
     showToast("Payment confirmed! Your commission is now in progress.");
-    // Fire maker notification (best-effort; Stripe webhooks are the production path)
-    const jobId = params.get("job");
-    if (jobId && window.db?._client) {
-      window.db._client
-        .from("jobs")
-        .select("accepted_bid_id, file_url")
-        .eq("id", jobId)
-        .single()
-        .then(({ data }) => {
-          if (!data?.accepted_bid_id) return;
-          const cfg = window.FC_CONFIG || {};
-          return fetch(`${cfg.supabaseUrl}/functions/v1/notify-bid-accepted`, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ jobId, bidId: data.accepted_bid_id, fileUrl: data.file_url || null }),
-          });
-        })
-        .catch(() => {});
-    }
     history.replaceState({}, "", location.pathname);
   }
 

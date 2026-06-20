@@ -153,7 +153,7 @@ async function loadJobs() {
     // Pure fallback if db module not loaded
     jobs = [...SEED_JOBS];
     try {
-      const stored = JSON.parse(localStorage.getItem("fc_jobs") || "[]");
+      const stored = JSON.parse(localStorage.getItem("pb_jobs") || "[]");
       jobs = [...stored, ...jobs];
     } catch {}
   }
@@ -188,6 +188,12 @@ function daysAgo(iso) {
   return `${diff} days ago`;
 }
 
+function safeText(str) {
+  const d = document.createElement("div");
+  d.textContent = String(str ?? "");
+  return d.innerHTML;
+}
+
 function jobCard(job) {
   const el = document.createElement("article");
   el.className = "job-card";
@@ -195,19 +201,18 @@ function jobCard(job) {
 
   const sc = STATUS_CLASS[job.status] || "";
   const sl = STATUS_LABEL[job.status] || job.status;
-  const desc = job.description.length > 100
-    ? job.description.slice(0, 100) + "..."
-    : job.description;
+  const rawDesc = job.description || "";
+  const desc = rawDesc.length > 100 ? rawDesc.slice(0, 100) + "..." : rawDesc;
 
   el.innerHTML = `
     <div class="job-status${sc ? " " + sc : ""}">${sl}</div>
-    <h3 class="job-card-title">${job.title}</h3>
-    <p>${desc}</p>
+    <h3 class="job-card-title">${safeText(job.title)}</h3>
+    <p>${safeText(desc)}</p>
     <div class="job-meta">
       <span>${priceLabel(job)}</span>
-      <span>${job.bids} bid${job.bids !== 1 ? "s" : ""}</span>
-      <span>${job.timeline_days}d</span>
-      ${job.materials.map((m) => `<span>${m}</span>`).join("")}
+      <span>${safeText(String(job.bids ?? job.bids_count ?? 0))} bid${(job.bids ?? job.bids_count ?? 0) !== 1 ? "s" : ""}</span>
+      <span>${safeText(String(job.timeline_days))}d</span>
+      ${(job.materials || []).map((m) => `<span>${safeText(m)}</span>`).join("")}
     </div>
     <button class="job-view-btn">View details</button>
   `;
