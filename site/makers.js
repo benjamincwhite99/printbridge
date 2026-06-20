@@ -23,7 +23,10 @@ async function saveProfile(p) {
   const row = { ...p, id: user?.id || undefined };
   const { error } = await (window.db || { upsertMakerProfile: async () => ({ error: null }) })
     .upsertMakerProfile(row);
-  if (error) console.warn("[makers] saveProfile:", error.message);
+  if (error) {
+    console.warn("[makers] saveProfile:", error.message);
+    if (typeof showToast === "function") showToast("Couldn't save profile to cloud — please try again.");
+  }
 }
 
 function loadJobs() {

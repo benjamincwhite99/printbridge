@@ -787,6 +787,7 @@ function initCreatePage() {
     else               status = "needs_quote";
 
     const brief    = refs.ideaText.value.trim();
+    if (!brief && !hasModel) { showToast("Please describe your commission or upload a model."); return; }
     const size     = Number(refs.sizeRange.value);
     const qty      = Number(refs.quantityRange.value);
     const matLabel = { PLA: "PLA", Resin: "Resin", NylonFDM: "Nylon" }[selectedMaterial] || "PLA";

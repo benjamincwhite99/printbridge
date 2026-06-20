@@ -157,7 +157,7 @@ function populateDetail(job) {
   panel.querySelector(".detail-job-title").textContent = job.title;
   panel.querySelector(".detail-job-desc").textContent = job.description;
   panel.querySelector(".detail-price").textContent = priceLabel(job);
-  panel.querySelector(".detail-bids").textContent = `${job.bids} bid${job.bids !== 1 ? "s" : ""}`;
+  panel.querySelector(".detail-bids").textContent = `${job.bids_count} bid${job.bids_count !== 1 ? "s" : ""}`;
   panel.querySelector(".detail-timeline").textContent = `${job.timeline_days} days`;
   panel.querySelector(".detail-materials").textContent = job.materials.join(", ");
   panel.querySelector(".detail-complexity").textContent =

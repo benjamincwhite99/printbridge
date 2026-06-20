@@ -3,6 +3,22 @@
 
 -- ── 1. Bid validation constraints ─────────────────────────────────────────────
 
+-- Clean up legacy test bids that would violate the new constraints.
+-- Safe: these are zero-price or zero-day rows that were never valid orders.
+DELETE FROM bids WHERE price IS NULL OR price <= 0;
+DELETE FROM bids WHERE days_estimate IS NULL OR days_estimate <= 0;
+
+-- Remove duplicate bids (keep the earliest per job+bidder pair)
+DELETE FROM bids
+WHERE id IN (
+  SELECT id FROM (
+    SELECT id,
+           ROW_NUMBER() OVER (PARTITION BY job_id, bidder_id ORDER BY created_at ASC) AS rn
+    FROM bids
+  ) sub
+  WHERE rn > 1
+);
+
 ALTER TABLE bids DROP CONSTRAINT IF EXISTS bids_price_positive;
 ALTER TABLE bids ADD CONSTRAINT bids_price_positive CHECK (price > 0);
 

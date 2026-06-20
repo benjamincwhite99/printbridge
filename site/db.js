@@ -1,6 +1,6 @@
 // PrintBridge DB layer — wraps Supabase; falls back to localStorage when unconfigured.
 
-const _cfg = window.PB_CONFIG || {};
+const _cfg = window.FC_CONFIG || {};
 const _hasSupabase = !!(
   _cfg.supabaseUrl &&
   _cfg.supabaseKey &&
@@ -184,6 +184,14 @@ const db = {
       .single();
     if (result.error) console.warn("[db] updateJobStatus:", result.error.message);
     return result;
+  },
+
+  async uploadJobFile(userId, jobId, file, filename) {
+    if (!_client) return null;
+    const path = `${userId}/${jobId}/${filename}`;
+    const { error } = await _client.storage.from("job-files").upload(path, file, { upsert: true });
+    if (error) { console.warn("[db] uploadJobFile:", error.message); return null; }
+    return _client.storage.from("job-files").getPublicUrl(path).data.publicUrl;
   },
 
   // Expose raw client for auth.js
