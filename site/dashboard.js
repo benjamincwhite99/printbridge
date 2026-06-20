@@ -1,39 +1,5 @@
 // PrintBridge dashboard — My Commissions (buyer) + My Bids (maker)
-
-// Escape user-supplied strings before injecting into innerHTML
-function safeText(str) {
-  const d = document.createElement("div");
-  d.textContent = String(str ?? "");
-  return d.innerHTML;
-}
-
-// Validate a URL is https before using in href — prevents javascript: injection
-function safeUrl(str) {
-  try {
-    const u = new URL(String(str ?? ""));
-    return u.protocol === "https:" ? u.href : "#";
-  } catch { return "#"; }
-}
-
-const STATUS_LABEL = {
-  needs_quote:    "Needs quote",
-  needs_cleanup:  "Needs cleanup",
-  ready_to_print: "Ready to print",
-  routing:        "Routing",
-  in_progress:    "In progress",
-  delivered:      "Delivered",
-  complete:       "Complete",
-};
-
-const STATUS_CLASS = {
-  needs_quote:    "quote",
-  needs_cleanup:  "",
-  ready_to_print: "ready",
-  routing:        "routing",
-  in_progress:    "active",
-  delivered:      "done",
-  complete:       "done",
-};
+// safeText, safeUrl, STATUS_LABEL, STATUS_CLASS, showToast defined in app.js
 
 function fmtDate(iso) {
   const d = new Date(iso);
@@ -354,13 +320,6 @@ function switchTab(tab) {
 
 // ── Toast ─────────────────────────────────────────────────────────────────────
 
-function showToast(msg) {
-  const t = document.getElementById("pb-toast");
-  if (!t) return;
-  t.textContent = msg;
-  t.classList.add("is-visible");
-  setTimeout(() => t.classList.remove("is-visible"), 3500);
-}
 
 // ── Init ──────────────────────────────────────────────────────────────────────
 

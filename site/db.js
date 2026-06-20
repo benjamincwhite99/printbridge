@@ -54,6 +54,8 @@ function _applyFilters(jobs, { status, material, sort } = {}) {
   return list;
 }
 
+window.SEED_JOBS = SEED_JOBS;
+
 // ── Public API ───────────────────────────────────────────────────────────────
 
 const db = {

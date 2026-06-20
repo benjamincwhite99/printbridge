@@ -20,7 +20,57 @@ const modes = {
 const $ = (selector) => document.querySelector(selector);
 const $$ = (selector) => [...document.querySelectorAll(selector)];
 
-// Pricing constants (aligned with pricing.js)
+// ── Shared utils (used by dashboard.js, marketplace.js, makers.js) ────────────
+
+function safeText(str) {
+  const d = document.createElement("div");
+  d.textContent = String(str ?? "");
+  return d.innerHTML;
+}
+
+function safeUrl(str) {
+  try {
+    const u = new URL(String(str ?? ""));
+    return u.protocol === "https:" ? u.href : "#";
+  } catch { return "#"; }
+}
+
+function daysAgo(iso) {
+  const d = Math.floor((Date.now() - new Date(iso)) / 86400000);
+  if (d === 0) return "Today";
+  if (d === 1) return "1 day ago";
+  return `${d} days ago`;
+}
+
+function showToast(msg) {
+  const toast = document.getElementById("pb-toast");
+  if (!toast) return;
+  toast.textContent = msg;
+  toast.classList.add("is-visible");
+  setTimeout(() => toast.classList.remove("is-visible"), 2800);
+}
+
+const STATUS_LABEL = {
+  needs_cleanup:  "Needs cleanup",
+  ready_to_print: "Ready to print",
+  needs_quote:    "Needs quote",
+  routing:        "Routing to makers",
+  in_progress:    "In progress",
+  delivered:      "Delivered",
+  complete:       "Complete",
+};
+
+const STATUS_CLASS = {
+  needs_cleanup:  "",
+  ready_to_print: "ready",
+  needs_quote:    "quote",
+  routing:        "routing",
+  in_progress:    "done",
+  delivered:      "done",
+  complete:       "done",
+};
+
+// ── Pricing constants (aligned with pricing.js) ───────────────────────────────
 const MATERIAL_PRICING = {
   PLA:      { density: 1.24, rate_per_g: 0.10, setup: 6,  fdm: true  },
   Resin:    { density: 1.10, rate_per_g: 0.42, setup: 15, fdm: false },

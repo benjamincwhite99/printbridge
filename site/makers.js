@@ -1,100 +1,4 @@
-// Seed jobs (same source as marketplace.js — kept local to avoid cross-page module deps)
-const SEED_JOBS = [
-  {
-    id: "pb-001",
-    title: "Custom desk figure from reference photo",
-    description: "6 inch matte resin gift print. Cleanup required around hands, robe folds, and base stability.",
-    status: "needs_cleanup",
-    price_min: 180, price_max: 260,
-    bids: 3, timeline_days: 7,
-    materials: ["Resin"], complexity: "complex", region: "North America",
-    created_at: "2026-06-13T14:00:00Z",
-  },
-  {
-    id: "pb-002",
-    title: "Replacement bracket — nylon tough",
-    description: "Two copies of an existing structural bracket. Orientation review for optimal layer strength.",
-    status: "ready_to_print",
-    price_min: 38, price_max: 52,
-    bids: 1, timeline_days: 3,
-    materials: ["Nylon", "PETG"], complexity: "simple", region: "North America",
-    created_at: "2026-06-14T09:20:00Z",
-  },
-  {
-    id: "pb-003",
-    title: "Cosplay badge set — 5 pieces",
-    description: "Five badge pieces with paint-ready surface. Multi-material: resin for detail, PLA for backing.",
-    status: "needs_quote",
-    price_min: null, price_max: null,
-    bids: 0, timeline_days: 14,
-    materials: ["Resin", "PLA"], complexity: "moderate", region: "North America",
-    created_at: "2026-06-14T11:45:00Z",
-  },
-  {
-    id: "pb-004",
-    title: "Miniature terrain tiles — 24 hex pieces",
-    description: "24 interlocking hex terrain tiles for tabletop gaming. 60mm diameter. No supports required.",
-    status: "ready_to_print",
-    price_min: 95, price_max: 130,
-    bids: 4, timeline_days: 10,
-    materials: ["PLA"], complexity: "simple", region: "Europe",
-    created_at: "2026-06-12T16:00:00Z",
-  },
-  {
-    id: "pb-005",
-    title: "Corporate award trophy — 8 inch",
-    description: "Trophy with embossed logo. Needs base stability check and logo topology cleanup from AI draft.",
-    status: "needs_cleanup",
-    price_min: 75, price_max: 120,
-    bids: 2, timeline_days: 5,
-    materials: ["Resin", "PLA"], complexity: "moderate", region: "North America",
-    created_at: "2026-06-13T10:30:00Z",
-  },
-  {
-    id: "pb-006",
-    title: "Prototype enclosure — Raspberry Pi 4",
-    description: "FDM enclosure with custom port cutouts and passive ventilation. Two-part snap-fit design.",
-    status: "ready_to_print",
-    price_min: 28, price_max: 42,
-    bids: 2, timeline_days: 4,
-    materials: ["PETG"], complexity: "simple", region: "North America",
-    created_at: "2026-06-14T13:15:00Z",
-  },
-  {
-    id: "pb-007",
-    title: "Jewelry mold set — 4 ring designs",
-    description: "Four rings for lost-wax casting. 18mm inner diameter. Surface must be smooth enough for burnout.",
-    status: "needs_quote",
-    price_min: null, price_max: null,
-    bids: 1, timeline_days: 7,
-    materials: ["Resin"], complexity: "complex", region: "Europe",
-    created_at: "2026-06-13T08:00:00Z",
-  },
-  {
-    id: "pb-008",
-    title: "Architectural model — building facade 1:100",
-    description: "1:100 scale residential facade. Support-free orientation review. Two colour variants required.",
-    status: "routing",
-    price_min: 220, price_max: 380,
-    bids: 5, timeline_days: 12,
-    materials: ["PLA", "PETG"], complexity: "complex", region: "North America",
-    created_at: "2026-06-11T14:30:00Z",
-  },
-];
-
-const STATUS_LABEL = {
-  needs_cleanup:  "Needs cleanup",
-  ready_to_print: "Ready to print",
-  needs_quote:    "Needs quote",
-  routing:        "Routing",
-};
-
-const STATUS_CLASS = {
-  needs_cleanup:  "",
-  ready_to_print: "ready",
-  needs_quote:    "quote",
-  routing:        "routing",
-};
+// SEED_JOBS, STATUS_LABEL, STATUS_CLASS, safeText, daysAgo defined in db.js / app.js
 
 // Cleanup hours by complexity (from real freelance benchmarks)
 const CLEANUP_HOURS = { simple: 1.5, moderate: 3.0, complex: 5.0 };
@@ -123,7 +27,7 @@ async function saveProfile(p) {
 }
 
 function loadJobs() {
-  const jobs = [...SEED_JOBS];
+  const jobs = [...(window.SEED_JOBS || [])];
   try {
     const stored = JSON.parse(localStorage.getItem("pb_jobs") || "[]");
     return [...stored, ...jobs];
@@ -194,18 +98,6 @@ function suggestBid(job, profile) {
 
 // ── Rendering ─────────────────────────────────────────────
 
-function daysAgo(iso) {
-  const d = Math.floor((Date.now() - new Date(iso)) / 86400000);
-  if (d === 0) return "Today";
-  if (d === 1) return "1 day ago";
-  return `${d} days ago`;
-}
-
-function safeText(str) {
-  const d = document.createElement("div");
-  d.textContent = String(str ?? "");
-  return d.innerHTML;
-}
 
 function makerJobCard(job, profile) {
   const bid = suggestBid(job, profile);
