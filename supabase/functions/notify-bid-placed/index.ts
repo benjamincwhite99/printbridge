@@ -2,7 +2,7 @@
 // Triggered via Supabase DB Webhook on INSERT into bids.
 // Deploy:  supabase functions deploy notify-bid-placed
 // Secret:  supabase secrets set RESEND_API_KEY=re_...
-//          supabase secrets set SUPABASE_WEBHOOK_SECRET=<random>
+//          supabase secrets set DB_WEBHOOK_SECRET=<random>
 // Webhook: Supabase Dashboard → Database → Webhooks → New webhook
 //          Table: bids, Event: INSERT, URL: https://<ref>.supabase.co/functions/v1/notify-bid-placed
 //          HTTP headers → add x-webhook-secret: <same random value>
@@ -21,7 +21,7 @@ Deno.serve(async (req: Request) => {
   if (req.method !== "POST") return new Response("Method not allowed", { status: 405 });
 
   // Verify this came from Supabase DB webhook, not an arbitrary caller
-  const webhookSecret = Deno.env.get("SUPABASE_WEBHOOK_SECRET") ?? "";
+  const webhookSecret = Deno.env.get("DB_WEBHOOK_SECRET") ?? "";
   if (!webhookSecret || req.headers.get("x-webhook-secret") !== webhookSecret) {
     console.error("[notify-bid-placed] Unauthorized request");
     return new Response("Unauthorized", { status: 401 });
