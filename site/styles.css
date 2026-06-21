@@ -1215,8 +1215,8 @@ input[type="range"] {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    justify-self: start;
     padding: 0 0.85rem;
+    margin-right: auto;
   }
 
   .nav-links {
@@ -1309,6 +1309,9 @@ input[type="range"] {
   .nav-cta {
     display: none;
   }
+
+  .nav-user-label { display: none; }
+  .nav-user-chip { gap: 0.3rem; padding: 0.35rem 0.5rem; font-size: 0.78rem; }
 
   .nav-links {
     top: 74px;
@@ -2444,6 +2447,9 @@ input[type="range"] {
 }
 
 .nav-signout:hover { color: var(--color-ink); }
+
+.nav-account,
+.nav-signout { white-space: nowrap; }
 
 /* ── Auth modal ────────────────────────────────────────────── */
 .auth-overlay {
