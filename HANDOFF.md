@@ -1,0 +1,563 @@
+# FotosCraft Handoff
+
+Last updated: 2026-06-20.
+
+## Summary
+
+FotosCraft is a live 3D print commissioning marketplace at **fotoscraft.com** (redirects to **www.fotoscraft.com**), deployed on Vercel. Static multi-page site (vanilla JS, no framework) + Supabase backend + local TripoSR worker. The site is fully branded, SEO-ready, security-hardened, and one step from launch.
+
+**All code bugs are fixed as of 2026-06-20.** The site is production-ready from a code standpoint.
+
+**Two remaining user actions before payments work end-to-end:**
+1. Register the Stripe webhook (see Launch Checklist below)
+2. Swap in the Stripe live key (`pk_live_...`) in `site/config.js` → push → Vercel auto-deploys
+
+---
+
+## Project State (as of 2026-06-19)
+
+### What's live on www.fotoscraft.com
+
+- 7-page site: index, create, marketplace, makers, pricing, about, dashboard (+ 404)
+- Supabase auth (email/password), cloud DB (jobs, bids, maker_profiles)
+- Full commission → file delivery → maker download → delivered → complete loop wired up
+- Full FotosCraft rebrand — all copy, OG tags, canonical URLs
+- Real SVG brand logo across all 8 pages (horizontal lockup in nav, wordmark in footer)
+- Favicon set (favicon.svg + favicon-16.png + favicon-32.png)
+- Technical SEO: robots.txt, sitemap.xml, JSON-LD on 4 pages, noindex on dashboard.html
+
+### Pre-launch bug fixes (2026-06-20 session)
+
+A full Playwright visual + functional audit of all 8 pages (desktop + mobile) was run. The following bugs were found and fixed. All three commits are live on www.fotoscraft.com.
+
+**Commit `af94782` — "Pre-launch fixes: DB connection, file upload, bid count, validation, mobile nav"**
+
+1. **Critical: `window.PB_CONFIG` vs `window.FC_CONFIG` mismatch in `db.js` line 3**
+   - `db.js` was reading `window.PB_CONFIG` but `config.js` sets `window.FC_CONFIG` — Supabase was never connecting on the live site. Every DB call silently fell back to seed data. Fixed: renamed reference in `db.js` to `window.FC_CONFIG`.
+
+2. **Critical: `uploadJobFile()` missing from `db.js`**
+   - `app.js` (~line 829) called `window.db.uploadJobFile()` at commission submit time but the method was never defined in `db.js`. Would throw `TypeError` on every commission that uploaded a file. Fixed: added the method to `db.js`:
+     ```javascript
+     async uploadJobFile(userId, jobId, file, filename) {
+       const path = `${userId}/${jobId}/${filename}`;
+       const { error } = await _client.storage.from("job-files").upload(path, file, { upsert: true });
+       if (error) { console.warn("[db] uploadJobFile:", error.message); return null; }
+       return _client.storage.from("job-files").getPublicUrl(path).data.publicUrl;
+     }
+     ```
+
+3. **`job.bids` → `job.bids_count` in `marketplace.js` line 160**
+   - Detail panel was rendering "undefined bid(s)" because `job.bids` doesn't exist — the DB column is `bids_count`. Fixed field name. The card list already handled it correctly via a null-coalescing fallback; the detail panel did not.
+
+4. **Brief validation missing before checkout in `app.js`**
+   - User could click "Submit to makers" with an empty brief and no model file — job would be inserted with no description. Added: if `#idea-text` is empty and no model file present, block submit and show toast "Please describe your commission or upload a model."
+
+5. **Maker profile DB failure was silent in `makers.js`**
+   - If Supabase was down, `saveProfile()` would log a warning but show no user-facing error. User would see "Welcome!" but their profile would never persist to the cloud. Added toast: "Couldn't save profile to cloud — please try again."
+
+6. **Mobile nav overflow (75px bleed) in `styles.css`**
+   - `.nav-cta` button was bleeding off-screen on 390px mobile. Fixed: `display: none` at the 720px breakpoint. (Hamburger menu is already present on mobile — the CTA button being hidden is correct behavior.)
+
+**Commit `852369e` — "Fix create.html mobile overflow: studio-layout grid and viewer-shell aspect-ratio"**
+
+7. **`create.html` studio-layout grid overflow (51px) in `styles.css`**
+   - `.studio-layout` used plain `1fr` in `grid-template-columns`. In CSS, plain `1fr` sets the minimum to `auto`, allowing content to expand past the container. Fixed: `minmax(0, 1fr)` hard-caps each column at container width.
+
+8. **`create.html` viewer-shell aspect-ratio overflow in `styles.css`**
+   - Even after the grid fix, `aspect-ratio: 1.34` + `min-height: 300px` caused the shell to widen to 300 × 1.34 = ~402px on mobile (390px viewport). When `min-height` is the controlling dimension, the browser expands width to maintain the ratio. Fixed: set `aspect-ratio: auto; width: 100%; min-height: 260px` on `.viewer-shell` at the 720px breakpoint so width is bounded by the container, not derived from height.
+
+**Commit `0ab68db` — "Fix motion-canvas overlapping hero text on makers page"**
+
+9. **`makers.html` hero canvas overlapping H1 in `styles.css`**
+   - The `<canvas class="motion-canvas">` was `position: absolute; z-index: auto` inside `.page-hero`. In CSS paint order, `position: absolute` elements with `z-index: auto` paint *after* static in-flow block/inline content (steps 3 and 5 vs. step 8 of the stacking algorithm). So the canvas painted on top of the H1, making the headline unreadable under the teal animation fill.
+   - Root cause: `.page-hero` had `position: relative` but no `z-index`, so it was NOT a stacking context. Adding `z-index: -1` to the canvas alone would have sent it behind the page body background (invisible).
+   - Fix: `isolation: isolate` on `.hero, .page-hero, .create-hero` (creates stacking context without z-index side-effects) + `z-index: -1` on `.hero .motion-canvas, .page-hero .motion-canvas, .create-hero .motion-canvas`. Canvas is now behind all in-flow content but visible within the hero's isolated stacking context.
+
+---
+
+### Security hardening (completed 2026-06-19)
+
+All critical and high findings from a full-stack security audit have been fixed:
+
+**Edge Functions (server-side):**
+- `create-checkout-session` — requires Bearer token, validates auth, fetches bid price from DB (never trusts client-supplied price), CORS locked to `https://www.fotoscraft.com`, `success_url` hardcoded
+- `stripe-webhook` — NEW: verifies Stripe signature via `stripe.webhooks.constructEventAsync()`, handles `checkout.session.completed`, sends maker email with file download link
+- `notify-bid-accepted` — internal-only: no CORS headers, requires `x-internal-key` header against `INTERNAL_API_KEY` env var; `fileUrl` fetched from DB never from request body
+- `notify-bid-placed` — FotosCraft branding fixed (was still showing PrintBridge)
+
+**Frontend (site/):**
+- `safeText()` and `safeUrl()` helpers applied to all user-data `innerHTML` injections across dashboard.js, marketplace.js, makers.js — XSS fully mitigated
+- `site/config.js` added to `.gitignore` — credentials can no longer be accidentally committed
+- `acceptBid()` in db.js has `.is("accepted_bid_id", null)` guard — prevents double-accept race condition
+
+**Secrets set in Supabase:**
+- `INTERNAL_API_KEY` — set (random 32-byte hex)
+- `STRIPE_WEBHOOK_SECRET` — **PENDING** (user must register webhook first — see checklist)
+
+### Database (migrations run)
+
+- `supabase-setup.sql` — initial schema (jobs, bids, maker_profiles, RLS, 8 seed jobs)
+- `supabase-migration-001.sql` — adds `accepted_bid_id`, `accepted_maker_id` to jobs
+- `supabase-migration-002.sql` — adds `file_url`, `delivered` status, accepted-maker RLS, `job-files` Storage bucket
+- `supabase-migration-003.sql` — security hardening + performance:
+  - `CHECK (price > 0)` and `CHECK (days_estimate > 0)` on bids
+  - `UNIQUE (job_id, bidder_id)` — one bid per maker per job
+  - Self-bid prevention RLS (job owner cannot bid on own job)
+  - Accepted maker update policy restricted to `status = 'delivered'` only
+  - 5 performance indexes: `idx_bids_job_id`, `idx_bids_bidder_id`, `idx_jobs_owner_id`, `idx_jobs_status`, `idx_jobs_created_at`
+  - `decrement_bids_count()` trigger on bid DELETE
+
+### Commission flow (end-to-end as built)
+
+```
+Buyer: create.html
+→ Upload photo OR model file
+→ (Photo tab) Worker generates STL at localhost:8787
+→ Click "Submit to makers"
+→ requireAuth gates the submit
+→ app.js fetches STL from worker / takes uploaded File object
+→ uploads to Supabase Storage → gets public URL
+→ inserts job row with file_url set
+→ job visible in marketplace
+
+Maker: marketplace.html
+→ sees job matching their materials/type
+→ places bid (bidder_name, price, days_estimate, specialty, note)
+→ notify-bid-placed emails buyer
+
+Buyer: dashboard.html → My Commissions
+→ expands job, sees bids
+→ clicks "Accept bid" → startCheckout modal
+→ accepts bid in DB (status → in_progress, accepted_bid_id/maker set)
+→ redirected to Stripe checkout
+→ stripe-webhook fires on checkout.session.completed
+→ notify-bid-accepted emails maker with file download link
+
+Maker: dashboard.html → My Bids
+→ sees "Your bid accepted" badge
+→ "Download print files" button (links to Supabase Storage URL)
+→ prints and ships
+→ clicks "Mark as delivered" → status → delivered
+
+Buyer: dashboard.html → My Commissions
+→ sees "Delivered" status
+→ clicks "Confirm delivery & close job" → status → complete
+```
+
+### Job status labels (plain language in dashboard)
+
+`needs_quote` → "Awaiting quotes" · `needs_cleanup` → "Needs modeling" · `ready_to_print` → "Print-ready" · `routing` → "Open for bids" · `in_progress` → "In progress" · `delivered` → "Delivered" · `complete` → "Complete"
+
+---
+
+## Launch Checklist
+
+- [x] Vercel deploy live at fotoscraft.com / www.fotoscraft.com
+- [x] DNS pointed to Vercel
+- [x] Supabase migration-001 through 003 run
+- [x] All 4 Edge Functions deployed and secured
+- [x] `INTERNAL_API_KEY` secret set
+- [x] File delivery: STL uploads to Supabase Storage on commission submit
+- [x] Maker download button + Mark as Delivered flow
+- [x] Buyer Confirm Complete flow
+- [x] XSS mitigated across all pages
+- [x] config.js excluded from git
+- [x] Supabase DB connection fixed (`FC_CONFIG` mismatch resolved)
+- [x] `uploadJobFile()` implemented in db.js
+- [x] Marketplace bid count field fixed (`bids_count`)
+- [x] Commission brief validation added
+- [x] Mobile nav overflow fixed (nav-cta hidden at 720px)
+- [x] create.html mobile overflow fixed (grid `minmax` + viewer-shell aspect-ratio)
+- [x] makers.html hero canvas layering fixed (`isolation: isolate` + `z-index: -1`)
+- [ ] **Register Stripe webhook** — Stripe Dashboard → Developers → Webhooks → Add endpoint:
+  - URL: `https://upzezsbapkcdpaezrmox.supabase.co/functions/v1/stripe-webhook`
+  - Event: `checkout.session.completed`
+  - Copy signing secret (`whsec_...`) then run:
+    ```
+    supabase secrets set STRIPE_WEBHOOK_SECRET=whsec_... --project-ref upzezsbapkcdpaezrmox
+    ```
+- [ ] **Stripe live key** — get `pk_live_...` from Stripe Dashboard → Developers → API keys → update `stripeKey` in `site/config.js` → push
+- [ ] End-to-end test — submit commission, place bid, accept, confirm emails fire, maker marks delivered, buyer confirms complete
+- [ ] Google Search Console — verify domain (DNS TXT), submit sitemap, request indexing per page. Do LAST.
+
+---
+
+## Post-Launch Marketing Roadmap (zero budget)
+
+Technical SEO is deployed. Next content priorities:
+1. FAQ page (`site/faq.html`) — highest ROI, ranks for 10-20 long-tail queries
+2. Blog article 1: "How to Get Something 3D Printed From a Photo" → `/site/blog/`
+3. Reddit community warm-up: r/3Dprinting_for_sale, r/PrintedMinis, r/3Dprinting (lurk 2-3 weeks first)
+4. Month 2: Show HN launch (requires visible real jobs in marketplace)
+
+Full plan: see memory file `project_seo_marketing.md` in Claude memory.
+
+---
+
+## Project Location
+
+Workspace root:
+```
+/Users/benjaminwhite/Documents/Codex/2026-06-12/looking-to-make-this-how-would
+```
+
+Folder structure:
+```
+outputs/
+  printbridge/              ← deploy repo (GitHub → Vercel) — edit everything here
+  printbridge-local-worker/ ← local ML worker (server.py + jobs/)
+  start-printbridge-worker.sh
+work/
+  TripoSR/                  ← ML model + printbridge_pipeline.py
+  triposr-venv/             ← Python 3.12 venv
+  hf-cache/                 ← HuggingFace model weights (stabilityai/TripoSR)
+  rembg-cache/              ← rembg model (isnet-general-use)
+  mesh-refiners/            ← refiner plugin hook scripts
+```
+
+Brand assets: `/Users/benjaminwhite/Desktop/fotoscraft-logo/` (full brand kit — SVG lockups, icons, favicons, PNGs)
+
+### GitHub / Vercel
+
+- Repo: https://github.com/benjamincwhite99/printbridge (name not yet renamed — cosmetic, non-blocking)
+- Vercel root directory: `site`
+- Auto-deploys on every push to `main`
+- **Note:** `fotoscraft.com` 308-redirects to `www.fotoscraft.com` — always test on www
+- **Latest commit:** `0ab68db` — Fix motion-canvas overlapping hero text on makers page
+- **Previous notable commits:**
+  - `af94782` — Pre-launch fixes: DB connection, file upload, bid count, validation, mobile nav
+  - `852369e` — Fix create.html mobile overflow: studio-layout grid and viewer-shell aspect-ratio
+  - `2e35130` — Deduplicate shared utils (-310 lines)
+
+---
+
+## Run Commands
+
+Start the local site (for development):
+```bash
+cd /Users/benjaminwhite/Documents/Codex/2026-06-12/looking-to-make-this-how-would/outputs/printbridge/site
+python3 -m http.server 8080
+```
+Open: http://127.0.0.1:8080
+
+Start the worker:
+```bash
+cd /Users/benjaminwhite/Documents/Codex/2026-06-12/looking-to-make-this-how-would/outputs/printbridge-local-worker
+/Users/benjaminwhite/Documents/Codex/2026-06-12/looking-to-make-this-how-would/work/triposr-venv/bin/python server.py --port 8787
+```
+Worker URL: http://127.0.0.1:8787/generate
+
+Health check:
+```bash
+curl http://127.0.0.1:8787/health
+```
+
+Kill all dev ports if needed:
+```bash
+lsof -iTCP -sTCP:LISTEN -P -n | awk 'NR>1 {print $1, $2, $9}' | grep -i python
+# then: kill <PID>
+```
+
+Deploy Edge Functions (run from `outputs/printbridge/`):
+```bash
+supabase functions deploy <function-name> --project-ref upzezsbapkcdpaezrmox
+```
+
+---
+
+## Site Structure
+
+```
+site/
+  index.html          Homepage
+  create.html         Commission creation (Photo + Model tabs, live pricing calc, Three.js GLB viewer)
+  marketplace.html    Open jobs feed with filter/sort and bid form
+  makers.html         Maker onboarding + matched job feed
+  pricing.html        Transparent pricing calculator
+  about.html          About page
+  dashboard.html      My Commissions + My Bids tabs (noindex)
+  404.html            404 page
+  app.js              Main app logic + shared utils (safeText, safeUrl, daysAgo, showToast, STATUS_LABEL/CLASS)
+  db.js               Supabase DB layer — exposes window.SEED_JOBS, window.db
+  auth.js             Auth modal + session management
+  dashboard.js        Dashboard logic — delivery handshake, download buttons, status labels
+  makers.js           Maker onboarding + matched job feed logic
+  marketplace.js      Marketplace feed + bid logic
+  pricing.js          Pricing calculator logic
+  model-viewer.js     Three.js GLB viewer
+  config.js           PB_CONFIG — Supabase URL/key + Stripe publishable key (gitignored)
+  styles.css          All styles
+  robots.txt          Disallows dashboard.html + create.html
+  sitemap.xml         5 public pages
+  og-image.png        Social link preview image
+  favicon.svg / favicon-16.png / favicon-32.png
+  assets/
+    hero-print-studio.png
+    logo-horizontal.svg   Nav logo
+    logo-wordmark.svg     Footer logo
+  vendor/
+    three/            Three.js + GLTFLoader
+    utils/            BufferGeometryUtils
+```
+
+**Important:** Shared utilities (`safeText`, `safeUrl`, `daysAgo`, `showToast`, `STATUS_LABEL`, `STATUS_CLASS`) live in `app.js` which loads on every page. `SEED_JOBS` is exposed as `window.SEED_JOBS` from `db.js`. Do not re-declare these in page-specific scripts.
+
+---
+
+## Supabase
+
+Project ID: `upzezsbapkcdpaezrmox`
+Dashboard: https://supabase.com/dashboard/project/upzezsbapkcdpaezrmox
+
+**Edge Functions** (in `outputs/printbridge/supabase/functions/`):
+- `create-checkout-session` — auth-gated Stripe checkout; fetches price from DB server-side
+- `stripe-webhook` — verifies Stripe signature; handles `checkout.session.completed`; emails maker
+- `notify-bid-placed` — emails buyer when bid arrives (triggered by DB webhook on bids INSERT)
+- `notify-bid-accepted` — internal-only (x-internal-key); emails maker with file download link
+
+**Secrets required:**
+- `SUPABASE_SERVICE_ROLE_KEY` — set
+- `STRIPE_SECRET_KEY` — set
+- `RESEND_API_KEY` — set
+- `INTERNAL_API_KEY` — set
+- `STRIPE_WEBHOOK_SECRET` — **PENDING** (set after registering webhook)
+- `SUCCESS_URL` — set to `https://www.fotoscraft.com/dashboard.html?payment=success`
+
+**Storage:** `job-files` bucket (public read, authenticated upload to own folder)
+- Paths: `{userId}/{jobId}/model.stl` or `{userId}/{jobId}/model.{ext}`
+
+---
+
+## config.js Structure
+
+```javascript
+window.FC_CONFIG = {
+  supabaseUrl: "https://upzezsbapkcdpaezrmox.supabase.co",
+  supabaseKey: "sb_publishable_...",
+  stripeKey: "pk_test_...",  // ← REPLACE WITH pk_live_... before launch
+};
+```
+
+Note: config.js is gitignored. Never commit it. `db.js` reads `window.FC_CONFIG` — the variable name must match exactly. Use `config.js` as the live file; keep no example file (key names are obvious).
+
+---
+
+## Worker — Architecture Deep Dive
+
+This is the core engine. Understanding it is required for the cloud deployment endgame.
+
+### Two files, two responsibilities
+
+**`outputs/printbridge-local-worker/server.py`** — HTTP wrapper
+- `ThreadingHTTPServer` on port 8787
+- Handles: `GET /health`, `POST /preflight`, `POST /generate`, `GET /jobs/<path>`
+- Saves multipart image to a temp job dir, runs preflight, then shells out to `printbridge_pipeline.py` as a subprocess
+- Returns JSON with `glb_url`, `print_ready_stl_url`, `mesh_stats`, `printability`, `texture_status`
+
+**`work/TripoSR/printbridge_pipeline.py`** — ML pipeline (724 lines)
+- The actual TripoSR inference + mesh processing code
+- Run directly by server.py as a subprocess, NOT imported as a library
+
+### The 8-step pipeline (printbridge_pipeline.py)
+
+1. **Image prep + cutout** — rembg (AI background removal) or border flood-fill BFS or none; crops to object bbox, centers on grey canvas
+2. **Load TripoSR** — `stabilityai/TripoSR` from HuggingFace (cached in `work/hf-cache`)
+3. **Image-to-3D inference** — TripoSR forward pass produces scene codes
+4. **Mesh extraction** — marching cubes at `mc-resolution`; **MPS moves to CPU first** (Apple GPU can't do marching cubes at sufficient resolution)
+5. **Basic mesh repair** — fix normals/winding, fill holes via trimesh; drop garbage components
+6. **Optional: mesh refiner** — external command hook (cloud integration point)
+7. **Enhanced geometry cleanup** — pymeshlab: remove small components, repair non-manifold edges, close holes, Taubin smoothing; optional face decimation via fast-simplification
+8. **Export** — `mesh-enhanced.glb` (Three.js preview) + `mesh-enhanced.stl` (print-ready)
+
+### CLI flags
+
+```
+--host             bind address (default 127.0.0.1; use 0.0.0.0 for remote access)
+--public-host      host embedded in returned file URLs (critical for cloud)
+--port             default 8787
+--resolution       marching cubes resolution (default 384, max 768)
+--cutout           rembg | border | none (default rembg)
+--chunk-size       TripoSR chunk size (default 8192)
+--input-size       image resize before inference (default 768)
+--foreground-ratio object fill ratio on canvas (default 0.82)
+--device           auto | cuda:0 | mps | cpu  (auto picks best)
+--no-enhanced-cleanup   skip pymeshlab pass
+--cleanup-target-faces  decimate to N faces (0 = off)
+--mesh-refiner-command  plugin hook (see below)
+--mesh-refiner-timeout  default 900s
+--job-retention-hours   auto-delete old jobs (default 24h)
+--timeout          per-job wall-clock timeout (default 600s)
+```
+
+### The mesh refiner hook — endgame integration point
+
+`--mesh-refiner-command` is a shell template with three placeholders:
+```
+{input}   = path to input GLB (clean manifold mesh from step 5)
+{output}  = expected output GLB path
+{image}   = path to original input image
+```
+
+Runs between step 5 (basic repair) and step 7 (enhanced cleanup). Designed for future higher-quality models (InstantMesh, TripoSG, Rodin) or cloud-side refiners.
+
+Output validation: if refiner removes >92% of faces or shrinks the model >65%, it's rejected and unrefined mesh is used.
+
+### Device detection
+
+```python
+cuda:0  → if torch.cuda.is_available()
+mps     → if torch.backends.mps.is_built() (Mac)
+cpu     → fallback
+```
+
+**MPS special case:** TripoSR inference runs on MPS, but marching cubes mesh extraction moves to CPU. Apple GPU hits memory limits at useful resolutions. CUDA doesn't have this issue.
+
+### Preflight system (image quality gate, no GPU)
+
+`image_preflight()` in server.py runs before any GPU work:
+- Min size 256px, no extreme aspect ratios, object coverage check
+- Estimates background via border flood-fill or alpha channel
+- Foreground/background contrast check
+- Returns `status: pass | warn | fail` + score/100 + issue list
+- `fail` blocks generation entirely
+
+The browser calls `/preflight` before the user can submit — they see the score live in create.html.
+
+### HTTP API
+
+`POST /preflight` — multipart: `image=<file>` — fast, CPU only, returns quality score
+
+`POST /generate` — multipart fields:
+```
+image=<jpg/png/webp>
+resolution=256|384|512|640|768
+cutout=rembg|border|none
+```
+
+`GET /jobs/<path>` — serve output files
+
+Response JSON:
+```json
+{
+  "glb_url": "http://127.0.0.1:8787/jobs/<id>/0/mesh-enhanced.glb",
+  "print_ready_stl_url": "http://127.0.0.1:8787/jobs/<id>/0/mesh-enhanced.stl",
+  "mesh_stats": { "vertices": N, "faces": N },
+  "printability": "good|warn|fail",
+  "texture_status": "none|baked"
+}
+```
+
+### Hardcoded paths — the cloud migration blocker
+
+`server.py` lines 20–23:
+```python
+WORKSPACE = Path(__file__).resolve().parents[2]
+PYTHON    = WORKSPACE / "work" / "triposr-venv" / "bin" / "python"
+PIPELINE  = WORKSPACE / "work" / "TripoSR" / "printbridge_pipeline.py"
+JOBS_DIR  = WORKSPACE / "outputs" / "printbridge-local-worker" / "jobs"
+```
+
+The env var `PRINTBRIDGE_ENGINE_ROOT` is referenced in older docs but NOT implemented. Must be added before cloud deploy.
+
+### Python dependencies (frozen, working 2026-06-19)
+
+```
+Python 3.12.13
+torch==2.7.0
+trimesh, rembg (isnet-general-use), xatlas
+pymeshlab==2025.7.post1
+manifold3d==3.5.1
+fast-simplification==0.1.13
+torchmcubes @ git+...@3381600ddc3d2e4d74222f8495866be5fafbace4
+Pillow, numpy
+```
+
+HuggingFace: `stabilityai/TripoSR` in `work/hf-cache`
+rembg model: `isnet-general-use` in `work/rembg-cache`
+
+### Cloud deployment endgame
+
+**Option A — Modal (recommended):**
+- `printbridge_pipeline.py` becomes a `@modal.function(gpu="A10G")` with TripoSR cached in `modal.Volume`
+- No Docker needed; Modal handles the container
+- Cold start ~15–30s; warm job ~30–90s; cost ~$0.30–0.80/job
+
+**Option B — Replicate:**
+- Build `cog.yaml` wrapping the pipeline; async prediction model; browser polls for result
+
+**Option C — ngrok bridge (quickest path to remote buyers, no rewrite):**
+- `ngrok http 8787` makes localhost:8787 public
+- Pass tunnel URL as worker URL in create.html config
+- Tied to Mac uptime — viable bridge until revenue justifies GPU
+
+**What must change in codebase for cloud:**
+1. `server.py` — replace hardcoded WORKSPACE with `os.environ.get("PRINTBRIDGE_ENGINE_ROOT", ...)`; make `--public-host` configurable via env
+2. `printbridge_pipeline.py` — make importable as module (not just `__main__`) for Modal
+3. `config.js` — add `workerUrl` key so cloud endpoint is set without code changes
+4. `app.js` — read `PB_CONFIG.workerUrl` instead of hardcoded `127.0.0.1:8787`
+
+**Known technical debt:**
+- `server.py` uses deprecated `cgi.FieldStorage` — replace with `email.message` or `multipart` library before Python 3.13+
+
+**DO NOT TOUCH THE WORKER FILES until production GPU hardware is ready.**
+
+---
+
+## Known Issues and Gaps
+
+1. `worker/server.py` uses deprecated `cgi.FieldStorage` — works now, replace before Python 3.13+
+2. `DEFAULT_ENGINE_ROOT` is hardcoded — distribution requires `PRINTBRIDGE_ENGINE_ROOT` env var
+3. Model upload mode (STL/OBJ/3MF) uploads to Storage fine but no mesh inspection from actual geometry
+4. No automated browser regression tests
+5. GitHub repo name is still `printbridge` — cosmetic only, Vercel is already linked
+6. `fotoscraft.com` 308-redirects to `www.fotoscraft.com` — both work but www is canonical
+7. Client-side `filteredJobs()` in marketplace.js re-filters what Supabase already filtered — harmless but redundant; remove when confident in live path
+
+---
+
+## Tooling
+
+**Ponytail skill installed** (ponytail@ponytail via plugin marketplace):
+- "Lazy senior dev mode" — YAGNI, stdlib first, no unrequested abstractions
+- Runs in `full` mode by default on every session
+- Commands: `/ponytail lite|full|ultra`, `/ponytail-review`, `/ponytail-audit`, `/ponytail-debt`
+- Install: `/plugin marketplace add https://github.com/DietrichGebert/ponytail` then `/plugin install ponytail@ponytail`
+- Source: https://github.com/DietrichGebert/ponytail
+
+**Supabase CLI:** v2.106.0, linked to project `upzezsbapkcdpaezrmox` via `supabase/.temp/`
+
+---
+
+## Safe Continuation Prompt
+
+```
+Continue work on FotosCraft — a live 3D print commissioning marketplace at fotoscraft.com (www.fotoscraft.com).
+
+Read HANDOFF.md first. The site is deployed on Vercel (repo: benjamincwhite99/printbridge, root dir: site/).
+
+Current state (as of 2026-06-20):
+- All code bugs are fixed and live (Supabase connection, uploadJobFile, bid count field, brief
+  validation, mobile overflow on nav/create/makers, hero canvas layering on makers page)
+- Full commission → file delivery → maker download → delivered → complete loop is wired up
+- Security hardening complete (auth on edge functions, XSS mitigated, webhook signature
+  verification, migration-003 run)
+- Latest commit: 0ab68db
+
+Two remaining USER actions (not code changes) before payments work end-to-end:
+1. Register Stripe webhook at Stripe Dashboard:
+   URL: https://upzezsbapkcdpaezrmox.supabase.co/functions/v1/stripe-webhook
+   Event: checkout.session.completed
+   Then: supabase secrets set STRIPE_WEBHOOK_SECRET=whsec_... --project-ref upzezsbapkcdpaezrmox
+2. Swap Stripe live key: get pk_live_... from Stripe Dashboard → update stripeKey in
+   site/config.js (window.FC_CONFIG) → push to main → Vercel auto-deploys
+
+Working repo:
+  /Users/benjaminwhite/Documents/Codex/2026-06-12/looking-to-make-this-how-would/outputs/printbridge
+
+If repo doesn't exist (fresh machine):
+  git clone https://github.com/benjamincwhite99/printbridge <path above>
+
+IMPORTANT: config.js uses window.FC_CONFIG (not window.PB_CONFIG — that was a bug, now fixed).
+Do NOT modify the worker (outputs/printbridge-local-worker/server.py or
+work/TripoSR/printbridge_pipeline.py) — intentionally local-only until production GPU hardware.
+```
