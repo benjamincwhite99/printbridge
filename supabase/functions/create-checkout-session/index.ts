@@ -113,6 +113,7 @@ Deno.serve(async (req: Request) => {
       metadata: { jobId, bidId },
     });
 
+    console.log(`[create-checkout-session] Created session for job=${jobId} bid=${bidId} user=${user.id}`);
     return new Response(JSON.stringify({ url: session.url }), {
       headers: { ...CORS, "Content-Type": "application/json" },
     });

@@ -1,26 +1,40 @@
-// PrintBridge — Supabase Edge Function: email buyer when a bid is placed
+// FotosCraft — Supabase Edge Function: email buyer when a bid is placed
 // Triggered via Supabase DB Webhook on INSERT into bids.
 // Deploy:  supabase functions deploy notify-bid-placed
 // Secret:  supabase secrets set RESEND_API_KEY=re_...
+//          supabase secrets set SUPABASE_WEBHOOK_SECRET=<random>
 // Webhook: Supabase Dashboard → Database → Webhooks → New webhook
 //          Table: bids, Event: INSERT, URL: https://<ref>.supabase.co/functions/v1/notify-bid-placed
+//          HTTP headers → add x-webhook-secret: <same random value>
 
 import { createClient } from "npm:@supabase/supabase-js@2";
 
-const CORS = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Methods": "POST, OPTIONS",
-  "Access-Control-Allow-Headers": "Content-Type",
-};
+function esc(str: string): string {
+  return String(str)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
 
 Deno.serve(async (req: Request) => {
-  if (req.method === "OPTIONS") return new Response(null, { headers: CORS });
+  if (req.method !== "POST") return new Response("Method not allowed", { status: 405 });
+
+  // Verify this came from Supabase DB webhook, not an arbitrary caller
+  const webhookSecret = Deno.env.get("SUPABASE_WEBHOOK_SECRET") ?? "";
+  if (!webhookSecret || req.headers.get("x-webhook-secret") !== webhookSecret) {
+    console.error("[notify-bid-placed] Unauthorized request");
+    return new Response("Unauthorized", { status: 401 });
+  }
 
   const RESEND_KEY = Deno.env.get("RESEND_API_KEY");
   const SUPABASE_URL = Deno.env.get("SUPABASE_URL") ?? "";
   const SUPABASE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
 
-  if (!RESEND_KEY) return new Response("RESEND_API_KEY not set", { status: 500 });
+  if (!RESEND_KEY) {
+    console.error("[notify-bid-placed] RESEND_API_KEY not set");
+    return new Response("RESEND_API_KEY not set", { status: 500 });
+  }
 
   // Supabase DB webhook sends: { type, table, record, schema, old_record }
   const { record } = await req.json();
@@ -29,29 +43,34 @@ Deno.serve(async (req: Request) => {
 
   const supa = createClient(SUPABASE_URL, SUPABASE_KEY);
 
-  // Fetch the job + owner email
   const { data: job } = await supa
     .from("jobs")
     .select("title, owner_id")
     .eq("id", bid.job_id)
     .single();
 
-  if (!job?.owner_id) return new Response("Job or owner not found", { status: 404 });
+  if (!job?.owner_id) {
+    console.error("[notify-bid-placed] Job or owner not found:", bid.job_id);
+    return new Response("Job or owner not found", { status: 404 });
+  }
 
   const { data: { user } } = await supa.auth.admin.getUserById(job.owner_id);
   const ownerEmail = user?.email;
-  if (!ownerEmail) return new Response("Owner email not found", { status: 404 });
+  if (!ownerEmail) {
+    console.error("[notify-bid-placed] Owner email not found:", job.owner_id);
+    return new Response("Owner email not found", { status: 404 });
+  }
 
   const priceText = bid.price ? `$${bid.price}` : "a price";
-  const makerName = bid.bidder_name || "A maker";
+  const makerName = esc(bid.bidder_name || "A maker");
   const html = `
     <div style="font-family: sans-serif; max-width: 520px; margin: 0 auto;">
       <h2 style="color: #059669;">New bid on your commission</h2>
       <p><strong>${makerName}</strong> placed a bid of <strong>${priceText}</strong> on your job:</p>
       <p style="padding: 0.75rem 1rem; background: #f0fdf4; border-left: 3px solid #059669; border-radius: 4px;">
-        <strong>${job.title}</strong>
+        <strong>${esc(job.title)}</strong>
       </p>
-      ${bid.note ? `<p style="color: #6b7280; font-style: italic;">"${bid.note}"</p>` : ""}
+      ${bid.note ? `<p style="color: #6b7280; font-style: italic;">"${esc(bid.note)}"</p>` : ""}
       <p>Timeline: ${bid.days_estimate ? `${bid.days_estimate} days` : "TBD"}</p>
       <a href="https://www.fotoscraft.com/dashboard.html" style="display:inline-block;margin-top:1rem;padding:0.6rem 1.25rem;background:#059669;color:white;border-radius:6px;text-decoration:none;font-weight:700;">
         Review bids →
@@ -62,20 +81,20 @@ Deno.serve(async (req: Request) => {
 
   const res = await fetch("https://api.resend.com/emails", {
     method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      Authorization: `Bearer ${RESEND_KEY}`,
-    },
+    headers: { "Content-Type": "application/json", Authorization: `Bearer ${RESEND_KEY}` },
     body: JSON.stringify({
       from: "FotosCraft <commissions@fotoscraft.com>",
       to: ownerEmail,
-      subject: `New bid on "${job.title}"`,
+      subject: `New bid on "${esc(job.title)}"`,
       html,
     }),
   });
 
-  return new Response(await res.text(), {
-    status: res.ok ? 200 : 500,
-    headers: { ...CORS, "Content-Type": "application/json" },
-  });
+  if (!res.ok) {
+    console.error("[notify-bid-placed] Resend failed:", await res.text());
+    return new Response("Email failed", { status: 500 });
+  }
+
+  console.log(`[notify-bid-placed] Sent to owner=${ownerEmail} job=${bid.job_id}`);
+  return new Response("ok", { status: 200 });
 });

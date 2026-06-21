@@ -118,6 +118,17 @@ async function startCheckout(job, bid) {
   // Lock the bid in DB before redirecting to Stripe
   const { error: acceptErr } = await window.db.acceptBid(job.id, bid.id, bid.bidder_id);
   if (acceptErr) throw new Error("Could not confirm bid — please try again.");
+
+  // Notify the maker their bid was selected (fire-and-forget — don't block the redirect)
+  const cfg = window.PB_CONFIG || {};
+  if (cfg.supabaseUrl) {
+    fetch(`${cfg.supabaseUrl}/functions/v1/notify-bid-accepted`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ jobId: job.id, bidId: bid.id }),
+    }).catch(() => {});
+  }
+
   window.location.href = url;
 }
 

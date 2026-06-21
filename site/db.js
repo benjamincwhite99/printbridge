@@ -176,6 +176,9 @@ const db = {
 
   async updateJobStatus(jobId, newStatus) {
     if (!_client) return { error: { message: "DB not configured" } };
+    if (!["delivered", "complete"].includes(newStatus)) {
+      return { error: { message: "Invalid status" } };
+    }
     const result = await _client
       .from("jobs")
       .update({ status: newStatus, updated_at: new Date().toISOString() })
