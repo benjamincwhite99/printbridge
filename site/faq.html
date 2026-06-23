@@ -24,101 +24,111 @@
       <button class="nav-auth" id="nav-auth-btn">Sign in</button><a class="nav-cta" href="create.html">Start a commission</a>
     </header>
     <main>
-      <section class="page-hero compact-hero">
-        <p class="signal-label">FAQ</p>
-        <h1>Common questions</h1>
-        <p class="lead">Everything you need to know about getting a custom 3D print made — or becoming a maker on FotosCraft.</p>
-      </section>
-
-      <section class="section faq-section reveal">
-        <h2 class="faq-group-title">How it works</h2>
-        <div class="faq-list">
-          <details class="faq-item">
-            <summary>What is FotosCraft?</summary>
-            <p>FotosCraft is a commissioning marketplace for custom 3D printed objects. You describe or upload what you want, makers place bids, you pick one, pay, and the finished object ships to your door. No 3D software knowledge required on your end.</p>
-          </details>
-          <details class="faq-item">
-            <summary>How does the photo-to-3D process work?</summary>
-            <p>Upload a clear photo of the object you want printed. Our AI pipeline converts it into a printable 3D model — you can preview the result and rotate it before committing. The generated model goes into the marketplace where experienced makers bid on producing it. Because AI-generated geometry isn't always perfect, makers review and can clean it up as part of their quote.</p>
-          </details>
-          <details class="faq-item">
-            <summary>Can I upload my own 3D model instead of a photo?</summary>
-            <p>Yes. The "Model upload" tab on the Create page accepts GLB, STL, OBJ, and 3MF files. If you already have a printable file, skip the AI step entirely and go straight to getting bids on production and shipping.</p>
-          </details>
-          <details class="faq-item">
-            <summary>How long does a commission take from start to finish?</summary>
-            <p>It depends on the maker and complexity. Most makers quote a lead time in their bid — typically 3–10 days for printing and shipping. You can see each maker's estimate before accepting. Once you accept a bid and pay, the maker gets your file and starts immediately.</p>
-          </details>
-          <details class="faq-item">
-            <summary>What happens after I submit a commission?</summary>
-            <p>Your job appears in the marketplace where verified makers can see it and place bids. You'll get an email when bids arrive. Log into your dashboard, review the bids, and accept the one that fits your budget and timeline. You pay at acceptance, the maker gets the file, prints it, and marks it delivered. You confirm receipt to close the job.</p>
-          </details>
+      <section class="faq-hero">
+        <div class="faq-hero-inner">
+          <p class="signal-label">FAQ</p>
+          <h1 class="faq-h1">Common questions</h1>
         </div>
       </section>
 
-      <section class="section faq-section reveal" style="--reveal-delay: 0.08s">
-        <h2 class="faq-group-title">Pricing &amp; payment</h2>
-        <div class="faq-list">
-          <details class="faq-item">
-            <summary>How is pricing determined?</summary>
-            <p>Makers set their own prices based on material cost, print time, complexity, and their hourly rate. The <a href="pricing.html">Pricing page</a> has a calculator that gives you a realistic estimate before you even post. You set a budget range when submitting — makers who bid outside your range won't be shown.</p>
-          </details>
-          <details class="faq-item">
-            <summary>When am I charged?</summary>
-            <p>Only when you accept a bid. Browsing, posting a commission, and receiving bids are all free. You pay through a secure Stripe checkout at the moment you choose a maker. The maker is notified and your file is released to them after payment clears.</p>
-          </details>
-          <details class="faq-item">
-            <summary>Is there a platform fee?</summary>
-            <p>Yes — a small platform fee is included in the total shown at checkout. It covers payment processing, file hosting, and the trust layer that makes the marketplace work. The fee is visible as a line item before you confirm payment.</p>
-          </details>
-          <details class="faq-item">
-            <summary>What payment methods are accepted?</summary>
-            <p>All major credit and debit cards via Stripe. Stripe also supports Apple Pay and Google Pay in supported browsers. We do not handle card details directly — everything goes through Stripe's PCI-compliant checkout.</p>
-          </details>
-        </div>
-      </section>
+      <div class="faq-body">
 
-      <section class="section faq-section reveal" style="--reveal-delay: 0.16s">
-        <h2 class="faq-group-title">Quality &amp; trust</h2>
-        <div class="faq-list">
-          <details class="faq-item">
-            <summary>What if I'm not happy with the final print?</summary>
-            <p>Contact us before confirming delivery. The "Confirm delivery" button closes the job and releases payment — don't click it until you're satisfied. If a maker ships a defective or wrong item, we will work with you on a resolution including a refund where appropriate.</p>
-          </details>
-          <details class="faq-item">
-            <summary>How do I know a maker is reliable?</summary>
-            <p>All makers are independently verified. Bids include the maker's specialty (modeler, print shop, or full studio), their quoted lead time, and any notes about their process. As ratings accumulate you'll also see each maker's track record directly on their bid.</p>
-          </details>
-          <details class="faq-item">
-            <summary>Is my uploaded photo or model file kept private?</summary>
-            <p>Your file is stored securely in private cloud storage. It is only shared with the maker whose bid you accept — not with other makers or the public. We do not use your files to train AI models.</p>
-          </details>
-          <details class="faq-item">
-            <summary>What if the AI model from my photo doesn't look right?</summary>
-            <p>You preview the 3D model before submitting to makers. If it looks too rough, you can re-run generation with a better photo, or switch to "Model upload" and provide your own file. Makers can also quote for cleanup as part of their bid — sometimes a 15-minute mesh fix is all it takes.</p>
-          </details>
-        </div>
-      </section>
+        <section class="faq-section reveal">
+          <h2 class="faq-group-title">How it works</h2>
+          <div class="faq-list">
+            <details class="faq-item">
+              <summary>What is FotosCraft?</summary>
+              <p>FotosCraft is a commissioning marketplace for custom 3D printed objects. You describe or upload what you want, makers place bids, you pick one, pay, and the finished object ships to your door. No 3D software knowledge required.</p>
+            </details>
+            <details class="faq-item">
+              <summary>How does the photo-to-3D process work?</summary>
+              <p>Upload a clear photo of the object you want printed. Our AI pipeline converts it into a printable 3D model — you can preview the result and rotate it before committing. The generated model goes into the marketplace where experienced makers bid on producing it. Because AI-generated geometry isn't always perfect, makers can clean it up as part of their quote.</p>
+            </details>
+            <details class="faq-item">
+              <summary>Can I upload my own 3D model instead of a photo?</summary>
+              <p>Yes. The "Model upload" tab on the Create page accepts GLB, STL, OBJ, and 3MF files. If you already have a printable file, skip the AI step entirely and go straight to getting bids on production and shipping.</p>
+            </details>
+            <details class="faq-item">
+              <summary>How long does a commission take?</summary>
+              <p>Most makers quote a lead time in their bid — typically 3–10 days for printing and shipping. You see each maker's estimate before accepting. Once you accept a bid and pay, the maker gets your file and starts immediately.</p>
+            </details>
+            <details class="faq-item">
+              <summary>What happens after I submit a commission?</summary>
+              <p>Your job appears in the marketplace where verified makers can see it and place bids. You'll get an email when bids arrive. Log into your dashboard, review the bids, and accept the one that fits your budget and timeline. You pay at acceptance, the maker prints, marks it delivered, and you confirm receipt to close the job.</p>
+            </details>
+          </div>
+        </section>
 
-      <section class="section faq-section reveal" style="--reveal-delay: 0.24s">
-        <h2 class="faq-group-title">For makers</h2>
-        <div class="faq-list">
-          <details class="faq-item">
-            <summary>How do I become a maker on FotosCraft?</summary>
-            <p>Go to the <a href="makers.html">Makers page</a> and fill in your profile — your specialty, the materials you work with, your region, and a day rate. Once your profile is saved, you'll see a live feed of commissions that match your capabilities. Place bids on jobs that interest you.</p>
-          </details>
-          <details class="faq-item">
-            <summary>What percentage does FotosCraft take from makers?</summary>
-            <p>A platform commission is deducted from each completed job. The exact rate is shown in your maker dashboard. We charge on completion — there are no listing fees, subscription costs, or charges for bids that aren't accepted.</p>
-          </details>
-          <details class="faq-item">
-            <summary>How do I get the print file after a buyer accepts my bid?</summary>
-            <p>Once the buyer completes checkout, you'll receive an email with a download link. The file is also available in your dashboard under "My Bids" — look for the "Download print files" button on accepted jobs.</p>
-          </details>
+        <section class="faq-section reveal" style="--reveal-delay: 0.06s">
+          <h2 class="faq-group-title">Pricing &amp; payment</h2>
+          <div class="faq-list">
+            <details class="faq-item">
+              <summary>How is pricing determined?</summary>
+              <p>Makers set their own prices based on material cost, print time, complexity, and their hourly rate. The <a href="pricing.html">Pricing page</a> has a calculator that gives you a realistic estimate before you even post.</p>
+            </details>
+            <details class="faq-item">
+              <summary>When am I charged?</summary>
+              <p>Only when you accept a bid. Browsing, posting a commission, and receiving bids are all free. You pay through Stripe at the moment you choose a maker — the maker is notified and your file is released after payment clears.</p>
+            </details>
+            <details class="faq-item">
+              <summary>Is there a platform fee?</summary>
+              <p>Yes — a small platform fee is included in the total shown at checkout, covering payment processing and file hosting. It's visible as a line item before you confirm payment.</p>
+            </details>
+            <details class="faq-item">
+              <summary>What payment methods are accepted?</summary>
+              <p>All major credit and debit cards via Stripe, plus Apple Pay and Google Pay in supported browsers. We don't handle card details directly — everything goes through Stripe's PCI-compliant checkout.</p>
+            </details>
+          </div>
+        </section>
+
+        <section class="faq-section reveal" style="--reveal-delay: 0.12s">
+          <h2 class="faq-group-title">Quality &amp; trust</h2>
+          <div class="faq-list">
+            <details class="faq-item">
+              <summary>What if I'm not happy with the final print?</summary>
+              <p>Contact us before confirming delivery. The "Confirm delivery" button closes the job and releases payment — don't click it until you're satisfied. If a maker ships something defective or wrong, we'll work with you on a resolution including a refund where appropriate.</p>
+            </details>
+            <details class="faq-item">
+              <summary>How do I know a maker is reliable?</summary>
+              <p>All makers are independently verified. Bids include the maker's specialty (modeler, print shop, or full studio), their quoted lead time, and any notes about their process. As ratings accumulate you'll also see each maker's track record directly on their bid.</p>
+            </details>
+            <details class="faq-item">
+              <summary>Is my uploaded photo or model file kept private?</summary>
+              <p>Your file is stored securely in private cloud storage and only shared with the maker whose bid you accept. We do not use your files to train AI models.</p>
+            </details>
+            <details class="faq-item">
+              <summary>What if the AI model from my photo doesn't look right?</summary>
+              <p>You preview the 3D model before it goes to any maker. If it's rough, re-run with a better photo or switch to model upload. Makers can also quote for cleanup as part of their bid — it's often a quick fix.</p>
+            </details>
+          </div>
+        </section>
+
+        <section class="faq-section reveal" style="--reveal-delay: 0.18s">
+          <h2 class="faq-group-title">For makers</h2>
+          <div class="faq-list">
+            <details class="faq-item">
+              <summary>How do I become a maker on FotosCraft?</summary>
+              <p>Go to the <a href="makers.html">Makers page</a> and fill in your profile — your specialty, materials, region, and day rate. Once saved, you'll see a live feed of commissions that match your capabilities. Place bids on jobs that interest you.</p>
+            </details>
+            <details class="faq-item">
+              <summary>What percentage does FotosCraft take from makers?</summary>
+              <p>A platform commission is deducted from each completed job — shown in your maker dashboard. No listing fees, subscription costs, or charges for bids that aren't accepted. You only pay when you get paid.</p>
+            </details>
+            <details class="faq-item">
+              <summary>How do I get the print file after my bid is accepted?</summary>
+              <p>Once the buyer completes checkout, you'll receive an email with a download link. The file is also available in your dashboard under "My Bids" — look for the "Download print files" button on accepted jobs.</p>
+            </details>
+          </div>
+        </section>
+
+        <div class="faq-cta reveal" style="--reveal-delay: 0.22s">
+          <p>Still have a question that's not answered here?</p>
+          <a class="button button-primary" href="create.html">Start a commission</a>
         </div>
-      </section>
+
+      </div>
     </main>
-    <footer class="site-footer"><img src="assets/logo-wordmark.svg" alt="FotosCraft" height="18" class="footer-wordmark"><a href="create.html">Create</a><a href="makers.html">For makers</a><a href="pricing.html">Pricing</a></footer>
+    <footer class="site-footer"><img src="assets/logo-wordmark.svg" alt="FotosCraft" height="18" class="footer-wordmark"><a href="create.html">Create</a><a href="makers.html">For makers</a><a href="pricing.html">Pricing</a><a href="faq.html">FAQ</a></footer>
     <script src="config.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
     <script src="db.js?v=4"></script>
@@ -132,7 +142,7 @@
         {"@type":"Question","name":"What is FotosCraft?","acceptedAnswer":{"@type":"Answer","text":"FotosCraft is a commissioning marketplace for custom 3D printed objects. You describe or upload what you want, makers place bids, you pick one, pay, and the finished object ships to your door."}},
         {"@type":"Question","name":"How does the photo-to-3D process work?","acceptedAnswer":{"@type":"Answer","text":"Upload a clear photo of the object you want printed. Our AI pipeline converts it into a printable 3D model you can preview and rotate before committing. The model goes into the marketplace where experienced makers bid on producing it."}},
         {"@type":"Question","name":"Can I upload my own 3D model instead of a photo?","acceptedAnswer":{"@type":"Answer","text":"Yes. The Model upload tab accepts GLB, STL, OBJ, and 3MF files. Skip the AI step and go straight to getting bids on production and shipping."}},
-        {"@type":"Question","name":"When am I charged?","acceptedAnswer":{"@type":"Answer","text":"Only when you accept a bid. Browsing, posting a commission, and receiving bids are all free. You pay through a secure Stripe checkout at the moment you choose a maker."}},
+        {"@type":"Question","name":"When am I charged?","acceptedAnswer":{"@type":"Answer","text":"Only when you accept a bid. Browsing, posting a commission, and receiving bids are all free. You pay through Stripe at the moment you choose a maker."}},
         {"@type":"Question","name":"What if I'm not happy with the final print?","acceptedAnswer":{"@type":"Answer","text":"Contact us before confirming delivery. The Confirm delivery button closes the job and releases payment — don't click it until you're satisfied. If a maker ships a defective or wrong item, we will work with you on a resolution including a refund where appropriate."}},
         {"@type":"Question","name":"How do I become a maker on FotosCraft?","acceptedAnswer":{"@type":"Answer","text":"Go to the Makers page and fill in your profile — your specialty, materials, region, and day rate. Once saved, you'll see a feed of commissions that match your capabilities and can place bids."}},
         {"@type":"Question","name":"What if the AI model from my photo doesn't look right?","acceptedAnswer":{"@type":"Answer","text":"You preview the 3D model before submitting to makers. If it looks too rough, re-run with a better photo or switch to model upload. Makers can also quote for cleanup as part of their bid."}}
