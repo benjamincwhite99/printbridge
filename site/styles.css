@@ -2982,6 +2982,36 @@ input[type="range"] {
   margin-right: 0.25rem;
 }
 
+/* ── FAQ strip (homepage + pricing inline teaser) ──────── */
+.faq-strip {
+  max-width: 760px;
+}
+
+.faq-strip-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 1rem;
+  margin-bottom: 1.5rem;
+}
+
+.faq-strip-head h2 {
+  margin: 0;
+}
+
+.faq-strip-all {
+  font-size: 0.9rem;
+  font-weight: 750;
+  color: var(--color-accent-2);
+  text-decoration: none;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.faq-strip-all:hover {
+  text-decoration: underline;
+}
+
 /* ── FAQ page ──────────────────────────────────────────── */
 .faq-section {
   max-width: 760px;
