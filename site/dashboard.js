@@ -89,8 +89,24 @@ function closeAcceptModal() {
 
 // ── Stripe checkout ───────────────────────────────────────────────────────────
 
+function buildShareCard(job) {
+  const el = document.createElement("div");
+  el.className = "dash-share-card";
+  el.innerHTML = `
+    <span class="dash-share-label">Show it off</span>
+    <button class="button button-light dash-share-copy-btn">Copy link</button>
+    <a class="button button-light" href="https://twitter.com/intent/tweet?text=${encodeURIComponent("Just got a custom 3D print made on FotosCraft! fotoscraft.com")}" target="_blank" rel="noopener">Post on X</a>
+  `;
+  el.querySelector(".dash-share-copy-btn").addEventListener("click", () => {
+    navigator.clipboard.writeText(`https://www.fotoscraft.com/marketplace?highlight=${job.id}`)
+      .then(() => showToast("Link copied!"))
+      .catch(() => showToast("Copy failed — try manually"));
+  });
+  return el;
+}
+
 async function startCheckout(job, bid) {
-  const cfg = window.PB_CONFIG || {};
+  const cfg = window.FC_CONFIG || window.PB_CONFIG || {};
   const fnUrl = `${cfg.supabaseUrl}/functions/v1/create-checkout-session`;
 
   const session = await window.db._client.auth.getSession();
@@ -120,7 +136,6 @@ async function startCheckout(job, bid) {
   if (acceptErr) throw new Error("Could not confirm bid — please try again.");
 
   // Notify the maker their bid was selected (fire-and-forget — don't block the redirect)
-  const cfg = window.PB_CONFIG || {};
   if (cfg.supabaseUrl) {
     fetch(`${cfg.supabaseUrl}/functions/v1/notify-bid-accepted`, {
       method: "POST",
@@ -129,6 +144,7 @@ async function startCheckout(job, bid) {
     }).catch(() => {});
   }
 
+  window.posthog?.capture("checkout_started", { job_id: job.id });
   window.location.href = url;
 }
 
@@ -226,6 +242,11 @@ function buildJobCard(job) {
     }
   });
 
+  if (job.status === "complete") {
+    const expandBtn = card.querySelector(".dash-expand-btn");
+    card.querySelector(".dash-job-header").insertBefore(buildShareCard(job), expandBtn);
+  }
+
   if (job.status === "delivered") {
     card.querySelector(".dash-confirm-delivery-btn")?.addEventListener("click", async (e) => {
       const btn = e.currentTarget;
@@ -237,10 +258,11 @@ function buildJobCard(job) {
         btn.textContent = "Confirm delivery & close job";
         showToast("Error — please try again");
       } else {
-        btn.remove();
+        btn.replaceWith(buildShareCard(job));
         const badge = card.querySelector(".job-status");
         badge.textContent = STATUS_LABEL.complete;
         badge.className = `job-status ${STATUS_CLASS.complete}`;
+        window.posthog?.capture("delivery_confirmed", { job_id: job.id });
         showToast("Job complete! Thank you for using FotosCraft.");
       }
     });

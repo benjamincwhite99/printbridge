@@ -198,6 +198,8 @@ async function submitBid(e) {
     const { error } = await (window.db || { insertBid: async () => ({ error: null }) }).insertBid(bid);
     if (error) { showToast("Error submitting bid — try again"); return; }
 
+    window.posthog?.capture("bid_placed", { job_id: currentJobId });
+
     // Update local count
     const newCount = (job.bids_count ?? job.bids ?? 0) + 1;
     job.bids_count = newCount;

@@ -1,3 +1,17 @@
+// ponytail: single injection point — covers all pages since app.js loads everywhere
+(function () {
+  const s = document.createElement("script");
+  s.src = "https://us-assets.i.posthog.com/static/array.js";
+  s.async = true;
+  s.onload = () => {
+    window.posthog?.init("phc_ApHrXMm8qLz9dyWobCpX9vCqwLLoSHYyUJYUcttkVKgd", {
+      api_host: "https://us.i.posthog.com",
+      capture_pageview: true,
+    });
+  };
+  document.head.appendChild(s);
+})();
+
 const page = document.body.dataset.page;
 
 const modes = {
@@ -322,6 +336,7 @@ function initCreatePage() {
   let modelViewer = null;
   let currentStlUrl = null;       // STL URL returned by the local worker
   let currentUploadedFile = null; // File object from model-mode upload
+  let glbPreviewed = false;       // true once the GLB viewer has successfully loaded a model
 
   function setMode(mode) {
     currentMode = mode;
@@ -481,6 +496,7 @@ function initCreatePage() {
         const viewer = await ensureModelViewer();
         await viewer.load(modelUrl);
         previewState = "glb";
+        glbPreviewed = true;
         return;
       } catch (error) {
         refs.viewerShell.classList.remove("has-glb");
@@ -667,6 +683,7 @@ function initCreatePage() {
       currentImageFile = file;
       currentStlUrl = null;       // new photo resets any previous worker output
       currentUploadedFile = null;
+      glbPreviewed = false;
       hideGlbPreview();
       previewState = "waiting";
       refs.requestStatus.textContent = "Photo ready";
@@ -777,6 +794,10 @@ function initCreatePage() {
   }
 
   refs.checkoutButton.addEventListener("click", () => {
+    if (currentMode === "photo" && !glbPreviewed) {
+      showToast("Generate and preview your 3D model before routing to makers.");
+      return;
+    }
     const isApproved = refs.orderStatus.textContent === "Model approved";
     const meshText   = refs.meshStats?.textContent;
     const hasModel   = meshText && meshText !== "No model yet" && meshText !== "No model";
@@ -849,6 +870,7 @@ function initCreatePage() {
 
       refs.orderStatus.textContent   = "Routing to makers";
       refs.requestStatus.textContent = "Maker match";
+      window.posthog?.capture("commission_submitted", { job_id: id });
       showCommissionSuccess(id, title);
     };
 
