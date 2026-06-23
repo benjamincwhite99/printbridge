@@ -1,12 +1,12 @@
 # FotosCraft Handoff
 
-Last updated: 2026-06-20.
+Last updated: 2026-06-23.
 
 ## Summary
 
 FotosCraft is a live 3D print commissioning marketplace at **fotoscraft.com** (redirects to **www.fotoscraft.com**), deployed on Vercel. Static multi-page site (vanilla JS, no framework) + Supabase backend + local TripoSR worker. The site is fully branded, SEO-ready, security-hardened, and one step from launch.
 
-**All code bugs are fixed as of 2026-06-20.** The site is production-ready from a code standpoint.
+**All code bugs are fixed as of 2026-06-22.** The site is production-ready from a code standpoint.
 
 **Two remaining user actions before payments work end-to-end:**
 1. Register the Stripe webhook (see Launch Checklist below)
@@ -14,7 +14,7 @@ FotosCraft is a live 3D print commissioning marketplace at **fotoscraft.com** (r
 
 ---
 
-## Project State (as of 2026-06-19)
+## Project State (as of 2026-06-22)
 
 ### What's live on www.fotoscraft.com
 
@@ -75,15 +75,104 @@ A full Playwright visual + functional audit of all 8 pages (desktop + mobile) wa
 
 ---
 
+### Growth, analytics, and FAQ (2026-06-23 session)
+
+**Commits `cfb9de2`, `cbc0bea` — FAQ page, PostHog analytics, preview gate, share card, FAQ redesign**
+
+Four features from STRATEGY.md implemented and pushed to production:
+
+**1. FAQ page (`site/faq.html`) — new page**
+- 16 Q&As across 4 sections: How it works, Pricing & payment, Quality & trust, For makers
+- FAQPage JSON-LD schema (7 key Q&As for Google rich results)
+- Added to `sitemap.xml` with priority 0.8
+- FAQ teaser strip (3 Q&As + "See all FAQs →") added to `index.html` between pipeline and proof-band
+- FAQ callout (3 pricing Q&As + "Read our FAQ →") added to `pricing.html` after split-section
+- FAQ link added to footer across all 8 pages (index, pricing, about, marketplace, makers, create, dashboard, 404)
+- Page redesigned in same session: removed oversized `.page-hero` hero, replaced with tight `.faq-hero` + `.faq-body` document layout using `gap` instead of per-section padding — eliminates ~20rem of accumulated whitespace from the original design
+
+**2. PostHog analytics (`app.js`, `marketplace.js`, `dashboard.js`)**
+- IIFE script loader at top of `app.js` — dynamic inject, covers all pages, no HTML edits needed
+- API key: `phc_ApHrXMm8qLz9dyWobCpX9vCqwLLoSHYyUJYUcttkVKgd` (project: FotosCraft on PostHog)
+- Events instrumented: `commission_submitted` (app.js after job insert), `bid_placed` (marketplace.js after bid insert), `checkout_started` (dashboard.js before Stripe redirect), `delivery_confirmed` (dashboard.js after complete transition)
+- All calls use `window.posthog?.capture()` — safe no-op if script hasn't loaded yet
+
+**3. Preview-before-pay gate (`app.js`)**
+- `let glbPreviewed = false;` module-level flag
+- Set to `true` inside `setGeneratedPreview()` after `viewer.load(modelUrl)` resolves
+- Reset to `false` in fileInput change handler when new photo selected
+- Gate at top of checkout click handler: blocks with toast if `currentMode === "photo" && !glbPreviewed`
+- Model-upload tab is NOT gated (user uploaded their own file — no preview needed)
+
+**4. Share card on completed orders (`dashboard.js`, `styles.css`)**
+- `buildShareCard(job)` function returns a card with "Show it off" label, "Copy link" button (clipboard → `marketplace?highlight={job.id}`), and "Post on X" link (pre-written tweet)
+- Injected on `complete` status transition: replaces "Confirm delivery" button
+- Also rendered on page load for jobs already at `complete` status
+- CSS: `.dash-share-card` (flex, gap, wrap) + `.dash-share-label` (small muted text)
+
+**Bug fix found during session:**
+- `dashboard.js startCheckout()` was reading `window.PB_CONFIG` — the old variable name (bug). Fixed to `window.FC_CONFIG || window.PB_CONFIG || {}` as a safe fallback (the `window.PB_CONFIG` fallback can be removed once confirmed not needed).
+
+**Claude Code context reduction (local tooling, no commit):**
+- Superpowers plugin (`superpowers@superpowers-marketplace` + `superpowers@claude-plugins-official`) already disabled in settings but hooks were still firing from cache. Fixed by emptying both cached `hooks.json` files at `~/.claude/plugins/cache/*/hooks/hooks.json`.
+- Vercel plugin (`vercel@claude-plugins-official`) disabled in `~/.claude/settings.json` — was running 3 SessionStart hooks (seen-skills, profiler, inject-claude-md) with no benefit for this project since Vercel auto-deploys from git pushes.
+
+---
+
+### Security audit, nav fixes, and infra cleanup (2026-06-22 session)
+
+**Commit `f97502b` — "Fix nav chip layout at tablet and mobile breakpoints"**
+
+The logged-in nav state had layout bugs at tablet and mobile:
+
+1. **Tablet (≤980px): menu button left-aligned correctly but user chip missing**
+   - Root cause: `.nav-toggle` had `justify-self: start` which is dead in a flex context (no grid). Fixed with `margin-right: auto` which correctly pushes the chip and sign-out button to the far right.
+   - Added `white-space: nowrap` globally on `.nav-account, .nav-signout` to prevent text wrapping.
+
+2. **Mobile (≤720px): user chip overflowing viewport**
+   - `.nav-user-label` (the full email/name text) caused overflow. Fixed: hidden at 720px. Chip gap, padding, and font-size tightened so avatar + sign-out button fit cleanly.
+
+**Commits `57db1d1` and `a6baba5` — API security audit + fixes**
+
+A full 8-question security checklist was run against all endpoints (edge functions + frontend DB layer). All critical findings fixed:
+
+- **`notify-bid-placed` was completely unauthenticated** — any public caller could hit it. Fixed: added `DB_WEBHOOK_SECRET` check via `x-webhook-secret` header. All user content (`bid.note`, `bidder_name`, `job.title`) now HTML-escaped with `esc()`. Removed wildcard CORS. Logging added.
+
+- **`notify-bid-accepted` was dead code** — the function existed but required `INTERNAL_API_KEY` which could never be sent from a browser; it was never called. Fixed: rewired to JWT auth (caller's Supabase Bearer token) + owner verification. CORS locked to `https://www.fotoscraft.com`. Email copy updated ("Your bid was selected! Payment pending"). Now called from `dashboard.js` after `acceptBid()` succeeds, before redirecting to Stripe.
+
+- **RLS tightened (`supabase-migration-004.sql`, now run):**
+  - `jobs` INSERT policy now uses `WITH CHECK (auth.uid() = owner_id)` — prevents inserting a job with someone else's `owner_id`
+  - `bids` INSERT policy now uses `WITH CHECK (auth.uid() = bidder_id)` — same protection
+  - New "Maker mark delivered" UPDATE policy: `USING (auth.uid() = accepted_maker_id AND status = 'in_progress') WITH CHECK (status = 'delivered')` — makers can only transition `in_progress → delivered`, nothing else
+
+- **`db.js updateJobStatus` input validation** — added server-side guard: only `"delivered"` and `"complete"` are allowed. Rejects anything else before the DB call.
+
+- **`dashboard.js` duplicate variable bug** — `startCheckout()` had `const cfg` declared twice in the same scope (would throw `SyntaxError` at runtime). Fixed by removing the second redundant declaration.
+
+**DB webhook setup (no commit — Supabase infra)**
+
+- Secret `DB_WEBHOOK_SECRET` set in Supabase (note: `SUPABASE_` prefix is reserved by CLI — must use a different prefix)
+- DB webhook trigger created via SQL (`supabase_functions.http_request()`) — fires on every INSERT into `bids`, calls `notify-bid-placed` with `x-webhook-secret` header
+
+**Vercel duplicate project removed (no commit — Vercel infra)**
+
+- Two Vercel projects existed: `printbridge` (no domain) and `printbridge-5tvj` (has `www.fotoscraft.com`)
+- `printbridge` was deleted. Only `printbridge-5tvj` remains — this is the live production project
+
+**Claude Code token optimization (no commit — local tooling)**
+
+- Disabled `claude-mem@thedotmack` and `superpowers@superpowers-marketplace` / `superpowers@claude-plugins-official` startup hooks in `~/.claude/settings.json` to stop heavy context injection on every session start. The auto-memory system (`MEMORY.md` + project memory files) still works — that's a Claude Code built-in, not the plugin.
+
+---
+
 ### Security hardening (completed 2026-06-19)
 
 All critical and high findings from a full-stack security audit have been fixed:
 
 **Edge Functions (server-side):**
 - `create-checkout-session` — requires Bearer token, validates auth, fetches bid price from DB (never trusts client-supplied price), CORS locked to `https://www.fotoscraft.com`, `success_url` hardcoded
-- `stripe-webhook` — NEW: verifies Stripe signature via `stripe.webhooks.constructEventAsync()`, handles `checkout.session.completed`, sends maker email with file download link
-- `notify-bid-accepted` — internal-only: no CORS headers, requires `x-internal-key` header against `INTERNAL_API_KEY` env var; `fileUrl` fetched from DB never from request body
-- `notify-bid-placed` — FotosCraft branding fixed (was still showing PrintBridge)
+- `stripe-webhook` — verifies Stripe signature via `stripe.webhooks.constructEventAsync()`, handles `checkout.session.completed`, sends maker email with file download link
+- `notify-bid-accepted` — JWT auth (Supabase Bearer token) + owner verification; CORS locked to `https://www.fotoscraft.com`; emails maker "Your bid was selected! Payment pending"; called from `dashboard.js` at bid-accept time (fire-and-forget before Stripe redirect)
+- `notify-bid-placed` — DB webhook only (no public callers); requires `x-webhook-secret: $DB_WEBHOOK_SECRET`; all user content HTML-escaped; POST only
 
 **Frontend (site/):**
 - `safeText()` and `safeUrl()` helpers applied to all user-data `innerHTML` injections across dashboard.js, marketplace.js, makers.js — XSS fully mitigated
@@ -100,6 +189,7 @@ All critical and high findings from a full-stack security audit have been fixed:
 - `supabase-migration-001.sql` — adds `accepted_bid_id`, `accepted_maker_id` to jobs
 - `supabase-migration-002.sql` — adds `file_url`, `delivered` status, accepted-maker RLS, `job-files` Storage bucket
 - `supabase-migration-003.sql` — security hardening + performance:
+- `supabase-migration-004.sql` — RLS tightening: owner-only job INSERT, bidder-only bid INSERT, maker mark-delivered restricted to `in_progress → delivered` only
   - `CHECK (price > 0)` and `CHECK (days_estimate > 0)` on bids
   - `UNIQUE (job_id, bidder_id)` — one bid per maker per job
   - Self-bid prevention RLS (job owner cannot bid on own job)
@@ -129,9 +219,10 @@ Buyer: dashboard.html → My Commissions
 → expands job, sees bids
 → clicks "Accept bid" → startCheckout modal
 → accepts bid in DB (status → in_progress, accepted_bid_id/maker set)
+→ notify-bid-accepted emails maker "Your bid was selected! Payment pending" (fire-and-forget)
 → redirected to Stripe checkout
 → stripe-webhook fires on checkout.session.completed
-→ notify-bid-accepted emails maker with file download link
+→ stripe-webhook emails maker with file download link
 
 Maker: dashboard.html → My Bids
 → sees "Your bid accepted" badge
@@ -152,14 +243,19 @@ Buyer: dashboard.html → My Commissions
 
 ## Launch Checklist
 
-- [x] Vercel deploy live at fotoscraft.com / www.fotoscraft.com
+- [x] Vercel deploy live at fotoscraft.com / www.fotoscraft.com (duplicate project removed — only `printbridge-5tvj` remains)
 - [x] DNS pointed to Vercel
-- [x] Supabase migration-001 through 003 run
+- [x] Supabase migration-001 through 004 run
 - [x] All 4 Edge Functions deployed and secured
-- [x] `INTERNAL_API_KEY` secret set
+- [x] `DB_WEBHOOK_SECRET` secret set; DB webhook trigger created on bids INSERT
+- [x] `notify-bid-accepted` wired to JWT auth + called from dashboard.js on bid accept
 - [x] File delivery: STL uploads to Supabase Storage on commission submit
 - [x] Maker download button + Mark as Delivered flow
 - [x] Buyer Confirm Complete flow
+- [x] Share card on completed orders (buildShareCard — copy link + Post on X)
+- [x] Preview-before-pay gate (glbPreviewed flag — blocks checkout until GLB renders in viewer)
+- [x] PostHog analytics wired (commission_submitted, bid_placed, checkout_started, delivery_confirmed)
+- [x] FAQ page live (faq.html — 16 Q&As, FAQPage JSON-LD, in sitemap, linked from all footers + homepage + pricing)
 - [x] XSS mitigated across all pages
 - [x] config.js excluded from git
 - [x] Supabase DB connection fixed (`FC_CONFIG` mismatch resolved)
@@ -167,6 +263,7 @@ Buyer: dashboard.html → My Commissions
 - [x] Marketplace bid count field fixed (`bids_count`)
 - [x] Commission brief validation added
 - [x] Mobile nav overflow fixed (nav-cta hidden at 720px)
+- [x] Nav logged-in state chip fixed at tablet (margin-right: auto) + mobile (user label hidden, chip tightened)
 - [x] create.html mobile overflow fixed (grid `minmax` + viewer-shell aspect-ratio)
 - [x] makers.html hero canvas layering fixed (`isolation: isolate` + `z-index: -1`)
 - [ ] **Register Stripe webhook** — Stripe Dashboard → Developers → Webhooks → Add endpoint:
@@ -185,7 +282,7 @@ Buyer: dashboard.html → My Commissions
 ## Post-Launch Marketing Roadmap (zero budget)
 
 Technical SEO is deployed. Next content priorities:
-1. FAQ page (`site/faq.html`) — highest ROI, ranks for 10-20 long-tail queries
+1. ~~FAQ page (`site/faq.html`)~~ — **DONE** (live, 16 Q&As, FAQPage schema, in sitemap)
 2. Blog article 1: "How to Get Something 3D Printed From a Photo" → `/site/blog/`
 3. Reddit community warm-up: r/3Dprinting_for_sale, r/PrintedMinis, r/3Dprinting (lurk 2-3 weeks first)
 4. Month 2: Show HN launch (requires visible real jobs in marketplace)
@@ -223,11 +320,14 @@ Brand assets: `/Users/benjaminwhite/Desktop/fotoscraft-logo/` (full brand kit �
 - Vercel root directory: `site`
 - Auto-deploys on every push to `main`
 - **Note:** `fotoscraft.com` 308-redirects to `www.fotoscraft.com` — always test on www
-- **Latest commit:** `0ab68db` — Fix motion-canvas overlapping hero text on makers page
+- **Latest commit:** `cbc0bea` — Redesign FAQ page: tighter hero, document layout, faq-body gap system
 - **Previous notable commits:**
+  - `cfb9de2` — FAQ page, PostHog analytics, preview gate, share card, FAQ links across site
+  - `a6baba5` — Rename webhook secret env var to DB_WEBHOOK_SECRET
+  - `57db1d1` — Fix API security gaps and dead notify-bid-accepted function
+  - `f97502b` — Fix nav chip layout at tablet and mobile breakpoints
+  - `0ab68db` — Fix motion-canvas overlapping hero text on makers page
   - `af94782` — Pre-launch fixes: DB connection, file upload, bid count, validation, mobile nav
-  - `852369e` — Fix create.html mobile overflow: studio-layout grid and viewer-shell aspect-ratio
-  - `2e35130` — Deduplicate shared utils (-310 lines)
 
 ---
 
@@ -310,17 +410,17 @@ Project ID: `upzezsbapkcdpaezrmox`
 Dashboard: https://supabase.com/dashboard/project/upzezsbapkcdpaezrmox
 
 **Edge Functions** (in `outputs/printbridge/supabase/functions/`):
-- `create-checkout-session` — auth-gated Stripe checkout; fetches price from DB server-side
-- `stripe-webhook` — verifies Stripe signature; handles `checkout.session.completed`; emails maker
-- `notify-bid-placed` — emails buyer when bid arrives (triggered by DB webhook on bids INSERT)
-- `notify-bid-accepted` — internal-only (x-internal-key); emails maker with file download link
+- `create-checkout-session` — auth-gated Stripe checkout; fetches price from DB server-side; CORS locked to fotoscraft.com
+- `stripe-webhook` — verifies Stripe signature; handles `checkout.session.completed`; emails maker with file download link
+- `notify-bid-placed` — emails buyer when bid arrives; triggered by DB webhook on bids INSERT; requires `x-webhook-secret: $DB_WEBHOOK_SECRET`
+- `notify-bid-accepted` — JWT auth + owner verification; emails maker "bid selected, payment pending"; called from dashboard.js at bid-accept time; CORS for fotoscraft.com
 
 **Secrets required:**
 - `SUPABASE_SERVICE_ROLE_KEY` — set
 - `STRIPE_SECRET_KEY` — set
 - `RESEND_API_KEY` — set
-- `INTERNAL_API_KEY` — set
-- `STRIPE_WEBHOOK_SECRET` — **PENDING** (set after registering webhook)
+- `DB_WEBHOOK_SECRET` — set (do NOT use `SUPABASE_` prefix — reserved by CLI)
+- `STRIPE_WEBHOOK_SECRET` — **PENDING** (set after registering webhook in Stripe Dashboard)
 - `SUCCESS_URL` — set to `https://www.fotoscraft.com/dashboard.html?payment=success`
 
 **Storage:** `job-files` bucket (public read, authenticated upload to own folder)
@@ -535,13 +635,16 @@ Continue work on FotosCraft — a live 3D print commissioning marketplace at fot
 
 Read HANDOFF.md first. The site is deployed on Vercel (repo: benjamincwhite99/printbridge, root dir: site/).
 
-Current state (as of 2026-06-20):
-- All code bugs are fixed and live (Supabase connection, uploadJobFile, bid count field, brief
-  validation, mobile overflow on nav/create/makers, hero canvas layering on makers page)
-- Full commission → file delivery → maker download → delivered → complete loop is wired up
-- Security hardening complete (auth on edge functions, XSS mitigated, webhook signature
-  verification, migration-003 run)
-- Latest commit: 0ab68db
+Current state (as of 2026-06-23):
+- All code bugs are fixed and live
+- Security hardening complete: auth on all edge functions, XSS mitigated, webhook signature
+  verification, DB_WEBHOOK_SECRET on notify-bid-placed, RLS tightened (migrations 001–004 run)
+- Full commission → bid → accept → pay → deliver → confirm loop wired up
+- PostHog analytics live (commission_submitted, bid_placed, checkout_started, delivery_confirmed)
+- Preview-before-pay gate active on photo tab (glbPreviewed flag)
+- Share card on completed orders (copy link + Post on X)
+- FAQ page live at /faq.html (16 Q&As, FAQPage JSON-LD schema, in sitemap, linked from all footers)
+- Latest commits: cbc0bea (FAQ redesign), cfb9de2 (analytics/gate/share/FAQ)
 
 Two remaining USER actions (not code changes) before payments work end-to-end:
 1. Register Stripe webhook at Stripe Dashboard:
