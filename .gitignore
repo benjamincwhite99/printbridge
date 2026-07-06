@@ -1,4 +1,9 @@
-# Real credentials — never commit; keep a config.example.js as reference
-site/config.js
+# NOT gitignored: site/config.js holds only the Supabase anon key and Stripe
+# publishable key, both meant to ship to every visitor's browser. Excluding
+# it from git once caused a real outage — a git-triggered Vercel deploy
+# rebuilt from the repo without it, since it only ever existed via a manual
+# `vercel --prod` from a Mac. If service-role/secret keys are ever added
+# here by mistake, gitignore this file again and rotate them immediately.
 .DS_Store
 node_modules/
+supabase/.temp/
