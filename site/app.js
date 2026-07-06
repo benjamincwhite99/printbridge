@@ -28,6 +28,13 @@ const modes = {
     file: "GLB, STL, OBJ, or 3MF",
     accept: ".glb,.stl,.obj,.3mf",
     brief: "Existing model that needs material selection, printability review, production, and shipment."
+  },
+  video: {
+    title: "Video upload",
+    label: "Drop a walk-around video or browse",
+    file: "MP4, MOV, or M4V",
+    accept: ".mp4,.mov,.m4v",
+    brief: "Multi-angle walk-around or turntable video for full photogrammetry reconstruction."
   }
 };
 
@@ -310,6 +317,15 @@ function initCreatePage() {
     cutoutSelect: $("#cutout-select"),
     preflightPanel: $("#preflight-panel"),
     modelLinks: $("#model-links"),
+    // Video (photogrammetry worker) panel
+    photoWorkerPanel: $("#photo-worker-panel"),
+    videoWorkerPanel: $("#video-worker-panel"),
+    videoTierSelect: $("#video-tier-select"),
+    runVideoButton: $("#run-video-button"),
+    videoProgress: $("#video-progress"),
+    videoProgressFill: $("#video-progress-fill"),
+    videoProgressLabel: $("#video-progress-label"),
+    videoModelLinks: $("#video-model-links"),
     // Generator strip (hidden but kept for internal workflow status)
     engineStatus: $("#engine-status"),
     meshStats: $("#mesh-stats"),
@@ -336,6 +352,7 @@ function initCreatePage() {
   let modelViewer = null;
   let currentStlUrl = null;       // STL URL returned by the local worker
   let currentUploadedFile = null; // File object from model-mode upload
+  let currentVideoFile = null;    // File object from video-mode upload
   let glbPreviewed = false;       // true once the GLB viewer has successfully loaded a model
 
   function setMode(mode) {
@@ -347,7 +364,9 @@ function initCreatePage() {
     refs.ideaText.value = details.brief;
     refs.fileInput.accept = details.accept;
     refs.requestStatus.textContent = "Draft";
-    refs.orderName.textContent = mode === "model" ? "Uploaded model print" : "Photo commission";
+    refs.orderName.textContent = mode === "model" ? "Uploaded model print" : mode === "video" ? "Video reconstruction" : "Photo commission";
+    if (refs.photoWorkerPanel) refs.photoWorkerPanel.hidden = mode !== "photo";
+    if (refs.videoWorkerPanel) refs.videoWorkerPanel.hidden = mode !== "video";
     $$("[data-mode]").forEach((button) => button.classList.toggle("is-active", button.dataset.mode === mode));
   }
 
@@ -670,6 +689,128 @@ function initCreatePage() {
     }
   }
 
+  // --- Video reconstruction worker (Supabase Edge Function proxy) ---
+  // The browser never talks to the ngrok tunnel directly — the proxy holds
+  // the worker's shared secret and only forwards for a signed-in user.
+
+  async function getAccessToken() {
+    if (!window.db?._client) return null;
+    const { data } = await window.db._client.auth.getSession();
+    return data?.session?.access_token || null;
+  }
+
+  function videoProxyUrl(params) {
+    const supabaseUrl = (window.FC_CONFIG || {}).supabaseUrl;
+    if (!supabaseUrl) return null;
+    const url = new URL(`${supabaseUrl}/functions/v1/video-worker-proxy`);
+    for (const [k, v] of Object.entries(params)) if (v != null) url.searchParams.set(k, v);
+    return url.toString();
+  }
+
+  async function videoProxyFetch(params, options = {}) {
+    const token = await getAccessToken();
+    if (!token) throw new Error("Sign in required");
+    const url = videoProxyUrl(params);
+    if (!url) throw new Error("Video worker is not configured");
+    return fetch(url, { ...options, headers: { ...(options.headers || {}), Authorization: `Bearer ${token}` } });
+  }
+
+  async function uploadVideoToWorker(file) {
+    const form = new FormData();
+    form.append("files", file, file.name);
+    const res = await videoProxyFetch({ action: "upload" }, { method: "POST", body: form });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || `Upload failed (${res.status})`);
+    return data;
+  }
+
+  async function startVideoJob(uploadResult, tier) {
+    const res = await videoProxyFetch({ action: "start" }, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ upload_id: uploadResult.upload_id, input_path: uploadResult.input_path, tier, surface: "auto" }),
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || `Could not start job (${res.status})`);
+    return data.id;
+  }
+
+  async function pollVideoJob(jobId) {
+    const res = await videoProxyFetch({ action: "status", job: jobId });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || `Status check failed (${res.status})`);
+    return data;
+  }
+
+  async function fetchVideoResultBlob(jobId, relpath) {
+    const res = await videoProxyFetch({ action: "file", job: jobId, path: relpath });
+    if (!res.ok) throw new Error(`Could not fetch ${relpath} (${res.status})`);
+    return res.blob();
+  }
+
+  async function runVideoWorkerGeneration() {
+    if (!currentVideoFile) {
+      showToast("Drop a walk-around video first.");
+      return;
+    }
+    const tier = refs.videoTierSelect?.value || "preview";
+    refs.runVideoButton.disabled = true;
+    if (refs.videoProgress) refs.videoProgress.hidden = false;
+    if (refs.videoProgressFill) refs.videoProgressFill.style.width = "0%";
+    if (refs.videoProgressLabel) refs.videoProgressLabel.textContent = "Uploading video…";
+    if (refs.videoModelLinks) refs.videoModelLinks.textContent = "";
+    glbPreviewed = false;
+    currentStlUrl = null;
+    hideGlbPreview();
+
+    try {
+      const uploadResult = await uploadVideoToWorker(currentVideoFile);
+      if (refs.videoProgressLabel) refs.videoProgressLabel.textContent = "Starting reconstruction…";
+      const jobId = await startVideoJob(uploadResult, tier);
+
+      let snap;
+      for (;;) {
+        await new Promise((resolve) => setTimeout(resolve, 7000));
+        snap = await pollVideoJob(jobId);
+        const pct = Math.round(snap.pct || 0);
+        if (refs.videoProgressFill) refs.videoProgressFill.style.width = `${pct}%`;
+        if (refs.videoProgressLabel) refs.videoProgressLabel.textContent = `${snap.stage_label || snap.stage || "Working"} — ${pct}%`;
+        if (snap.status && snap.status !== "running") break;
+      }
+
+      if (snap.status !== "complete" && snap.status !== "complete_with_warnings") {
+        throw new Error((snap.error && (snap.error.user_message || snap.error)) || "Reconstruction failed");
+      }
+
+      if (refs.videoProgressLabel) refs.videoProgressLabel.textContent = "Fetching finished model…";
+      const glbBlob = await fetchVideoResultBlob(jobId, "preview/model.glb");
+      const stlBlob = await fetchVideoResultBlob(jobId, "exports/model.stl");
+      const glbObjectUrl = URL.createObjectURL(glbBlob);
+      currentStlUrl = URL.createObjectURL(stlBlob);
+      currentUploadedFile = null;
+
+      if (refs.engineStatus) refs.engineStatus.textContent = "Video reconstruction worker";
+      if (refs.meshStats) refs.meshStats.textContent = snap.badge ? `Score ${snap.score}/100 (${snap.badge})` : "Model ready";
+      if (refs.printabilityStatus) refs.printabilityStatus.textContent = snap.badge || "Needs slicer check";
+      if (refs.textureStatus) refs.textureStatus.textContent = "Baked atlas";
+      refs.orderStatus.textContent = "Model generated";
+      refs.orderName.textContent = "Video reconstruction";
+
+      await setGeneratedPreview(glbObjectUrl, null);
+      if (refs.videoProgressLabel) {
+        refs.videoProgressLabel.textContent = `Done — score ${snap.score ?? "?"}/100 (${snap.badge ?? "n/a"})`;
+      }
+      if (refs.videoModelLinks) refs.videoModelLinks.textContent = "Model generated from video — preview above.";
+    } catch (error) {
+      if (refs.videoProgressLabel) refs.videoProgressLabel.textContent = `Failed: ${error.message}`;
+      if (refs.videoModelLinks) {
+        refs.videoModelLinks.textContent = "Worker unreachable or job failed — check the tunnel is up and try again.";
+      }
+    } finally {
+      refs.runVideoButton.disabled = false;
+    }
+  }
+
   // --- Event listeners ---
 
   $$("[data-mode]").forEach((button) => button.addEventListener("click", () => setMode(button.dataset.mode)));
@@ -679,7 +820,17 @@ function initCreatePage() {
     const file = refs.fileInput.files[0];
     refs.fileName.textContent = file.name;
 
-    if (currentMode === "photo" || file.type.startsWith("image/")) {
+    if (currentMode === "video") {
+      currentVideoFile = file;
+      currentStlUrl = null;
+      currentUploadedFile = null;
+      glbPreviewed = false;
+      hideGlbPreview();
+      previewState = "waiting";
+      refs.requestStatus.textContent = "Video ready";
+      refs.viewerBadge.textContent = "Ready for worker";
+      if (refs.videoModelLinks) refs.videoModelLinks.textContent = "Video loaded. Click \"Start reconstruction\" to run the worker.";
+    } else if (currentMode === "photo" || file.type.startsWith("image/")) {
       currentImageFile = file;
       currentStlUrl = null;       // new photo resets any previous worker output
       currentUploadedFile = null;
@@ -737,6 +888,7 @@ function initCreatePage() {
   }));
 
   refs.runWorkerButton.addEventListener("click", runWorkerGeneration);
+  refs.runVideoButton?.addEventListener("click", runVideoWorkerGeneration);
 
   refs.rotateToggle.addEventListener("click", () => {
     rotating = !rotating;
@@ -794,7 +946,7 @@ function initCreatePage() {
   }
 
   refs.checkoutButton.addEventListener("click", () => {
-    if (currentMode === "photo" && !glbPreviewed) {
+    if ((currentMode === "photo" || currentMode === "video") && !glbPreviewed) {
       showToast("Generate and preview your 3D model before routing to makers.");
       return;
     }

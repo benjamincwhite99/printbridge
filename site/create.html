@@ -12,7 +12,7 @@
     <link rel="icon" href="/favicon.svg" type="image/svg+xml">
     <link rel="icon" href="/favicon-32.png" sizes="32x32" type="image/png">
     <link rel="icon" href="/favicon-16.png" sizes="16x16" type="image/png">
-    <link rel="stylesheet" href="styles.css?v=10">
+    <link rel="stylesheet" href="styles.css?v=11">
   </head>
   <body data-page="create">
     <header class="site-header">
@@ -45,6 +45,7 @@
           <div class="mode-tabs" role="tablist" aria-label="Request type">
             <button class="mode-tab is-active" type="button" data-mode="photo">Photo</button>
             <button class="mode-tab" type="button" data-mode="model">Model</button>
+            <button class="mode-tab" type="button" data-mode="video">Video</button>
           </div>
 
           <label class="upload-zone" for="file-input">
@@ -84,7 +85,7 @@
             <div><span>Print check</span><strong id="printability-status">Waiting</strong></div>
             <div><span>Texture</span><strong id="texture-status">Waiting</strong></div>
           </div>
-          <div class="worker-panel">
+          <div class="worker-panel" id="photo-worker-panel">
             <label class="field-label" for="worker-url">Compute worker URL</label>
             <input id="worker-url" type="url" value="http://127.0.0.1:8787/generate" spellcheck="false">
             <div class="compute-presets">
@@ -100,6 +101,23 @@
               <button class="button button-primary" type="button" id="run-worker-button">Generate model</button>
             </div>
             <div class="model-links" id="model-links" aria-live="polite"></div>
+          </div>
+
+          <div class="worker-panel" id="video-worker-panel" hidden>
+            <label class="field-label" for="video-tier-select">Reconstruction quality</label>
+            <select id="video-tier-select">
+              <option value="preview" selected>Preview — fastest turnaround</option>
+              <option value="full">Full — higher detail</option>
+              <option value="print">Print — optimized for physical printing</option>
+            </select>
+            <div class="worker-actions">
+              <button class="button button-primary" type="button" id="run-video-button">Start reconstruction</button>
+            </div>
+            <div class="video-progress" id="video-progress" hidden>
+              <div class="video-progress-track"><div class="video-progress-fill" id="video-progress-fill"></div></div>
+              <p class="small-note"><strong id="video-progress-label">Starting…</strong></p>
+            </div>
+            <div class="model-links" id="video-model-links" aria-live="polite"></div>
           </div>
         </section>
 
@@ -159,6 +177,6 @@
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
     <script src="db.js?v=4"></script>
     <script src="auth.js?v=2"></script>
-    <script src="app.js?v=12"></script>
+    <script src="app.js?v=13"></script>
   </body>
 </html>
