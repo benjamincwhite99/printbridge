@@ -33,6 +33,7 @@
         <div class="dash-tabs" role="tablist">
           <button class="dash-tab is-active" data-tab="commissions" role="tab" aria-selected="true">My Commissions</button>
           <button class="dash-tab" data-tab="bids" role="tab" aria-selected="false">My Bids</button>
+          <button class="dash-tab" data-tab="video-jobs" role="tab" aria-selected="false">My Video Jobs</button>
         </div>
 
         <!-- Buyer: jobs I've submitted -->
@@ -59,6 +60,19 @@
             <a href="marketplace.html" class="dash-empty-link">Browse open jobs →</a>
           </p>
           <div class="dash-grid" id="bids-grid" role="list" aria-label="My bids"></div>
+        </div>
+
+        <!-- Video reconstruction jobs — tracked server-side, emailed when ready -->
+        <div id="tab-video-jobs" hidden>
+          <div class="dash-tab-intro">
+            <p>Videos submitted for 3D reconstruction. We'll email you when a model is ready — no need to keep this tab open.</p>
+          </div>
+          <p class="dash-loading" id="video-jobs-loading">Loading your video jobs…</p>
+          <p class="dash-empty" id="video-jobs-empty" hidden>
+            You haven't submitted any videos yet.
+            <a href="create.html" class="dash-empty-link">Start one now →</a>
+          </p>
+          <div class="dash-grid" id="video-jobs-grid" role="list" aria-label="My video jobs"></div>
         </div>
       </section>
     </main>

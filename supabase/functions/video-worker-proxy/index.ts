@@ -78,13 +78,28 @@ Deno.serve(async (req: Request) => {
       return jsonError(400, "Unknown action");
   }
 
-  // 4. Forward to the worker, attaching the real secret ourselves
+  // 4. Forward to the worker, attaching the real secret ourselves.
+  // For `start`, read the (small) JSON body up front — we need `tier` out of
+  // it to record the video_jobs row below, and a Request body can only be
+  // read once, so this has to happen before it's handed to fetch().
   const workerHeaders = new Headers({ "X-Worker-Key": WORKER_API_KEY });
   let body: BodyInit | undefined;
+  let startTier = "preview";
   if (workerMethod === "POST") {
     const contentType = req.headers.get("content-type");
     if (contentType) workerHeaders.set("content-type", contentType);
-    body = req.body ?? undefined;
+    if (action === "start") {
+      const startBodyText = await req.text();
+      try {
+        const parsed = JSON.parse(startBodyText);
+        if (parsed?.tier) startTier = parsed.tier;
+      } catch {
+        // ignore — fall back to default tier label
+      }
+      body = startBodyText;
+    } else {
+      body = req.body ?? undefined;
+    }
   }
 
   let workerResp: Response;
@@ -104,6 +119,27 @@ Deno.serve(async (req: Request) => {
   const outHeaders = new Headers(CORS);
   const passThroughContentType = workerResp.headers.get("content-type");
   if (passThroughContentType) outHeaders.set("content-type", passThroughContentType);
+
+  // On a successful job start, record it in video_jobs so the scheduled
+  // video-job-poller function can track it to completion without the
+  // browser tab needing to stay open.
+  if (action === "start" && workerResp.ok) {
+    const bodyText = await workerResp.text();
+    let jobId: string | undefined;
+    try {
+      jobId = JSON.parse(bodyText)?.id;
+    } catch {
+      // worker didn't return JSON — nothing to record
+    }
+    if (jobId) {
+      const { error: insertErr } = await supa
+        .from("video_jobs")
+        .insert({ id: jobId, user_id: user.id, tier: startTier, status: "running" });
+      if (insertErr) console.error("[video-worker-proxy] video_jobs insert failed:", insertErr.message);
+    }
+    console.log(`[video-worker-proxy] action=start job=${jobId ?? ""} user=${user.id} status=${workerResp.status}`);
+    return new Response(bodyText, { status: workerResp.status, headers: outHeaders });
+  }
 
   console.log(`[video-worker-proxy] action=${action} job=${job ?? ""} user=${user.id} status=${workerResp.status}`);
   return new Response(workerResp.body, { status: workerResp.status, headers: outHeaders });

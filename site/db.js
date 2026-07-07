@@ -197,6 +197,24 @@ const db = {
     return _client.storage.from("job-files").getPublicUrl(path).data.publicUrl;
   },
 
+  async getMyVideoJobs(userId) {
+    if (!_client || !userId) return { data: [], error: null };
+    const result = await _client
+      .from("video_jobs")
+      .select("*")
+      .eq("user_id", userId)
+      .order("created_at", { ascending: false });
+    if (result.error) console.warn("[db] getMyVideoJobs:", result.error.message);
+    return result;
+  },
+
+  async getVideoJob(jobId) {
+    if (!_client || !jobId) return { data: null, error: null };
+    const result = await _client.from("video_jobs").select("*").eq("id", jobId).maybeSingle();
+    if (result.error) console.warn("[db] getVideoJob:", result.error.message);
+    return result;
+  },
+
   // Expose raw client for auth.js
   _client,
 };

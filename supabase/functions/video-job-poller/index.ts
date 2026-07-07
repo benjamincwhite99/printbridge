@@ -1,0 +1,211 @@
+// FotosCraft — Supabase Edge Function: scheduled poller for video/COLMAP
+// reconstruction jobs (video_jobs table). Invoked once a minute by Supabase
+// Cron (see supabase-migration-005.sql) rather than by any browser — this is
+// what lets a job finish and notify the user even if the tab that started it
+// was closed hours ago.
+//
+// Deploy:  supabase functions deploy video-job-poller --no-verify-jwt
+// Secrets: supabase secrets set POLLER_SECRET=<random>
+//          (WORKER_BASE_URL, WORKER_API_KEY, RESEND_API_KEY already set for
+//          video-worker-proxy / notify-* functions)
+
+import { createClient } from "npm:@supabase/supabase-js@2";
+
+const WORKER_BASE_URL = (Deno.env.get("WORKER_BASE_URL") ?? "").replace(/\/+$/, "");
+const WORKER_API_KEY = Deno.env.get("WORKER_API_KEY") ?? "";
+const RESEND_KEY = Deno.env.get("RESEND_API_KEY") ?? "";
+const STALE_AFTER_MS = 3 * 60 * 60 * 1000; // 3 hours unreachable → give up
+
+function esc(str: string): string {
+  return String(str)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+async function sendEmail(to: string, subject: string, html: string) {
+  if (!RESEND_KEY) {
+    console.error("[video-job-poller] RESEND_API_KEY not set, skipping email");
+    return;
+  }
+  const res = await fetch("https://api.resend.com/emails", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Authorization: `Bearer ${RESEND_KEY}` },
+    body: JSON.stringify({ from: "FotosCraft <commissions@fotoscraft.com>", to, subject, html }),
+  });
+  if (!res.ok) console.error("[video-job-poller] Resend failed:", await res.text());
+}
+
+function readyEmailHtml(score: number | null, badge: string | null) {
+  const scoreText = score != null ? `Score ${score}/100${badge ? ` (${esc(badge)})` : ""}` : "Ready to view";
+  return `
+    <div style="font-family: sans-serif; max-width: 520px; margin: 0 auto;">
+      <h2 style="color: #059669;">Your 3D model is ready</h2>
+      <p>Your video reconstruction finished processing. ${scoreText}.</p>
+      <a href="https://www.fotoscraft.com/dashboard.html" style="display:inline-block;margin-top:1rem;padding:0.6rem 1.25rem;background:#059669;color:white;border-radius:6px;text-decoration:none;font-weight:700;">
+        View my model →
+      </a>
+      <p style="margin-top: 2rem; font-size: 0.8rem; color: #9ca3af;">FotosCraft — 3D print commissioning marketplace</p>
+    </div>
+  `;
+}
+
+function failedEmailHtml(message: string) {
+  return `
+    <div style="font-family: sans-serif; max-width: 520px; margin: 0 auto;">
+      <h2 style="color: #dc2626;">Your video reconstruction didn't finish</h2>
+      <p>${esc(message)}</p>
+      <a href="https://www.fotoscraft.com/create.html" style="display:inline-block;margin-top:1rem;padding:0.6rem 1.25rem;background:#0f172a;color:white;border-radius:6px;text-decoration:none;font-weight:700;">
+        Try again →
+      </a>
+      <p style="margin-top: 2rem; font-size: 0.8rem; color: #9ca3af;">FotosCraft — 3D print commissioning marketplace</p>
+    </div>
+  `;
+}
+
+async function uploadResultFile(
+  supa: ReturnType<typeof createClient>,
+  jobId: string,
+  userId: string,
+  relpath: string,
+  filename: string
+): Promise<string | null> {
+  let fileResp: Response;
+  try {
+    fileResp = await fetch(`${WORKER_BASE_URL}/api/jobs/${encodeURIComponent(jobId)}/file/${relpath}`, {
+      headers: { "X-Worker-Key": WORKER_API_KEY },
+    });
+  } catch (err) {
+    console.error(`[video-job-poller] fetch ${relpath} failed for ${jobId}:`, err);
+    return null;
+  }
+  if (!fileResp.ok) {
+    console.error(`[video-job-poller] fetch ${relpath} returned ${fileResp.status} for ${jobId}`);
+    return null;
+  }
+  const bytes = await fileResp.arrayBuffer();
+  const contentType = fileResp.headers.get("content-type") ?? "application/octet-stream";
+  const storagePath = `${userId}/${jobId}/${filename}`;
+  const { error: uploadErr } = await supa.storage
+    .from("job-files")
+    .upload(storagePath, bytes, { contentType, upsert: true });
+  if (uploadErr) {
+    console.error(`[video-job-poller] storage upload failed for ${storagePath}:`, uploadErr.message);
+    return null;
+  }
+  return supa.storage.from("job-files").getPublicUrl(storagePath).data.publicUrl;
+}
+
+Deno.serve(async (req: Request) => {
+  const POLLER_SECRET = Deno.env.get("POLLER_SECRET") ?? "";
+  if (!POLLER_SECRET || req.headers.get("x-poller-secret") !== POLLER_SECRET) {
+    return new Response("Unauthorized", { status: 401 });
+  }
+
+  if (!WORKER_BASE_URL || !WORKER_API_KEY) {
+    return new Response("Worker not configured", { status: 503 });
+  }
+
+  const supa = createClient(
+    Deno.env.get("SUPABASE_URL") ?? "",
+    Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? ""
+  );
+
+  const { data: running, error: fetchErr } = await supa
+    .from("video_jobs")
+    .select("id, user_id, updated_at")
+    .eq("status", "running");
+
+  if (fetchErr) {
+    console.error("[video-job-poller] Failed to load running jobs:", fetchErr.message);
+    return new Response("DB error", { status: 500 });
+  }
+
+  let checked = 0;
+  for (const job of running ?? []) {
+    checked++;
+    let statusResp: Response;
+    try {
+      statusResp = await fetch(`${WORKER_BASE_URL}/api/jobs/${encodeURIComponent(job.id)}`, {
+        headers: { "X-Worker-Key": WORKER_API_KEY },
+      });
+    } catch (err) {
+      // Worker/tunnel unreachable — leave running unless it's been stuck too long
+      const staleMs = Date.now() - new Date(job.updated_at as string).getTime();
+      if (staleMs > STALE_AFTER_MS) {
+        await supa.from("video_jobs").update({
+          status: "stalled",
+          error_message: "Worker unreachable",
+          updated_at: new Date().toISOString(),
+        }).eq("id", job.id);
+        const { data: { user } } = await supa.auth.admin.getUserById(job.user_id as string);
+        if (user?.email) {
+          await sendEmail(user.email, "Your video reconstruction stalled", failedEmailHtml(
+            "We lost contact with the reconstruction worker and couldn't finish this job. Please try submitting again."
+          ));
+        }
+      }
+      console.error(`[video-job-poller] job ${job.id} unreachable:`, err);
+      continue;
+    }
+
+    if (!statusResp.ok) {
+      console.error(`[video-job-poller] job ${job.id} status check returned ${statusResp.status}`);
+      continue;
+    }
+
+    const snap = await statusResp.json();
+    const status = snap.status as string;
+
+    if (status === "running" || !status) {
+      await supa.from("video_jobs").update({
+        pct: snap.pct ?? 0,
+        stage: snap.stage ?? null,
+        stage_label: snap.stage_label ?? null,
+        updated_at: new Date().toISOString(),
+      }).eq("id", job.id);
+      continue;
+    }
+
+    const { data: { user } } = await supa.auth.admin.getUserById(job.user_id as string);
+    const email = user?.email;
+
+    if (status === "complete" || status === "complete_with_warnings") {
+      const [glbUrl, stlUrl, turntableUrl] = await Promise.all([
+        uploadResultFile(supa, job.id as string, job.user_id as string, "preview/model.glb", "model.glb"),
+        uploadResultFile(supa, job.id as string, job.user_id as string, "exports/model.stl", "model.stl"),
+        uploadResultFile(supa, job.id as string, job.user_id as string, "preview/turntable.png", "turntable.png"),
+      ]);
+
+      await supa.from("video_jobs").update({
+        status,
+        pct: 100,
+        score: snap.score ?? null,
+        badge: snap.badge ?? null,
+        glb_path: glbUrl,
+        stl_path: stlUrl,
+        turntable_path: turntableUrl,
+        updated_at: new Date().toISOString(),
+      }).eq("id", job.id);
+
+      if (email) {
+        await sendEmail(email, "Your 3D model is ready", readyEmailHtml(snap.score ?? null, snap.badge ?? null));
+      }
+    } else if (status === "failed") {
+      const message = (snap.error && (snap.error.user_message || snap.error)) || "Reconstruction failed";
+      await supa.from("video_jobs").update({
+        status: "failed",
+        error_message: String(message),
+        updated_at: new Date().toISOString(),
+      }).eq("id", job.id);
+
+      if (email) {
+        await sendEmail(email, "Your video reconstruction failed", failedEmailHtml(String(message)));
+      }
+    }
+  }
+
+  console.log(`[video-job-poller] checked ${checked} running job(s)`);
+  return new Response(JSON.stringify({ checked }), { headers: { "Content-Type": "application/json" } });
+});

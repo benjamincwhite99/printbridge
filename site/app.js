@@ -735,19 +735,11 @@ function initCreatePage() {
     return data.id;
   }
 
-  async function pollVideoJob(jobId) {
-    const res = await videoProxyFetch({ action: "status", job: jobId });
-    const data = await res.json();
-    if (!res.ok) throw new Error(data.error || `Status check failed (${res.status})`);
-    return data;
-  }
-
-  async function fetchVideoResultBlob(jobId, relpath) {
-    const res = await videoProxyFetch({ action: "file", job: jobId, path: relpath });
-    if (!res.ok) throw new Error(`Could not fetch ${relpath} (${res.status})`);
-    return res.blob();
-  }
-
+  // Reconstruction runs up to ~1.5 hours server-side, tracked by the
+  // video_jobs table and a scheduled Supabase poller (video-job-poller) —
+  // this tab does not need to stay open or poll anything itself. Once
+  // started, the user gets an email and can view the result later from
+  // dashboard.html's "My video jobs" list.
   async function runVideoWorkerGeneration() {
     if (!currentVideoFile) {
       showToast("Drop a walk-around video first.");
@@ -759,48 +751,21 @@ function initCreatePage() {
     if (refs.videoProgressFill) refs.videoProgressFill.style.width = "0%";
     if (refs.videoProgressLabel) refs.videoProgressLabel.textContent = "Uploading video…";
     if (refs.videoModelLinks) refs.videoModelLinks.textContent = "";
-    glbPreviewed = false;
-    currentStlUrl = null;
-    hideGlbPreview();
 
     try {
       const uploadResult = await uploadVideoToWorker(currentVideoFile);
       if (refs.videoProgressLabel) refs.videoProgressLabel.textContent = "Starting reconstruction…";
-      const jobId = await startVideoJob(uploadResult, tier);
+      await startVideoJob(uploadResult, tier);
 
-      let snap;
-      for (;;) {
-        await new Promise((resolve) => setTimeout(resolve, 7000));
-        snap = await pollVideoJob(jobId);
-        const pct = Math.round(snap.pct || 0);
-        if (refs.videoProgressFill) refs.videoProgressFill.style.width = `${pct}%`;
-        if (refs.videoProgressLabel) refs.videoProgressLabel.textContent = `${snap.stage_label || snap.stage || "Working"} — ${pct}%`;
-        if (snap.status && snap.status !== "running") break;
-      }
-
-      if (snap.status !== "complete" && snap.status !== "complete_with_warnings") {
-        throw new Error((snap.error && (snap.error.user_message || snap.error)) || "Reconstruction failed");
-      }
-
-      if (refs.videoProgressLabel) refs.videoProgressLabel.textContent = "Fetching finished model…";
-      const glbBlob = await fetchVideoResultBlob(jobId, "preview/model.glb");
-      const stlBlob = await fetchVideoResultBlob(jobId, "exports/model.stl");
-      const glbObjectUrl = URL.createObjectURL(glbBlob);
-      currentStlUrl = URL.createObjectURL(stlBlob);
-      currentUploadedFile = null;
-
-      if (refs.engineStatus) refs.engineStatus.textContent = "Video reconstruction worker";
-      if (refs.meshStats) refs.meshStats.textContent = snap.badge ? `Score ${snap.score}/100 (${snap.badge})` : "Model ready";
-      if (refs.printabilityStatus) refs.printabilityStatus.textContent = snap.badge || "Needs slicer check";
-      if (refs.textureStatus) refs.textureStatus.textContent = "Baked atlas";
-      refs.orderStatus.textContent = "Model generated";
-      refs.orderName.textContent = "Video reconstruction";
-
-      await setGeneratedPreview(glbObjectUrl, null);
+      const { data: { user } } = (await window.db?._client?.auth.getUser()) || { data: {} };
+      const email = user?.email || "your account email";
+      if (refs.videoProgressFill) refs.videoProgressFill.style.width = "100%";
       if (refs.videoProgressLabel) {
-        refs.videoProgressLabel.textContent = `Done — score ${snap.score ?? "?"}/100 (${snap.badge ?? "n/a"})`;
+        refs.videoProgressLabel.textContent = `Started — we'll email ${email} when it's ready.`;
       }
-      if (refs.videoModelLinks) refs.videoModelLinks.textContent = "Model generated from video — preview above.";
+      if (refs.videoModelLinks) {
+        refs.videoModelLinks.textContent = "You can close this tab. Check My Commissions on your Account page to view the finished model.";
+      }
     } catch (error) {
       if (refs.videoProgressLabel) refs.videoProgressLabel.textContent = `Failed: ${error.message}`;
       if (refs.videoModelLinks) {
@@ -809,6 +774,37 @@ function initCreatePage() {
     } finally {
       refs.runVideoButton.disabled = false;
     }
+  }
+
+  // Reached from dashboard.html's "View model" action on a completed video
+  // job (create.html?videoJob=<id>) — loads the already-uploaded glb/stl
+  // straight from Storage (no worker/tunnel dependency at this point) and
+  // re-enables the normal checkout flow exactly as if just generated.
+  async function loadVideoJobFromQuery() {
+    const jobId = new URLSearchParams(window.location.search).get("videoJob");
+    if (!jobId || !window.db) return;
+
+    const { data: job } = await window.db.getVideoJob(jobId);
+    if (!job || !job.glb_path) return;
+
+    setMode("video");
+    if (refs.videoProgress) refs.videoProgress.hidden = false;
+    if (refs.videoProgressLabel) {
+      refs.videoProgressLabel.textContent = `Done — score ${job.score ?? "?"}/100 (${job.badge ?? "n/a"})`;
+    }
+    if (refs.videoProgressFill) refs.videoProgressFill.style.width = "100%";
+
+    currentStlUrl = job.stl_path || null;
+    currentUploadedFile = null;
+    if (refs.engineStatus) refs.engineStatus.textContent = "Video reconstruction worker";
+    if (refs.meshStats) refs.meshStats.textContent = job.badge ? `Score ${job.score}/100 (${job.badge})` : "Model ready";
+    if (refs.printabilityStatus) refs.printabilityStatus.textContent = job.badge || "Needs slicer check";
+    if (refs.textureStatus) refs.textureStatus.textContent = "Baked atlas";
+    refs.orderStatus.textContent = "Model generated";
+    refs.orderName.textContent = "Video reconstruction";
+
+    await setGeneratedPreview(job.glb_path, null);
+    if (refs.videoModelLinks) refs.videoModelLinks.textContent = "Model loaded from your finished reconstruction — preview above.";
   }
 
   // --- Event listeners ---
@@ -1035,6 +1031,7 @@ function initCreatePage() {
 
   updateQuote();
   requestAnimationFrame(drawModel);
+  loadVideoJobFromQuery();
 }
 
 function initScrollReveals() {

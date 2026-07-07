@@ -340,6 +340,62 @@ function buildMakerBidCard(bid) {
   return card;
 }
 
+// ── Video job card (server-tracked reconstruction, no tab-open needed) ───────
+
+const VIDEO_JOB_STATUS_LABEL = {
+  running: "Processing",
+  complete: "Ready",
+  complete_with_warnings: "Ready (with warnings)",
+  failed: "Failed",
+  stalled: "Stalled",
+};
+
+const VIDEO_JOB_STATUS_CLASS = {
+  running: "active",
+  complete: "done",
+  complete_with_warnings: "done",
+  failed: "quote",
+  stalled: "quote",
+};
+
+function buildVideoJobCard(job) {
+  const sc = VIDEO_JOB_STATUS_CLASS[job.status] || "";
+  const sl = VIDEO_JOB_STATUS_LABEL[job.status] || job.status;
+  const isReady = job.status === "complete" || job.status === "complete_with_warnings";
+  const pct = Math.round(job.pct || 0);
+
+  const card = document.createElement("article");
+  card.className = "dash-job-card";
+
+  const progressLine = job.status === "running"
+    ? `<p class="dash-job-meta">${safeText(job.stage_label || "Working")} — ${pct}%</p>`
+    : "";
+  const errorLine = job.error_message
+    ? `<p class="dash-bid-note-display">${safeText(job.error_message)}</p>`
+    : "";
+  const viewBtn = isReady
+    ? `<a href="create.html?videoJob=${encodeURIComponent(job.id)}" class="button button-primary" style="margin-top:0.75rem;display:inline-block">View model →</a>`
+    : "";
+
+  card.innerHTML = `
+    <div class="dash-job-header">
+      <div class="dash-job-top">
+        <span class="job-status${sc ? " " + sc : ""}">${sl}</span>
+        <span class="dash-job-date">${fmtDate(job.created_at)}</span>
+      </div>
+      <h3 class="dash-job-title">Video reconstruction — ${safeText(job.tier)}</h3>
+      <div class="dash-job-meta">
+        ${job.score != null ? `<span>Score ${safeText(String(job.score))}/100${job.badge ? ` (${safeText(job.badge)})` : ""}</span>` : ""}
+      </div>
+      ${progressLine}
+      ${errorLine}
+      ${viewBtn}
+    </div>
+  `;
+
+  return card;
+}
+
 // ── Tab switching ─────────────────────────────────────────────────────────────
 
 function switchTab(tab) {
@@ -349,6 +405,7 @@ function switchTab(tab) {
   });
   document.getElementById("tab-commissions").hidden = tab !== "commissions";
   document.getElementById("tab-bids").hidden = tab !== "bids";
+  document.getElementById("tab-video-jobs").hidden = tab !== "video-jobs";
 }
 
 // ── Toast ─────────────────────────────────────────────────────────────────────
@@ -412,6 +469,24 @@ document.addEventListener("DOMContentLoaded", async () => {
         bids.forEach((bid) => {
           const card = buildMakerBidCard(bid);
           bidsGrid.appendChild(card);
+        });
+      }
+
+      // Load video reconstruction jobs
+      const videoJobsGrid = document.getElementById("video-jobs-grid");
+      const videoJobsEmpty = document.getElementById("video-jobs-empty");
+      const videoJobsLoading = document.getElementById("video-jobs-loading");
+
+      if (videoJobsLoading) videoJobsLoading.hidden = true;
+
+      const { data: videoJobs, error: videoJobErr } = await window.db.getMyVideoJobs(user.id);
+      if (videoJobErr || !videoJobs || videoJobs.length === 0) {
+        if (videoJobsEmpty) videoJobsEmpty.hidden = false;
+      } else {
+        if (videoJobsEmpty) videoJobsEmpty.hidden = true;
+        videoJobs.forEach((job) => {
+          const card = buildVideoJobCard(job);
+          videoJobsGrid.appendChild(card);
         });
       }
     };
