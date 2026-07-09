@@ -24,6 +24,8 @@
   --radius: 12px;
   --radius-lg: 18px;
   --max: 1180px;
+  --max-width: var(--max);
+  --color-ink: var(--color-foreground);
   --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
@@ -161,10 +163,10 @@ p {
   transition: color 180ms var(--ease), background 180ms var(--ease), box-shadow 180ms var(--ease);
 }
 
-.nav-links a:hover {
+@media (hover: hover) and (pointer: fine) { .nav-links a:hover {
   color: var(--color-foreground);
   background: var(--color-surface);
-}
+} }
 
 .nav-links a.is-active {
   color: var(--color-accent-2);
@@ -207,11 +209,11 @@ p {
   background: var(--color-surface);
 }
 
-.nav-cta:hover,
+@media (hover: hover) and (pointer: fine) { .nav-cta:hover,
 .button:hover {
   transform: translateY(-1px);
   box-shadow: var(--shadow-md);
-}
+} }
 
 .nav-cta:active,
 .button:active {
@@ -449,10 +451,10 @@ h3 {
   transition: transform 180ms var(--ease), box-shadow 180ms var(--ease);
 }
 
-.pipeline-step:hover {
+@media (hover: hover) and (pointer: fine) { .pipeline-step:hover {
   transform: translateY(-2px);
   box-shadow: var(--shadow-md);
-}
+} }
 
 .pipeline-step:nth-child(1) {
   grid-area: capture;
@@ -602,12 +604,12 @@ h3 {
   padding: 0.62rem 0.74rem;
 }
 
-.mode-tab:hover,
+@media (hover: hover) and (pointer: fine) { .mode-tab:hover,
 .preset-button:hover,
 .material:hover {
   transform: translateY(-1px);
   border-color: var(--color-border-strong);
-}
+} }
 
 .mode-tab.is-active,
 .preset-button.is-selected,
@@ -1048,10 +1050,10 @@ input[type="range"] {
   transition: transform 180ms var(--ease), box-shadow 180ms var(--ease);
 }
 
-.job-card:hover {
+@media (hover: hover) and (pointer: fine) { .job-card:hover {
   transform: translateY(-2px);
   box-shadow: var(--shadow-md);
-}
+} }
 
 .job-card.large-card {
   grid-row: span 2;
@@ -1199,9 +1201,9 @@ input[type="range"] {
   font-weight: 850;
 }
 
-.site-footer a:hover {
+@media (hover: hover) and (pointer: fine) { .site-footer a:hover {
   color: var(--color-accent-2);
-}
+} }
 
 @media (max-width: 1180px) {
   .nav-links a {
@@ -1559,9 +1561,9 @@ input[type="range"] {
   white-space: nowrap;
 }
 
-.filter-pill:hover {
+@media (hover: hover) and (pointer: fine) { .filter-pill:hover {
   border-color: var(--color-border-strong);
-}
+} }
 
 .filter-pill.is-active {
   background: var(--color-foreground);
@@ -1619,11 +1621,11 @@ input[type="range"] {
   transition: background 140ms var(--ease), border-color 140ms var(--ease), transform 140ms var(--ease);
 }
 
-.job-view-btn:hover {
+@media (hover: hover) and (pointer: fine) { .job-view-btn:hover {
   background: var(--color-surface-2);
   border-color: var(--color-border-strong);
   transform: translateY(-1px);
-}
+} }
 
 .job-card {
   cursor: pointer;
@@ -1705,9 +1707,9 @@ input[type="range"] {
   transition: background 140ms var(--ease);
 }
 
-.detail-close:hover {
+@media (hover: hover) and (pointer: fine) { .detail-close:hover {
   background: var(--color-surface-2);
-}
+} }
 
 .detail-body {
   padding: 1.25rem;
@@ -1945,9 +1947,9 @@ input[type="range"] {
   box-shadow: 0 0 0 3px rgb(16 185 129 / 0.12);
 }
 
-.mk-type-card:hover .mk-type-inner {
+@media (hover: hover) and (pointer: fine) { .mk-type-card:hover .mk-type-inner {
   border-color: var(--color-border-strong);
-}
+} }
 
 .mk-check-grid {
   display: flex;
@@ -1970,9 +1972,9 @@ input[type="range"] {
   background: var(--color-surface);
 }
 
-.mk-check:hover {
+@media (hover: hover) and (pointer: fine) { .mk-check:hover {
   border-color: var(--color-border-strong);
-}
+} }
 
 .mk-check input:checked ~ span,
 .mk-check:has(input:checked) {
@@ -2063,10 +2065,10 @@ input[type="range"] {
   white-space: nowrap;
 }
 
-.button-ghost:hover {
+@media (hover: hover) and (pointer: fine) { .button-ghost:hover {
   border-color: var(--color-border-strong);
   background: var(--color-surface-2);
-}
+} }
 
 .maker-feed {
   display: grid;
@@ -2086,10 +2088,10 @@ input[type="range"] {
   transition: transform 180ms var(--ease), box-shadow 180ms var(--ease);
 }
 
-.maker-job-card:hover {
+@media (hover: hover) and (pointer: fine) { .maker-job-card:hover {
   transform: translateY(-2px);
   box-shadow: var(--shadow-md);
-}
+} }
 
 .maker-card-top {
   display: flex;
@@ -2256,9 +2258,9 @@ input[type="range"] {
   transition: transform 120ms var(--ease);
 }
 
-.calc-slider::-webkit-slider-thumb:hover {
+@media (hover: hover) and (pointer: fine) { .calc-slider::-webkit-slider-thumb:hover {
   transform: scale(1.2);
-}
+} }
 
 .calc-slider-ticks {
   display: flex;
@@ -2404,12 +2406,12 @@ input[type="range"] {
   transition: transform 200ms var(--ease), box-shadow 200ms var(--ease);
 }
 
-.trust-grid article:hover,
+@media (hover: hover) and (pointer: fine) { .trust-grid article:hover,
 .price-card:hover,
 .maker-grid article:hover {
   transform: translateY(-3px);
   box-shadow: var(--shadow-md);
-}
+} }
 
 /* ── Auth nav button + user chip ──────────────────────────── */
 .nav-auth {
@@ -2426,11 +2428,11 @@ input[type="range"] {
   white-space: nowrap;
 }
 
-.nav-auth:hover {
+@media (hover: hover) and (pointer: fine) { .nav-auth:hover {
   border-color: var(--color-primary);
   background: var(--color-accent-soft);
   color: var(--color-primary);
-}
+} }
 
 .nav-user-chip {
   display: flex;
@@ -2464,7 +2466,7 @@ input[type="range"] {
   transition: color 120ms var(--ease);
 }
 
-.nav-signout:hover { color: var(--color-ink); }
+@media (hover: hover) and (pointer: fine) { .nav-signout:hover { color: var(--color-ink); } }
 
 .nav-account,
 .nav-signout { white-space: nowrap; }
@@ -2518,10 +2520,10 @@ input[type="range"] {
   transition: background 120ms var(--ease), color 120ms var(--ease);
 }
 
-.auth-close:hover {
+@media (hover: hover) and (pointer: fine) { .auth-close:hover {
   background: var(--color-surface-2);
   color: var(--color-ink);
-}
+} }
 
 .auth-tabs {
   display: flex;
@@ -2684,7 +2686,7 @@ input[type="range"] {
   border-radius: var(--radius-sm);
   transition: background 140ms var(--ease);
 }
-.nav-account:hover { background: var(--color-accent-soft); }
+@media (hover: hover) and (pointer: fine) { .nav-account:hover { background: var(--color-accent-soft); } }
 
 .dashboard-section {
   padding-top: 2rem;
@@ -2716,7 +2718,7 @@ input[type="range"] {
   color: var(--color-primary);
   border-bottom-color: var(--color-primary);
 }
-.dash-tab:hover:not(.is-active) { color: var(--color-ink); }
+@media (hover: hover) and (pointer: fine) { .dash-tab:hover:not(.is-active) { color: var(--color-ink); } }
 
 .dash-tab-intro {
   margin-bottom: 1.5rem;
@@ -2741,7 +2743,7 @@ input[type="range"] {
   font-weight: 700;
   text-decoration: none;
 }
-.dash-empty-link:hover { text-decoration: underline; }
+@media (hover: hover) and (pointer: fine) { .dash-empty-link:hover { text-decoration: underline; } }
 
 .dash-grid {
   display: flex;
@@ -2756,7 +2758,7 @@ input[type="range"] {
   overflow: hidden;
   transition: box-shadow 160ms var(--ease);
 }
-.dash-job-card:hover { box-shadow: var(--shadow-sm); }
+@media (hover: hover) and (pointer: fine) { .dash-job-card:hover { box-shadow: var(--shadow-sm); } }
 
 .dash-job-header {
   padding: 1.25rem 1.5rem;
@@ -2815,7 +2817,7 @@ input[type="range"] {
   cursor: pointer;
   transition: border-color 140ms var(--ease), color 140ms var(--ease);
 }
-.dash-expand-btn:hover { border-color: var(--color-primary); color: var(--color-primary); }
+@media (hover: hover) and (pointer: fine) { .dash-expand-btn:hover { border-color: var(--color-primary); color: var(--color-primary); } }
 
 .dash-expand-arrow { font-size: 0.72rem; }
 
@@ -2857,7 +2859,7 @@ input[type="range"] {
   font-size: 0.85rem;
   transition: background 120ms var(--ease);
 }
-.dash-bid-row:hover { background: var(--color-surface); }
+@media (hover: hover) and (pointer: fine) { .dash-bid-row:hover { background: var(--color-surface); } }
 
 .dash-bid-maker { font-weight: 700; color: var(--color-ink); }
 
@@ -3026,9 +3028,9 @@ input[type="range"] {
   flex-shrink: 0;
 }
 
-.faq-strip-all:hover {
+@media (hover: hover) and (pointer: fine) { .faq-strip-all:hover {
   text-decoration: underline;
-}
+} }
 
 /* ── FAQ page hero ─────────────────────────────────────── */
 .faq-hero {
@@ -3163,5 +3165,28 @@ input[type="range"] {
     opacity: 1;
     transform: none;
     transition: none;
+  }
+}
+
+/* ══ Homepage — morph / thesis / pipeline / personas grids ══════════════
+   Base (desktop) column counts live here; the sections themselves only set
+   layout-agnostic inline styles (gap, padding, colors). Responsive collapse
+   at the site's existing 980px/720px breakpoints. */
+.fc-morph-grid { grid-template-columns: 0.86fr 1.14fr; }
+.fc-thesis-grid { grid-template-columns: 1.15fr 0.85fr; }
+.fc-pipe-grid { grid-template-columns: repeat(4, 1fr); }
+.fc-persona-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+
+@media (max-width: 980px) {
+  .fc-pipe-grid { grid-template-columns: repeat(2, 1fr); }
+  .fc-persona-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@media (max-width: 720px) {
+  .fc-morph-grid,
+  .fc-thesis-grid,
+  .fc-pipe-grid,
+  .fc-persona-grid {
+    grid-template-columns: 1fr;
   }
 }

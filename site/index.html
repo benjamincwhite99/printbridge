@@ -3,17 +3,17 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>FotosCraft — Custom 3D Print Commissioning from Any Photo</title>
-    <meta name="description" content="Upload a photo, get a 3D model draft, then real makers print and ship it. FotosCraft is the marketplace connecting buyers with modelers and print shops.">
+    <title>FotosCraft — Custom 3D Print Commissioning from Any Video</title>
+    <meta name="description" content="Upload a video, get a 3D model draft, then real makers print and ship it. FotosCraft is the marketplace connecting buyers with modelers and print shops.">
     <meta property="og:type" content="website">
-    <meta property="og:title" content="FotosCraft — Custom 3D Print Commissioning from Any Photo">
-    <meta property="og:description" content="Upload a photo, get a 3D model draft, then real makers print and ship it. No technical knowledge needed.">
+    <meta property="og:title" content="FotosCraft — Custom 3D Print Commissioning from Any Video">
+    <meta property="og:description" content="Upload a video, get a 3D model draft, then real makers print and ship it. No technical knowledge needed.">
     <meta property="og:image" content="https://fotoscraft.com/og-image.png">
     <meta property="og:url" content="https://fotoscraft.com/">
     <meta property="og:site_name" content="FotosCraft">
     <meta name="twitter:card" content="summary_large_image">
-    <meta name="twitter:title" content="FotosCraft — Custom 3D Print Commissioning from Any Photo">
-    <meta name="twitter:description" content="Upload a photo, get a 3D model draft, then real makers print and ship it.">
+    <meta name="twitter:title" content="FotosCraft — Custom 3D Print Commissioning from Any Video">
+    <meta name="twitter:description" content="Upload a video, get a 3D model draft, then real makers print and ship it.">
     <meta name="twitter:image" content="https://fotoscraft.com/og-image.png">
     <link rel="canonical" href="https://fotoscraft.com/">
     <link rel="icon" href="/favicon.svg" type="image/svg+xml">
@@ -41,18 +41,18 @@
         <canvas class="motion-canvas" data-scene="network" aria-hidden="true"></canvas>
         <div class="hero-grid">
           <div class="hero-copy-block">
-            <p class="signal-label">Custom 3D printing</p>
-            <h1>Bridging the gap from photo to print.</h1>
-            <p class="lead">Upload a photo or describe what you need. We match you with makers who draft, print, and ship it — no technical knowledge required.</p>
-            <div class="hero-actions">
+            <p class="signal-label reveal">Custom 3D printing</p>
+            <h1 class="reveal" style="--reveal-delay: 0.05s">Bridging the gap from video to print.</h1>
+            <p class="lead reveal" style="--reveal-delay: 0.1s">Upload a video or describe what you need. We match you with makers who draft, print, and ship it — no technical knowledge required.</p>
+            <div class="hero-actions reveal" style="--reveal-delay: 0.15s">
               <a class="button button-primary" href="create.html">Start a commission</a>
               <a class="button button-ghost" href="marketplace.html">See network</a>
             </div>
           </div>
-          <figure class="hero-media" aria-label="Reference image becoming a printed object">
-            <img src="assets/hero-print-studio.png" alt="3D printer producing a small sculpture from a reference photo and model preview" width="1672" height="941" loading="eager" fetchpriority="high">
+          <figure class="hero-media reveal" style="--reveal-delay: 0.1s" aria-label="Reference video becoming a printed object">
+            <img src="assets/hero-print-studio.png" alt="3D printer producing a small sculpture from a reference video and model preview" width="1672" height="941" loading="eager" fetchpriority="high">
             <figcaption>
-              <span>Photo</span>
+              <span>Video</span>
               <span>Mesh review</span>
               <span>Maker quote</span>
               <span>Ship</span>
@@ -61,44 +61,109 @@
         </div>
       </section>
 
-      <section class="section thesis-section">
-        <div class="thesis-copy reveal">
-          <h2>You have an idea. We handle everything between that and a finished object at your door.</h2>
-          <p>Most people who want something 3D printed don't know where to start — you need a model file, someone to check it prints correctly, a printer that can handle it, and then someone to actually ship it. FotosCraft handles all of that in one place.</p>
-          <p>We use AI to turn your photo or description into a first draft, then real makers take it the rest of the way — refining the model, printing it, and getting it to you.</p>
+      <!-- ═══ MORPH — pinned + scroll-scrubbed on desktop, plain in-view scrub on mobile (see home-motion.js) ═══ -->
+      <section data-fc="morph" style="position:relative; background:var(--color-surface);">
+        <div data-morph-stage="" style="min-height:100vh; display:flex; align-items:stretch;">
+          <div class="fc-morph-grid" style="width:min(var(--max-width), calc(100% - 2rem)); margin:0 auto; display:grid; gap:clamp(1.5rem,4vw,3rem); align-items:center; padding: 3rem 0;">
+            <div>
+              <h2 style="margin-bottom:1rem;">A flat video, built into a real object — one layer at a time.</h2>
+              <p style="color:var(--color-muted); font-weight:520; max-width:44ch; margin-bottom:1.8rem;">Keep scrolling. The video resolves into a mesh, a maker quotes the job, and it prints from the base up — exactly how it happens on FotosCraft.</p>
+              <ol style="list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:0.55rem;">
+                <li data-cap="0" style="display:flex; align-items:center; gap:0.75rem; padding:0.6rem 0.85rem; border-radius:var(--radius); border:1px solid transparent; transition:all 0.3s var(--ease);"><b style="width:26px; height:26px; border-radius:7px; display:grid; place-items:center; background:var(--color-surface-2); color:var(--color-subtle); font-size:0.8rem; flex-shrink:0;">1</b><span style="font-weight:750; font-size:0.98rem;">Start with a video</span></li>
+                <li data-cap="1" style="display:flex; align-items:center; gap:0.75rem; padding:0.6rem 0.85rem; border-radius:var(--radius); border:1px solid transparent; transition:all 0.3s var(--ease);"><b style="width:26px; height:26px; border-radius:7px; display:grid; place-items:center; background:var(--color-surface-2); color:var(--color-subtle); font-size:0.8rem; flex-shrink:0;">2</b><span style="font-weight:750; font-size:0.98rem;">AI drafts a 3D mesh</span></li>
+                <li data-cap="2" style="display:flex; align-items:center; gap:0.75rem; padding:0.6rem 0.85rem; border-radius:var(--radius); border:1px solid transparent; transition:all 0.3s var(--ease);"><b style="width:26px; height:26px; border-radius:7px; display:grid; place-items:center; background:var(--color-surface-2); color:var(--color-subtle); font-size:0.8rem; flex-shrink:0;">3</b><span style="font-weight:750; font-size:0.98rem;">A maker quotes &amp; prints it</span></li>
+                <li data-cap="3" style="display:flex; align-items:center; gap:0.75rem; padding:0.6rem 0.85rem; border-radius:var(--radius); border:1px solid transparent; transition:all 0.3s var(--ease);"><b style="width:26px; height:26px; border-radius:7px; display:grid; place-items:center; background:var(--color-surface-2); color:var(--color-subtle); font-size:0.8rem; flex-shrink:0;">4</b><span style="font-weight:750; font-size:0.98rem;">Shipped to your door</span></li>
+              </ol>
+            </div>
+            <div style="position:relative; aspect-ratio:1/1; width:100%; max-width:560px; margin:0 auto; border:1px solid var(--color-border); border-radius:var(--radius-lg); background:linear-gradient(180deg, var(--color-background), var(--color-surface-2)); box-shadow:var(--shadow-md); overflow:hidden;">
+              <canvas data-morph-canvas="" style="position:absolute; inset:0; width:100%; height:100%;"></canvas>
+              <div data-quote-card="" style="position:absolute; right:1rem; bottom:1rem; width:min(220px,60%); background:var(--color-surface); border:1px solid var(--color-border); border-radius:var(--radius); box-shadow:var(--shadow-md); padding:0.85rem 0.95rem; opacity:0; transform:translateY(16px); pointer-events:none;">
+                <div style="font-size:0.68rem; font-weight:850; letter-spacing:0.03em; text-transform:uppercase; color:var(--color-accent-2); margin-bottom:0.5rem;">Maker quote</div>
+                <div style="display:flex; justify-content:space-between; font-size:0.8rem; font-weight:600; color:var(--color-muted); margin-bottom:0.25rem;"><span>PLA · 120mm</span><span style="color:var(--color-foreground); font-weight:750;">$14</span></div>
+                <div style="display:flex; justify-content:space-between; font-size:0.8rem; font-weight:600; color:var(--color-muted); margin-bottom:0.25rem;"><span>Cleanup + print</span><span style="color:var(--color-foreground); font-weight:750;">$22</span></div>
+                <div style="display:flex; justify-content:space-between; font-size:0.8rem; font-weight:600; color:var(--color-muted); padding-top:0.4rem; border-top:1px solid var(--color-border);"><span>Ships in</span><span style="color:var(--color-foreground); font-weight:750;">4 days</span></div>
+              </div>
+            </div>
+          </div>
         </div>
-        <div class="thesis-ledger reveal" style="--reveal-delay: 0.12s" aria-label="Who FotosCraft is for">
-          <div><span>Buyers</span><p>Share a photo or describe what you want. Get a quote and track your order from first draft to front door.</p></div>
-          <div><span>Modelers</span><p>Earn money turning AI drafts into print-ready files. Pick jobs that match your skills and availability.</p></div>
-          <div><span>Print shops</span><p>Receive jobs that are already designed and ready to print, with the buyer's budget, timeline, and shipping details attached.</p></div>
+        <div data-morph-progress="" style="position:absolute; left:0; bottom:0; height:3px; width:0%; background:var(--color-accent); z-index:5;"></div>
+      </section>
+
+      <section class="section" style="max-width:none;">
+        <div style="width:min(var(--max-width), calc(100% - 2rem)); margin:0 auto;">
+          <div class="fc-thesis-grid" style="display:grid; gap:clamp(1.5rem,5vw,4rem); align-items:start;">
+            <div>
+              <h2 class="reveal" style="max-width:20ch;">You have an idea. We handle everything between that and a finished object at your door.</h2>
+            </div>
+            <div class="reveal" style="--reveal-delay: 0.1s">
+              <p style="color:var(--color-muted); font-weight:520; margin-bottom:1rem;">Most people who want something 3D printed don't know where to start — you need a model file, someone to check it prints correctly, a printer that can handle it, and then someone to actually ship it. FotosCraft handles all of that in one place.</p>
+              <p style="color:var(--color-muted); font-weight:520; margin:0;">We use AI to turn your video or description into a first draft, then real makers take it the rest of the way — refining the model, printing it, and getting it to you.</p>
+            </div>
+          </div>
         </div>
       </section>
 
-      <section class="section pipeline-section">
-        <div class="section-heading reveal">
-          <h2>Four steps from photo to finished object.</h2>
+      <!-- ═══ PIPELINE — dark, pinned + stacked build on desktop, plain reveal on mobile (see home-motion.js) ═══ -->
+      <section data-fc="pipeline" style="position:relative; background:var(--color-ink);">
+        <div data-pipe-stage="" style="min-height:100vh; display:flex; align-items:center; color:#fff;">
+          <div style="width:min(var(--max-width), calc(100% - 2rem)); margin:0 auto; padding:4rem 0;">
+            <div style="display:flex; align-items:flex-end; justify-content:space-between; gap:1rem; flex-wrap:wrap; margin-bottom:2.2rem;">
+              <div>
+                <h2 style="color:#fff; max-width:16ch; margin:0;">Four steps from video to finished object.</h2>
+              </div>
+              <div data-pipe-count="" style="font-size:clamp(3rem,7vw,5.5rem); font-weight:860; letter-spacing:-0.05em; line-height:0.8; color:rgba(255,255,255,0.14);">01</div>
+            </div>
+            <div class="fc-pipe-grid" style="display:grid; gap:1rem; align-items:stretch;">
+              <article data-pipe-step="" style="opacity:0.16; transform:translateY(40px); background:rgba(255,255,255,0.04); border:1px solid rgba(255,255,255,0.1); border-radius:var(--radius); padding:1.4rem 1.3rem; display:flex; flex-direction:column; gap:0.5rem; min-height:230px;">
+                <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:0.4rem;"><span style="width:34px; height:34px; border-radius:9px; display:grid; place-items:center; background:var(--color-accent); color:#fff; font-weight:850;">1</span><span data-pipe-bar="" style="flex:1; height:3px; margin-left:0.8rem; background:rgba(255,255,255,0.12); border-radius:2px; overflow:hidden; position:relative;"></span></div>
+                <h3 style="color:#fff; margin:0.2rem 0 0;">Start with a video.</h3>
+                <p style="color:rgba(255,255,255,0.62); font-weight:500; font-size:0.92rem; margin:0;">Record a video or upload one. Tell us the size, material, and what it's for — that's all we need.</p>
+              </article>
+              <article data-pipe-step="" style="opacity:0.16; transform:translateY(40px); background:rgba(255,255,255,0.04); border:1px solid rgba(255,255,255,0.1); border-radius:var(--radius); padding:1.4rem 1.3rem; display:flex; flex-direction:column; gap:0.5rem; min-height:230px;">
+                <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:0.4rem;"><span style="width:34px; height:34px; border-radius:9px; display:grid; place-items:center; background:var(--color-accent); color:#fff; font-weight:850;">2</span><span data-pipe-bar="" style="flex:1; height:3px; margin-left:0.8rem; background:rgba(255,255,255,0.12); border-radius:2px; overflow:hidden; position:relative;"></span></div>
+                <h3 style="color:#fff; margin:0.2rem 0 0;">We generate a 3D model draft.</h3>
+                <p style="color:rgba(255,255,255,0.62); font-weight:500; font-size:0.92rem; margin:0;">Our system creates a first-draft 3D model from your input. You can preview it before anything goes to a maker.</p>
+              </article>
+              <article data-pipe-step="" style="opacity:0.16; transform:translateY(40px); background:rgba(255,255,255,0.04); border:1px solid rgba(255,255,255,0.1); border-radius:var(--radius); padding:1.4rem 1.3rem; display:flex; flex-direction:column; gap:0.5rem; min-height:230px;">
+                <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:0.4rem;"><span style="width:34px; height:34px; border-radius:9px; display:grid; place-items:center; background:var(--color-accent); color:#fff; font-weight:850;">3</span><span data-pipe-bar="" style="flex:1; height:3px; margin-left:0.8rem; background:rgba(255,255,255,0.12); border-radius:2px; overflow:hidden; position:relative;"></span></div>
+                <h3 style="color:#fff; margin:0.2rem 0 0;">A real modeler cleans it up.</h3>
+                <p style="color:rgba(255,255,255,0.62); font-weight:500; font-size:0.92rem; margin:0;">Professional modelers review the draft, fix any issues, and make sure the file is ready to print correctly.</p>
+              </article>
+              <article data-pipe-step="" style="opacity:0.16; transform:translateY(40px); background:rgba(255,255,255,0.04); border:1px solid rgba(255,255,255,0.1); border-radius:var(--radius); padding:1.4rem 1.3rem; display:flex; flex-direction:column; gap:0.5rem; min-height:230px;">
+                <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:0.4rem;"><span style="width:34px; height:34px; border-radius:9px; display:grid; place-items:center; background:var(--color-accent); color:#fff; font-weight:850;">4</span><span data-pipe-bar="" style="flex:1; height:3px; margin-left:0.8rem; background:rgba(255,255,255,0.12); border-radius:2px; overflow:hidden; position:relative;"></span></div>
+                <h3 style="color:#fff; margin:0.2rem 0 0;">A print shop makes and ships it.</h3>
+                <p style="color:rgba(255,255,255,0.62); font-weight:500; font-size:0.92rem; margin:0;">A verified print shop takes the final file, prints it in the material you chose, and ships it straight to you.</p>
+              </article>
+            </div>
+          </div>
         </div>
-        <div class="pipeline">
-          <article class="pipeline-step reveal" style="--reveal-delay: 0s">
-            <span>1</span>
-            <h3>Start with a photo.</h3>
-            <p>Snap a photo or upload one. Tell us the size, material, and what it's for — that's all we need.</p>
-          </article>
-          <article class="pipeline-step reveal" style="--reveal-delay: 0.09s">
-            <span>2</span>
-            <h3>We generate a 3D model draft.</h3>
-            <p>Our system creates a first-draft 3D model from your input. You can preview it before anything goes to a maker.</p>
-          </article>
-          <article class="pipeline-step reveal" style="--reveal-delay: 0.18s">
-            <span>3</span>
-            <h3>A real modeler cleans it up.</h3>
-            <p>Professional modelers review the draft, fix any issues, and make sure the file is ready to print correctly.</p>
-          </article>
-          <article class="pipeline-step reveal" style="--reveal-delay: 0.27s">
-            <span>4</span>
-            <h3>A print shop makes and ships it.</h3>
-            <p>A verified print shop takes the final file, prints it in the material you chose, and ships it straight to you.</p>
-          </article>
+      </section>
+
+      <section class="section" style="position:relative; background:var(--color-surface-2); max-width:none;">
+        <div style="width:min(var(--max-width), calc(100% - 2rem)); margin:0 auto; padding: clamp(3.4rem,6vw,5rem) 0;">
+          <div style="margin:0 auto 2.2rem; text-align:center;">
+            <h2 class="reveal" style="max-width:18ch; margin:0 auto;">One marketplace, three sides that need each other.</h2>
+          </div>
+          <div class="fc-persona-grid" style="display:grid; gap:1.5rem; justify-content:center;">
+            <article class="reveal" style="background:var(--color-surface); border:1px solid var(--color-border); border-radius:var(--radius-lg); box-shadow:var(--shadow-sm); padding:clamp(1.6rem,3vw,2.6rem); display:flex; flex-direction:column;">
+              <span style="font-size:0.8rem; font-weight:850; letter-spacing:0.04em; text-transform:uppercase; color:var(--color-accent-2);">Buyers</span>
+              <div style="flex:1; min-height:2rem;"></div>
+              <h3 style="font-size:clamp(1.6rem,2.6vw,2.3rem); letter-spacing:-0.03em; margin:0 0 0.8rem;">Share a video. Track it to your door.</h3>
+              <p style="color:var(--color-muted); font-weight:520; margin:0;">Share a video or describe what you want. Get a quote and track your order from first draft to front door.</p>
+            </article>
+            <article class="reveal" style="--reveal-delay: 0.08s; background:var(--color-surface); border:1px solid var(--color-border); border-radius:var(--radius-lg); box-shadow:var(--shadow-sm); padding:clamp(1.6rem,3vw,2.6rem); display:flex; flex-direction:column;">
+              <span style="font-size:0.8rem; font-weight:850; letter-spacing:0.04em; text-transform:uppercase; color:var(--color-accent-2);">Modelers</span>
+              <div style="flex:1; min-height:2rem;"></div>
+              <h3 style="font-size:clamp(1.6rem,2.6vw,2.3rem); letter-spacing:-0.03em; margin:0 0 0.8rem;">Earn on the drafts you clean up.</h3>
+              <p style="color:var(--color-muted); font-weight:520; margin:0;">Earn money turning AI drafts into print-ready files. Pick jobs that match your skills and availability.</p>
+            </article>
+            <article class="reveal" style="--reveal-delay: 0.16s; background:var(--color-surface); border:1px solid var(--color-border); border-radius:var(--radius-lg); box-shadow:var(--shadow-sm); padding:clamp(1.6rem,3vw,2.6rem); display:flex; flex-direction:column;">
+              <span style="font-size:0.8rem; font-weight:850; letter-spacing:0.04em; text-transform:uppercase; color:var(--color-accent-2);">Print shops</span>
+              <div style="flex:1; min-height:2rem;"></div>
+              <h3 style="font-size:clamp(1.6rem,2.6vw,2.3rem); letter-spacing:-0.03em; margin:0 0 0.8rem;">Get jobs that are ready to print.</h3>
+              <p style="color:var(--color-muted); font-weight:520; margin:0;">Receive jobs that are already designed and ready to print, with the buyer's budget, timeline, and shipping details attached.</p>
+            </article>
+          </div>
         </div>
       </section>
 
@@ -110,11 +175,11 @@
         <div class="faq-list">
           <details class="faq-item">
             <summary>Do I need to know anything about 3D files or software?</summary>
-            <p>No. You upload a photo or describe what you want — that's it. Makers handle all the technical parts: converting it to a printable file, checking it for issues, and running the actual print.</p>
+            <p>No. You upload a video or describe what you want — that's it. Makers handle all the technical parts: converting it to a printable file, checking it for issues, and running the actual print.</p>
           </details>
           <details class="faq-item">
-            <summary>What if the AI model from my photo doesn't look right?</summary>
-            <p>You preview the 3D model before it goes to any maker. If it's not right, re-run with a better photo or upload your own file. Makers can also quote for cleanup as part of their bid — it's often a 15-minute fix.</p>
+            <summary>What if the AI model from my video doesn't look right?</summary>
+            <p>You preview the 3D model before it goes to any maker. If it's not right, re-run with a better video or upload your own file. Makers can also quote for cleanup as part of their bid — it's often a 15-minute fix.</p>
           </details>
           <details class="faq-item">
             <summary>What if I'm not happy with the finished print?</summary>
@@ -123,12 +188,15 @@
         </div>
       </section>
 
-      <section class="section proof-band reveal">
-        <div>
-          <h2>Takes about 60 seconds to submit your first commission.</h2>
-          <p>Upload a photo or describe what you want — we'll draft a 3D model and match you with makers who can build it.</p>
+      <section class="section" data-fc="cta">
+        <div class="reveal" style="position:relative; overflow:hidden; background:var(--color-ink); color:#fff; border-radius:var(--radius-lg); box-shadow:var(--shadow-lg); padding:clamp(2.2rem,5vw,3.6rem) clamp(1.6rem,4vw,3rem); display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:1.6rem;">
+          <div data-cta-layers="" style="position:absolute; inset:0; opacity:0.5; pointer-events:none;"></div>
+          <div style="position:relative; max-width:34ch;">
+            <h2 style="color:#fff; margin:0 0 0.6rem;">Takes about 60 seconds to submit your first commission.</h2>
+            <p style="color:rgba(255,255,255,0.7); font-weight:500; margin:0;">Upload a video or describe what you want — we'll draft a 3D model and match you with makers who can build it.</p>
+          </div>
+          <a class="button button-light" href="create.html" style="position:relative;">Start a commission</a>
         </div>
-        <a class="button button-light" href="create.html">Start a commission</a>
       </section>
     </main>
 
@@ -145,6 +213,10 @@
     <script src="db.js?v=4"></script>
     <script src="auth.js?v=2"></script>
     <script src="app.js?v=13"></script>
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/gsap.min.js" defer></script>
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/ScrollTrigger.min.js" defer></script>
+    <script src="https://cdn.jsdelivr.net/npm/lenis@1.1.14/dist/lenis.min.js" defer></script>
+    <script src="home-motion.js?v=1" defer></script>
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
