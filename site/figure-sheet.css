@@ -1,0 +1,652 @@
+/* ============================================================================
+   FIGURE SHEET — homepage visual world. Scoped to .fs (body on index.html only)
+   so the remaining pages keep styles.css untouched. Loaded after styles.css.
+   See DESIGN.md for the system this implements.
+   ========================================================================== */
+
+.fs {
+  --sheet: #fbfbfa;
+  --sheet-2: #f4f3f0;
+  --rule: #e4e3df;
+  --rule-strong: #cbc9c2;
+  --ink: #14130f;
+  --ink-muted: #57544c;
+  --blueline: #1d4ed8;
+  --blueline-deep: #16309b;
+  --blueline-wash: #e8eefc;
+  --neg: #14130f;
+  --neg-line: #fbfbfa;
+  --neg-muted: #a29e94;
+
+  --letter: "Barlow Semi Condensed", "Helvetica Neue", Arial, sans-serif;
+  --spec: "Barlow", "Helvetica Neue", Arial, sans-serif;
+
+  --gut: clamp(1.1rem, 4vw, 2.6rem);
+  --sheet-max: 1260px;
+  --hair: 1px;
+  --radius: 2px;
+  --draw: cubic-bezier(0.16, 1, 0.3, 1);
+
+  background: var(--sheet);
+  color: var(--ink);
+  font-family: var(--spec);
+  font-size: 17px;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Drafting paper: an 8mm grid, barely there, plus the sheet's own edge. */
+.fs main {
+  background-image:
+    linear-gradient(to right, rgba(20, 19, 15, 0.045) var(--hair), transparent var(--hair)),
+    linear-gradient(to bottom, rgba(20, 19, 15, 0.045) var(--hair), transparent var(--hair));
+  background-size: 30px 30px;
+  background-position: -1px -1px;
+}
+
+.fs ::selection { background: var(--blueline); color: var(--sheet); }
+.fs :focus-visible { outline: 2px solid var(--blueline); outline-offset: 3px; }
+
+/* ── Lettering primitives ─────────────────────────────────────────────────── */
+.fs .letter,
+.fs .fs-field-key,
+.fs .fs-figno,
+.fs .fs-sheetno,
+.fs .fs-cap {
+  font-family: var(--letter);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.14em;
+  font-size: 0.72rem;
+  line-height: 1.2;
+}
+
+.fs h1, .fs h2, .fs h3 {
+  font-family: var(--letter);
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: -0.018em;
+  line-height: 0.94;
+  text-wrap: balance;
+  margin: 0;
+}
+.fs h1 { font-size: clamp(2.7rem, 7.4vw, 5.4rem); }
+.fs h2 { font-size: clamp(1.9rem, 4.4vw, 3.3rem); }
+.fs h3 { font-size: clamp(1.15rem, 2vw, 1.5rem); letter-spacing: 0.005em; }
+
+.fs p { margin: 0 0 1rem; line-height: 1.62; color: var(--ink-muted); max-width: 66ch; }
+.fs p:last-child { margin-bottom: 0; }
+.fs .fs-lead { font-size: clamp(1.05rem, 1.5vw, 1.22rem); color: var(--ink-muted); font-weight: 500; }
+
+/* A reference numeral in prose points at the same numeral in the drawing. */
+.fs .ref {
+  font-family: var(--letter);
+  font-weight: 700;
+  font-size: 0.86em;
+  color: var(--blueline);
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+}
+
+/* ── Title block (site header) ────────────────────────────────────────────── */
+.fs .site-header {
+  position: sticky;
+  top: 0;
+  z-index: 60;
+  display: grid;
+  grid-template-columns: auto 1fr auto auto;
+  align-items: stretch;
+  gap: 0;
+  padding: 0;
+  margin: 0;
+  max-width: none;
+  background: var(--sheet);
+  border: none;
+  border-bottom: var(--hair) solid var(--ink);
+  box-shadow: none;
+  backdrop-filter: none;
+}
+
+.fs .site-header > * { min-width: 0; }
+
+.fs .brand {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  padding: 0 clamp(0.9rem, 2.4vw, 1.6rem);
+  border-right: var(--hair) solid var(--ink);
+  text-decoration: none;
+}
+.fs .brand-logo { height: 26px; width: auto; display: block; }
+/* The mark ships in the old palette; the sheet has one hue and it is blueline. */
+.fs .brand-logo { filter: grayscale(1) contrast(1.4); }
+
+.fs .nav-links {
+  display: flex;
+  align-items: stretch;
+  justify-content: flex-start;
+  gap: 0;
+  background: none;
+  border: none;
+  padding: 0;
+}
+.fs .nav-links a {
+  display: flex;
+  align-items: center;
+  padding: 1rem clamp(0.7rem, 1.5vw, 1.15rem);
+  font-family: var(--letter);
+  font-weight: 600;
+  font-size: 0.74rem;
+  letter-spacing: 0.13em;
+  text-transform: uppercase;
+  color: var(--ink-muted);
+  text-decoration: none;
+  border: none;
+  border-right: var(--hair) solid var(--rule);
+  border-radius: 0;
+  background: none;
+  transition: color 0.18s var(--draw), background 0.18s var(--draw);
+}
+.fs .nav-links a:first-child { border-left: var(--hair) solid var(--rule); }
+@media (hover: hover) and (pointer: fine) {
+  .fs .nav-links a:hover { color: var(--ink); background: var(--sheet-2); }
+}
+.fs .nav-links a.is-active {
+  color: var(--blueline);
+  background: var(--blueline-wash);
+  box-shadow: inset 0 -3px 0 var(--blueline);
+}
+
+.fs .nav-auth,
+.fs .nav-cta {
+  display: flex;
+  align-items: center;
+  font-family: var(--letter);
+  font-weight: 700;
+  font-size: 0.74rem;
+  letter-spacing: 0.13em;
+  text-transform: uppercase;
+  border-radius: 0;
+  border: none;
+  border-left: var(--hair) solid var(--ink);
+  padding: 1rem clamp(0.85rem, 2vw, 1.4rem);
+  cursor: pointer;
+  text-decoration: none;
+  transition: background 0.18s var(--draw), color 0.18s var(--draw);
+}
+.fs .nav-auth { background: none; color: var(--ink); }
+.fs .nav-auth:hover { background: var(--sheet-2); }
+.fs .nav-cta { background: var(--blueline); color: #fff; }
+.fs .nav-cta:hover { background: var(--blueline-deep); }
+
+.fs .nav-toggle {
+  display: none;
+  font-family: var(--letter);
+  font-weight: 700;
+  font-size: 0.74rem;
+  letter-spacing: 0.13em;
+  text-transform: uppercase;
+  background: none;
+  border: none;
+  border-left: var(--hair) solid var(--ink);
+  border-radius: 0;
+  padding: 1rem 1.1rem;
+  color: var(--ink);
+  cursor: pointer;
+}
+
+/* ── Sheet shell ──────────────────────────────────────────────────────────── */
+.fs .fs-sheet {
+  position: relative;
+  border-bottom: var(--hair) solid var(--ink);
+}
+.fs .fs-inner {
+  width: min(var(--sheet-max), calc(100% - var(--gut) * 2));
+  margin-inline: auto;
+}
+
+/* Every sheet carries its number and subject, drafting-style. */
+.fs .fs-stamp {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+  padding: 0.7rem 0;
+  border-bottom: var(--hair) solid var(--rule);
+  color: var(--ink-muted);
+}
+.fs .fs-stamp b { font-weight: 700; color: var(--ink); }
+
+/* ── SHEET 1 — title sheet ────────────────────────────────────────────────── */
+.fs .fs-title-sheet { padding-bottom: clamp(2rem, 5vw, 3.5rem); }
+.fs .fs-title-grid {
+  display: grid;
+  gap: clamp(1.5rem, 4vw, 3rem);
+  align-items: center;
+  padding-top: clamp(1.6rem, 4vw, 3rem);
+}
+@media (min-width: 900px) {
+  .fs .fs-title-grid { grid-template-columns: 1.02fr 1.1fr; }
+}
+
+.fs .fs-abstract h1 { margin-bottom: 1.1rem; }
+.fs .fs-abstract .fs-lead { margin-bottom: 1.8rem; max-width: 46ch; }
+
+.fs .fs-actions { display: flex; flex-wrap: wrap; gap: 0.7rem; align-items: center; }
+
+.fs .fs-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+  font-family: var(--letter);
+  font-weight: 700;
+  font-size: 0.82rem;
+  letter-spacing: 0.13em;
+  text-transform: uppercase;
+  padding: 0.95rem 1.5rem;
+  border-radius: var(--radius);
+  text-decoration: none;
+  border: var(--hair) solid var(--ink);
+  transition: background 0.2s var(--draw), color 0.2s var(--draw), transform 0.2s var(--draw);
+}
+.fs .fs-btn--primary { background: var(--blueline); border-color: var(--blueline); color: #fff; }
+.fs .fs-btn--primary:hover { background: var(--blueline-deep); border-color: var(--blueline-deep); }
+.fs .fs-btn--ghost { background: transparent; color: var(--ink); }
+.fs .fs-btn--ghost:hover { background: var(--ink); color: var(--sheet); }
+.fs .fs-btn:active { transform: translateY(1px); }
+
+.fs .fs-note {
+  font-family: var(--letter);
+  font-weight: 600;
+  font-size: 0.72rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--ink-muted);
+  margin-top: 1.1rem;
+}
+
+/* ── Figures ──────────────────────────────────────────────────────────────── */
+.fs .fs-figure { position: relative; margin: 0; }
+.fs .fs-figure svg { display: block; width: 100%; height: auto; overflow: visible; }
+
+.fs .fig-line   { fill: none; stroke: var(--ink); stroke-width: 1.15; vector-effect: non-scaling-stroke; }
+.fs .fig-hair   { fill: none; stroke: var(--ink); stroke-width: 0.6; opacity: 0.42; vector-effect: non-scaling-stroke; }
+.fs .fig-solid  { fill: var(--ink); stroke: none; }
+.fs .fig-lead   { fill: none; stroke: var(--blueline); stroke-width: 0.9; vector-effect: non-scaling-stroke; }
+.fs .fig-dot    { fill: var(--blueline); stroke: none; }
+.fs .fig-face   { fill: none; stroke: var(--ink); stroke-width: 0.55; opacity: 0.5; vector-effect: non-scaling-stroke; }
+.fs .fig-wash   { fill: var(--blueline-wash); stroke: none; }
+
+.fs .fig-num {
+  font-family: var(--letter);
+  font-weight: 700;
+  font-size: 15px;
+  letter-spacing: 0.04em;
+  fill: var(--blueline);
+}
+.fs .fig-label {
+  font-family: var(--letter);
+  font-weight: 600;
+  font-size: 12px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  fill: var(--ink-muted);
+}
+
+.fs .fs-figno { white-space: nowrap; }
+
+.fs .fs-figcap {
+  display: flex;
+  gap: 0.8rem;
+  align-items: baseline;
+  margin-top: 0.9rem;
+  padding-top: 0.7rem;
+  border-top: var(--hair) solid var(--rule);
+  color: var(--ink-muted);
+}
+.fs .fs-figcap b { color: var(--ink); font-weight: 700; }
+
+/* Strokes render as if drawn. Set complete by default; JS opts in to the draw. */
+.fs .draws [class^="fig-"],
+.fs .draws [class*=" fig-"] { stroke-dasharray: none; }
+.fs .draws.is-armed .fig-line,
+.fs .draws.is-armed .fig-hair,
+.fs .draws.is-armed .fig-lead,
+.fs .draws.is-armed .fig-face {
+  stroke-dasharray: var(--len);
+  stroke-dashoffset: var(--len);
+}
+.fs .draws.is-drawn .fig-line,
+.fs .draws.is-drawn .fig-hair,
+.fs .draws.is-drawn .fig-lead,
+.fs .draws.is-drawn .fig-face {
+  stroke-dashoffset: 0;
+  transition: stroke-dashoffset 1.1s var(--draw) var(--d, 0s);
+}
+.fs .draws.is-armed .fig-num,
+.fs .draws.is-armed .fig-label,
+.fs .draws.is-armed .fig-dot,
+.fs .draws.is-armed .fig-solid { opacity: 0; }
+.fs .draws.is-drawn .fig-num,
+.fs .draws.is-drawn .fig-label,
+.fs .draws.is-drawn .fig-dot,
+.fs .draws.is-drawn .fig-solid {
+  opacity: 1;
+  transition: opacity 0.5s var(--draw) 0.75s;
+}
+
+/* ── SHEET 2 — the register pair (the page's one authored motion) ─────────── */
+.fs .fs-register { background: var(--sheet); }
+.fs .fs-register-grid { display: grid; gap: clamp(1.5rem, 4vw, 3.4rem); }
+@media (min-width: 940px) {
+  .fs .fs-register-grid { grid-template-columns: 0.92fr 1.08fr; align-items: start; }
+}
+
+.fs .fs-plate-stack {
+  position: relative;
+  aspect-ratio: 1 / 1;
+  border: var(--hair) solid var(--ink);
+  background: var(--sheet);
+  overflow: hidden;
+}
+@media (min-width: 940px) {
+  .fs .fs-plate-stack { position: sticky; top: 92px; }
+}
+/* corner registration ticks — a real sheet is registered, not rounded */
+.fs .fs-plate-stack::before,
+.fs .fs-plate-stack::after {
+  content: "";
+  position: absolute;
+  width: 14px; height: 14px;
+  border: var(--hair) solid var(--ink);
+  opacity: 0.5;
+  pointer-events: none;
+}
+.fs .fs-plate-stack::before { top: 8px; left: 8px; border-right: none; border-bottom: none; }
+.fs .fs-plate-stack::after { bottom: 8px; right: 8px; border-left: none; border-top: none; }
+
+.fs .fs-state {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: clamp(1.4rem, 4vw, 2.6rem);
+  opacity: 0;
+  transition: opacity 0.55s var(--draw);
+}
+.fs .fs-state.is-live { opacity: 1; }
+.fs .fs-state svg { max-height: 100%; }
+
+.fs .fs-state-tag {
+  position: absolute;
+  left: 0; bottom: 0;
+  display: flex;
+  gap: 0.9rem;
+  align-items: baseline;
+  padding: 0.7rem 1rem;
+  border-top: var(--hair) solid var(--ink);
+  border-right: var(--hair) solid var(--ink);
+  background: var(--sheet);
+  color: var(--ink-muted);
+}
+.fs .fs-state-tag b { color: var(--ink); }
+
+.fs .fs-spec-step {
+  padding: clamp(2.4rem, 9vh, 5.5rem) 0 clamp(2.4rem, 9vh, 5.5rem) 1.1rem;
+  border-bottom: var(--hair) solid var(--rule);
+}
+.fs .fs-spec-step:last-child { border-bottom: none; }
+.fs .fs-spec-step h3 { margin-bottom: 0.75rem; }
+.fs .fs-spec-step .fs-figno {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  color: var(--ink-muted);
+  margin-bottom: 0.9rem;
+  transition: color 0.35s var(--draw);
+}
+/* Register mark: hollow while the sheet is off register, filled when it locks.
+   Text stays at full contrast throughout — the lock is signalled by the mark,
+   the rule, and the plate swapping, never by dimming prose. */
+.fs .fs-spec-step .fs-figno::before {
+  content: "";
+  width: 9px;
+  height: 9px;
+  border: 1px solid currentColor;
+  background: transparent;
+  transition: background 0.35s var(--draw), border-color 0.35s var(--draw);
+}
+.fs .fs-spec-step.is-locked .fs-figno { color: var(--blueline); }
+.fs .fs-spec-step.is-locked .fs-figno::before { background: var(--blueline); border-color: var(--blueline); }
+.fs .fs-spec-step { box-shadow: inset 3px 0 0 -2px transparent; transition: box-shadow 0.35s var(--draw); }
+.fs .fs-spec-step.is-locked { box-shadow: inset 3px 0 0 -2px var(--blueline); }
+
+/* ── SHEET 3 — photostat negative ─────────────────────────────────────────── */
+.fs .fs-negative {
+  background: var(--neg);
+  color: var(--neg-line);
+  border-bottom-color: var(--neg);
+}
+.fs .fs-negative h2, .fs .fs-negative h3 { color: var(--neg-line); }
+.fs .fs-negative p { color: var(--neg-muted); }
+.fs .fs-negative .fs-stamp { color: var(--neg-muted); border-bottom-color: rgba(251, 251, 250, 0.22); }
+.fs .fs-negative .fs-stamp b { color: var(--neg-line); }
+.fs .fs-negative .fig-line { stroke: var(--neg-line); }
+.fs .fs-negative .fig-hair,
+.fs .fs-negative .fig-face { stroke: var(--neg-line); opacity: 0.4; }
+.fs .fs-negative .fig-solid { fill: var(--neg-line); }
+.fs .fs-negative .fig-label { fill: var(--neg-muted); }
+.fs .fs-negative .fig-lead { stroke: #8fb0ff; }
+.fs .fs-negative .fig-num { fill: #8fb0ff; }
+.fs .fs-negative .ref { color: #8fb0ff; }
+
+.fs .fs-parties {
+  display: grid;
+  gap: 0;
+  padding: clamp(2rem, 5vw, 3.4rem) 0 clamp(2.4rem, 6vw, 4rem);
+}
+@media (min-width: 860px) { .fs .fs-parties { grid-template-columns: repeat(3, 1fr); } }
+
+.fs .fs-party {
+  padding: clamp(1.4rem, 3vw, 2.2rem) clamp(1.2rem, 3vw, 2.2rem);
+  border-top: var(--hair) solid rgba(251, 251, 250, 0.22);
+}
+@media (min-width: 860px) {
+  .fs .fs-party { border-top: none; border-left: var(--hair) solid rgba(251, 251, 250, 0.22); }
+  .fs .fs-party:first-child { border-left: none; padding-left: 0; }
+  .fs .fs-party:last-child { padding-right: 0; }
+}
+.fs .fs-party .fs-figno { color: #8fb0ff; display: block; margin-bottom: 1.2rem; }
+.fs .fs-party svg { width: 100%; max-width: 190px; height: auto; margin-bottom: 1.4rem; }
+.fs .fs-party h3 { margin-bottom: 0.6rem; }
+
+.fs .fs-negative .fs-heading-block {
+  display: grid;
+  gap: clamp(1.2rem, 4vw, 3rem);
+  align-items: end;
+  padding: clamp(2.4rem, 6vw, 4rem) 0 0;
+}
+@media (min-width: 860px) {
+  .fs .fs-negative .fs-heading-block { grid-template-columns: 1.15fr 1fr; }
+}
+.fs .fs-negative .fs-heading-block h2 { max-width: 15ch; }
+.fs .fs-negative .fs-heading-block p { max-width: 44ch; }
+
+/* ── SHEET 4 — the plate. The only full colour on the page. ───────────────── */
+.fs .fs-plate-sheet { background: var(--ink); border-bottom-color: var(--ink); }
+.fs .fs-plate-figure { position: relative; margin: 0; }
+.fs .fs-plate-figure img {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 78vh;
+  object-fit: cover;
+}
+.fs .fs-plate-caption {
+  position: absolute;
+  left: 0; bottom: 0;
+  max-width: min(46ch, 92%);
+  padding: clamp(1rem, 2.5vw, 1.5rem) clamp(1.1rem, 3vw, 1.9rem);
+  background: var(--sheet);
+  border-top: var(--hair) solid var(--ink);
+  border-right: var(--hair) solid var(--ink);
+}
+.fs .fs-plate-caption .fs-figno { display: block; color: var(--blueline); margin-bottom: 0.5rem; }
+.fs .fs-plate-caption h2 { font-size: clamp(1.3rem, 2.6vw, 2rem); margin-bottom: 0.5rem; }
+.fs .fs-plate-caption p { font-size: 0.95rem; margin: 0; }
+
+/* ── SHEET 5 — claims ─────────────────────────────────────────────────────── */
+.fs .fs-claims-sheet { padding-bottom: clamp(2.6rem, 6vw, 4.5rem); }
+.fs .fs-claims-grid { display: grid; gap: clamp(1.6rem, 4vw, 3.2rem); padding-top: clamp(2rem, 5vw, 3.4rem); }
+@media (min-width: 900px) { .fs .fs-claims-grid { grid-template-columns: 0.8fr 1.2fr; } }
+
+.fs .fs-claims { list-style: none; margin: 0; padding: 0; counter-reset: claim; }
+.fs .fs-claim { border-top: var(--hair) solid var(--rule); }
+.fs .fs-claim:last-child { border-bottom: var(--hair) solid var(--rule); }
+.fs .fs-claim summary {
+  display: grid;
+  grid-template-columns: 2.6rem 1fr auto;
+  gap: 0.8rem;
+  align-items: baseline;
+  padding: 1.15rem 0;
+  cursor: pointer;
+  list-style: none;
+  font-family: var(--letter);
+  font-weight: 700;
+  font-size: clamp(1rem, 1.6vw, 1.15rem);
+  letter-spacing: 0.005em;
+  color: var(--ink);
+}
+.fs .fs-claim summary::-webkit-details-marker { display: none; }
+.fs .fs-claim summary::before {
+  counter-increment: claim;
+  content: counter(claim, decimal-leading-zero) ".";
+  font-size: 0.78rem;
+  letter-spacing: 0.1em;
+  color: var(--blueline);
+  font-weight: 700;
+}
+.fs .fs-claim summary::after {
+  content: "+";
+  font-size: 1.1rem;
+  font-weight: 600;
+  color: var(--ink-muted);
+  transition: transform 0.25s var(--draw);
+}
+.fs .fs-claim[open] summary::after { content: "\2013"; }
+.fs .fs-claim summary:hover { color: var(--blueline); }
+.fs .fs-claim > p {
+  padding: 0 0 1.3rem 3.4rem;
+  margin: 0;
+  max-width: 62ch;
+}
+
+.fs .fs-closing {
+  border: var(--hair) solid var(--ink);
+  padding: clamp(1.5rem, 4vw, 2.4rem);
+  background: var(--blueline-wash);
+}
+.fs .fs-closing h2 { margin-bottom: 0.8rem; font-size: clamp(1.5rem, 3vw, 2.2rem); }
+.fs .fs-closing p { color: var(--ink); margin-bottom: 1.4rem; }
+.fs .fs-closing .fs-figno { display: block; color: var(--blueline); margin-bottom: 1rem; }
+
+/* ── Footer as the sheet's bottom title block ─────────────────────────────── */
+.fs .site-footer {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0;
+  align-items: stretch;
+  max-width: none;
+  margin: 0;
+  padding: 0;
+  border: none;
+  border-top: var(--hair) solid var(--ink);
+  background: var(--sheet);
+  color: var(--ink-muted);
+}
+/* Padding on a replaced element fights its intrinsic ratio; margin does not. */
+.fs .site-footer .footer-wordmark {
+  height: 16px;
+  width: 81px;
+  align-self: center;
+  margin: 1.1rem clamp(1rem, 3vw, 1.8rem);
+  opacity: 1;
+  filter: grayscale(1);
+}
+.fs .fs-footer-links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+  border-left: var(--hair) solid var(--ink);
+}
+.fs .site-footer a {
+  display: flex;
+  align-items: center;
+  padding: 1.1rem clamp(0.8rem, 2vw, 1.3rem);
+  font-family: var(--letter);
+  font-weight: 600;
+  font-size: 0.72rem;
+  letter-spacing: 0.13em;
+  text-transform: uppercase;
+  color: var(--ink-muted);
+  text-decoration: none;
+  border-right: var(--hair) solid var(--rule);
+}
+.fs .site-footer a:hover { color: var(--blueline); }
+
+/* ── Mobile ───────────────────────────────────────────────────────────────── */
+@media (max-width: 860px) {
+  .fs .nav-toggle { display: flex; align-items: center; }
+  .fs .site-header {
+    grid-template-columns: 1fr auto auto;
+    grid-template-areas: "brand auth toggle" "nav nav nav";
+  }
+  .fs .brand { grid-area: brand; }
+  .fs .nav-auth { grid-area: auth; }
+  .fs .nav-toggle { grid-area: toggle; }
+  .fs .nav-cta { display: none; }
+  .fs .nav-links {
+    grid-area: nav;
+    display: none;
+    flex-direction: column;
+    border-top: var(--hair) solid var(--ink);
+  }
+  .fs.nav-open .nav-links { display: flex; }
+  .fs .nav-links a {
+    border-right: none;
+    border-left: none !important;
+    border-bottom: var(--hair) solid var(--rule);
+    padding: 0.9rem clamp(0.9rem, 2.4vw, 1.6rem);
+  }
+  .fs .fs-plate-caption { position: static; max-width: none; border-right: none; }
+  /* Portrait crop keeps the printer and the finished part in frame. */
+  .fs .fs-plate-figure img { max-height: none; aspect-ratio: 4 / 3; object-position: 64% center; }
+  /* Drawing labels are in user units, so they need bumping when the sheet shrinks. */
+  .fs .fig-num { font-size: 21px; }
+  .fs .fig-label { font-size: 18px; }
+  .fs .fs-party svg .fig-num,
+  .fs .fs-party svg .fig-label { font-size: 12px; }
+}
+
+@media (max-width: 560px) {
+  .fs { font-size: 16px; }
+  .fs .fs-claim summary { grid-template-columns: 2.2rem 1fr auto; }
+  .fs .fs-claim > p { padding-left: 3rem; }
+}
+
+/* ── Reduced motion: every sheet permanently in register, all strokes drawn ── */
+@media (prefers-reduced-motion: reduce) {
+  .fs *, .fs *::before, .fs *::after {
+    animation-duration: 0.001ms !important;
+    transition-duration: 0.001ms !important;
+  }
+  .fs .draws.is-armed .fig-line,
+  .fs .draws.is-armed .fig-hair,
+  .fs .draws.is-armed .fig-lead,
+  .fs .draws.is-armed .fig-face { stroke-dasharray: none; stroke-dashoffset: 0; }
+  .fs .draws.is-armed .fig-num,
+  .fs .draws.is-armed .fig-label,
+  .fs .draws.is-armed .fig-dot,
+  .fs .draws.is-armed .fig-solid { opacity: 1; }
+  .fs .fs-spec-step { opacity: 1; }
+}
