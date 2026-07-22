@@ -232,6 +232,39 @@
 .fs .fs-abstract h1 { margin-bottom: 1.1rem; }
 .fs .fs-abstract .fs-lead { margin-bottom: 1.8rem; max-width: 46ch; }
 
+/* The plain-language 1-2-3, so a first-time visitor gets the whole idea before
+   they read a word of the spec. Numerals sit in blueline chips like the drawing's
+   own callouts, tying the reassurance back into the world. */
+.fs .fs-steps {
+  list-style: none;
+  margin: 0 0 1.8rem;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1.4rem;
+}
+.fs .fs-steps li {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  font-family: var(--letter);
+  font-weight: 700;
+  font-size: 0.92rem;
+  letter-spacing: 0.01em;
+  text-transform: uppercase;
+  color: var(--ink);
+}
+.fs .fs-steps span {
+  display: grid;
+  place-items: center;
+  width: 1.55rem;
+  height: 1.55rem;
+  border: 1px solid var(--blueline);
+  color: var(--blueline);
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+
 .fs .fs-actions { display: flex; flex-wrap: wrap; gap: 0.7rem; align-items: center; }
 
 .fs .fs-btn {

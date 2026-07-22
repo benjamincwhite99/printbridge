@@ -52,7 +52,7 @@
   const states = [...stack.querySelectorAll(".fs-state")];
   const figTag = document.getElementById("state-fig");
   const nameTag = document.getElementById("state-name");
-  const NAMES = ["Capture", "Reconstruct", "Repair", "Build"];
+  const NAMES = ["Your video", "3D model", "Maker check", "Printed"];
   const FIGS = ["Fig. 2A", "Fig. 2B", "Fig. 2C", "Fig. 2D"];
 
   let current = -1;
