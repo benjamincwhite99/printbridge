@@ -1,0 +1,270 @@
+// SEED_JOBS, STATUS_LABEL, STATUS_CLASS defined in db.js / app.js
+
+let jobs = [];
+let activeFilter = "all";
+let activeMaterial = "all";
+let activeSort = "newest";
+let currentJobId = null;
+
+async function loadJobs() {
+  const { data, error } = await (window.db || { getJobs: async () => ({ data: null }) })
+    .getJobs({ status: activeFilter, material: activeMaterial, sort: activeSort });
+
+  if (data) {
+    // db.getJobs already applied filters when using Supabase; for local fallback it also applies them
+    jobs = data;
+  } else {
+    // Pure fallback if db module not loaded
+    jobs = [...(window.SEED_JOBS || [])];
+    try {
+      const stored = JSON.parse(localStorage.getItem("pb_jobs") || "[]");
+      jobs = [...stored, ...jobs];
+    } catch {}
+  }
+}
+
+function filteredJobs() {
+  let list = jobs.filter((j) => {
+    if (activeFilter !== "all" && j.status !== activeFilter) return false;
+    if (activeMaterial !== "all" && !j.materials.includes(activeMaterial)) return false;
+    return true;
+  });
+  if (activeSort === "price_asc") {
+    list = list.sort((a, b) => (a.price_min || 9999) - (b.price_min || 9999));
+  } else if (activeSort === "bids_desc") {
+    list = list.sort((a, b) => b.bids - a.bids);
+  } else {
+    list = list.sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
+  }
+  return list;
+}
+
+function priceLabel(job) {
+  if (job.price_min && job.price_max) return `$${job.price_min}-${job.price_max}`;
+  if (job.price_min) return `$${job.price_min}+`;
+  return "Quote needed";
+}
+
+
+function jobCard(job) {
+  const el = document.createElement("article");
+  el.className = "job-card";
+  el.dataset.jobId = job.id;
+
+  const sc = STATUS_CLASS[job.status] || "";
+  const sl = STATUS_LABEL[job.status] || job.status;
+  const rawDesc = job.description || "";
+  const desc = rawDesc.length > 100 ? rawDesc.slice(0, 100) + "..." : rawDesc;
+
+  el.innerHTML = `
+    <div class="job-status${sc ? " " + sc : ""}">${sl}</div>
+    <h3 class="job-card-title">${safeText(job.title)}</h3>
+    <p>${safeText(desc)}</p>
+    <div class="job-meta">
+      <span>${priceLabel(job)}</span>
+      <span>${safeText(String(job.bids ?? job.bids_count ?? 0))} bid${(job.bids ?? job.bids_count ?? 0) !== 1 ? "s" : ""}</span>
+      <span>${safeText(String(job.timeline_days))}d</span>
+      ${(job.materials || []).map((m) => `<span>${safeText(m)}</span>`).join("")}
+    </div>
+    <button class="job-view-btn">View details</button>
+  `;
+
+  el.querySelector(".job-view-btn").addEventListener("click", (e) => {
+    e.stopPropagation();
+    openDetail(job.id);
+  });
+  el.addEventListener("click", () => openDetail(job.id));
+
+  return el;
+}
+
+async function renderJobs(animate) {
+  const grid = document.getElementById("job-grid");
+  if (!grid) return;
+  grid.innerHTML = "";
+
+  // Re-fetch from DB when filters change (non-animate path = filter change)
+  if (!animate) await loadJobs();
+
+  const list = filteredJobs();
+  if (!list.length) {
+    const empty = document.createElement("p");
+    empty.className = "no-jobs-msg";
+    empty.textContent = "No jobs match the current filters.";
+    grid.appendChild(empty);
+    return;
+  }
+
+  const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  list.forEach((job, i) => {
+    const card = jobCard(job);
+    if (animate && !reduced) {
+      card.classList.add("reveal");
+      card.style.setProperty("--reveal-delay", `${i * 0.055}s`);
+    } else {
+      card.classList.add("reveal", "is-visible");
+    }
+    grid.appendChild(card);
+  });
+
+  if (animate && !reduced) {
+    const io = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((e) => {
+          if (e.isIntersecting) {
+            e.target.classList.add("is-visible");
+            io.unobserve(e.target);
+          }
+        });
+      },
+      { threshold: 0.08 }
+    );
+    grid.querySelectorAll(".reveal:not(.is-visible)").forEach((el) => io.observe(el));
+  }
+
+  document.getElementById("job-count").textContent = `${list.length} job${list.length !== 1 ? "s" : ""}`;
+}
+
+// ── Detail panel ──────────────────────────────────────────
+
+function openDetail(jobId) {
+  const job = jobs.find((j) => j.id === jobId);
+  if (!job) return;
+  currentJobId = jobId;
+  populateDetail(job);
+  document.getElementById("job-detail").classList.add("is-open");
+  document.getElementById("detail-overlay").classList.add("is-open");
+  document.body.style.overflow = "hidden";
+}
+
+function closeDetail() {
+  document.getElementById("job-detail").classList.remove("is-open");
+  document.getElementById("detail-overlay").classList.remove("is-open");
+  document.body.style.overflow = "";
+  currentJobId = null;
+}
+
+function populateDetail(job) {
+  const panel = document.getElementById("job-detail");
+  const sc = STATUS_CLASS[job.status] || "";
+  const sl = STATUS_LABEL[job.status] || job.status;
+
+  const badge = panel.querySelector(".detail-job-status");
+  badge.className = `job-status${sc ? " " + sc : ""}`;
+  badge.textContent = sl;
+
+  panel.querySelector(".detail-job-title").textContent = job.title;
+  panel.querySelector(".detail-job-desc").textContent = job.description;
+  panel.querySelector(".detail-price").textContent = priceLabel(job);
+  panel.querySelector(".detail-bids").textContent = `${job.bids_count} bid${job.bids_count !== 1 ? "s" : ""}`;
+  panel.querySelector(".detail-timeline").textContent = `${job.timeline_days} days`;
+  panel.querySelector(".detail-materials").textContent = job.materials.join(", ");
+  panel.querySelector(".detail-complexity").textContent =
+    job.complexity.charAt(0).toUpperCase() + job.complexity.slice(1);
+  panel.querySelector(".detail-region").textContent = job.region;
+  panel.querySelector(".detail-mesh").textContent = job.mesh_stats || "Not available";
+  panel.querySelector(".detail-printability").textContent = job.printability || "Pending";
+  panel.querySelector(".detail-posted").textContent = daysAgo(job.created_at);
+
+  panel.querySelector(".bid-submitted-msg").hidden = true;
+  panel.querySelector(".bid-form-wrap").hidden = false;
+  panel.querySelector(".bid-form").reset();
+}
+
+async function submitBid(e) {
+  e.preventDefault();
+  const job = jobs.find((j) => j.id === currentJobId);
+  if (!job) return;
+
+  const doSubmit = async () => {
+    const name      = document.getElementById("bid-name").value.trim() || "Anonymous";
+    const price     = parseFloat(document.getElementById("bid-price").value) || 0;
+    const days      = parseInt(document.getElementById("bid-days").value, 10) || 1;
+    const specialty = document.getElementById("bid-specialty").value;
+    const note      = document.getElementById("bid-note").value.trim();
+    const user      = window.auth?.getUser();
+
+    const bid = {
+      job_id:       currentJobId,
+      bidder_id:    user?.id || null,
+      bidder_name:  name,
+      price,
+      days_estimate: days,
+      specialty,
+      note,
+    };
+
+    const { error } = await (window.db || { insertBid: async () => ({ error: null }) }).insertBid(bid);
+    if (error) { showToast("Error submitting bid — try again"); return; }
+
+    window.posthog?.capture("bid_placed", { job_id: currentJobId });
+
+    // Update local count
+    const newCount = (job.bids_count ?? job.bids ?? 0) + 1;
+    job.bids_count = newCount;
+    job.bids = newCount;
+
+    const panel = document.getElementById("job-detail");
+    panel.querySelector(".bid-submitted-msg").hidden = false;
+    panel.querySelector(".bid-form-wrap").hidden = true;
+    panel.querySelector(".detail-bids").textContent = `${newCount} bid${newCount !== 1 ? "s" : ""}`;
+
+    showToast("Bid submitted");
+    renderJobs(false);
+  };
+
+  if (window.auth) {
+    window.auth.requireAuth(doSubmit);
+  } else {
+    await doSubmit();
+  }
+}
+
+// ── Filter bar ────────────────────────────────────────────
+
+function initFilterBar() {
+  document.querySelectorAll(".filter-pill[data-status]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      document.querySelectorAll(".filter-pill[data-status]").forEach((b) => b.classList.remove("is-active"));
+      btn.classList.add("is-active");
+      activeFilter = btn.dataset.status;
+      renderJobs(false);
+    });
+  });
+
+  document.querySelectorAll(".filter-pill[data-material]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      document.querySelectorAll(".filter-pill[data-material]").forEach((b) => b.classList.remove("is-active"));
+      btn.classList.add("is-active");
+      activeMaterial = btn.dataset.material;
+      renderJobs(false);
+    });
+  });
+
+  const sortEl = document.getElementById("filter-sort");
+  if (sortEl) sortEl.addEventListener("change", () => { activeSort = sortEl.value; renderJobs(false); });
+}
+
+// ── Toast ─────────────────────────────────────────────────
+
+
+// ── Init ──────────────────────────────────────────────────
+
+document.addEventListener("DOMContentLoaded", async () => {
+  await loadJobs();
+  initFilterBar();
+
+  document.getElementById("detail-close").addEventListener("click", closeDetail);
+  document.getElementById("detail-overlay").addEventListener("click", closeDetail);
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeDetail(); });
+
+  const bidForm = document.querySelector(".bid-form");
+  if (bidForm) bidForm.addEventListener("submit", submitBid);
+
+  renderJobs(true);
+
+  const params = new URLSearchParams(location.search);
+  const highlight = params.get("highlight");
+  if (highlight) setTimeout(() => openDetail(highlight), 400);
+});
