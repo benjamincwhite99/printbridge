@@ -63,8 +63,8 @@
         <div class="fs-inner">
           <div class="fs-title-grid">
             <div class="fs-abstract">
-              <h1 style="max-width: 11ch;">Turn a video of anything into a thing you can hold.</h1>
-              <p class="fs-lead">Take a short video of it on your phone — that's the only thing we need from you. Real makers turn it into a 3D print and send it to your door. No apps, no 3D software, nothing to learn.</p>
+              <h1>Turn a video<br>of anything<br>into a thing<br>you can hold.</h1>
+              <p class="fs-lead">Take a short video of it on your phone. That's the only thing we need from you. Real makers turn it into a 3D print and send it to your door. No apps, no 3D software, nothing to learn.</p>
               <ol class="fs-steps">
                 <li><span>1</span> You film a video</li>
                 <li><span>2</span> You approve the model</li>
@@ -77,7 +77,8 @@
               <p class="fs-note">Free to start &middot; you approve the model before anything prints</p>
             </div>
 
-            <figure class="fs-figure draws" id="fig-1">
+            <figure class="fs-figure fs-hero-plate draws" id="fig-1">
+              <div class="fs-hero-plate-art">
               <svg viewBox="-330 -200 660 400" role="img" aria-labelledby="fig1-title">
                 <title id="fig1-title">Fourteen camera positions in a ring around the subject being filmed</title>
 
@@ -109,8 +110,9 @@
                 <path class="fig-face" d="M0,-40 L0,-96 M0,-96 L38,-60 M0,-40 L26,-84 M0,-40 L38,-60 M38,-60 L46,-22 M0,-40 L34,-34 M0,-40 L46,-22 M46,-22 L56,40 M0,44 L58,4 M0,44 L56,40 M56,40 L46,84 M0,44 L44,62 M0,44 L46,84 M46,84 L6,74 M0,44 L24,88 M0,44 L6,74 M6,74 L-36,88 M0,44 L-14,84 M0,44 L-36,88 M-36,88 L-48,40 M0,44 L-34,62 M0,44 L-48,40 M-48,40 L-38,-22 M0,44 L-50,4 M0,-40 L-38,-22 M-38,-22 L-30,-60 M0,-40 L-26,-34 M0,-40 L-30,-60 M-30,-60 L0,-96 M0,-40 L-18,-84 M0,-40 L0,44"/>
 
               </svg>
+              </div>
               <figcaption class="fs-figcap">
-                <span>One slow walk around it with your phone is all it takes. You pick the final size — makers handle everything else.</span>
+                <span>One slow walk around it with your phone is all it takes. You pick the final size, and makers handle everything else.</span>
               </figcaption>
             </figure>
           </div>
@@ -123,71 +125,69 @@
           <div class="fs-register-grid">
             <div class="fs-plate-stack" id="plate-stack" aria-hidden="true">
               <!-- FIG. 2A — the frames -->
+              <!-- Step 1 — a video of the object, on a phone -->
               <div class="fs-state is-live" data-state="0">
-                <svg viewBox="-160 -160 320 320">
-                  <g class="fig-line">
-                    <rect x="-153" y="-128" width="146" height="82"/>
-                    <rect x="7" y="-128" width="146" height="82"/>
-                    <rect x="-153" y="-34" width="146" height="82"/>
-                    <rect x="7" y="-34" width="146" height="82"/>
-                    <rect x="-153" y="60" width="146" height="82"/>
-                    <rect x="7" y="60" width="146" height="82"/>
+                <svg viewBox="-160 -160 320 320" role="img" aria-label="A phone playing a video of the object">
+                  <rect class="fig-line" x="-74" y="-134" width="148" height="268" rx="18"/>
+                  <rect class="fig-hair" x="-60" y="-112" width="120" height="204"/>
+                  <line class="fig-hair" x1="-9" y1="-123" x2="9" y2="-123"/>
+                  <g transform="translate(0,-16) scale(0.6,0.6)">
+                    <polygon class="fig-line" points="0,-96 26,-84 38,-60 34,-34 46,-22 58,4 56,40 44,62 46,84 24,88 6,74 -14,84 -36,88 -34,62 -48,40 -50,4 -38,-22 -26,-34 -30,-60 -18,-84"/>
+                    <path class="fig-face" d="M0,-40 L0,-96 M0,-96 L38,-60 M0,-40 L26,-84 M0,-40 L38,-60 M38,-60 L46,-22 M0,-40 L34,-34 M0,-40 L46,-22 M46,-22 L56,40 M0,44 L58,4 M0,44 L56,40 M56,40 L46,84 M0,44 L44,62 M0,44 L46,84 M46,84 L6,74 M0,44 L24,88 M0,44 L6,74 M6,74 L-36,88 M0,44 L-14,84 M0,44 L-36,88 M-36,88 L-48,40 M0,44 L-34,62 M0,44 L-48,40 M-48,40 L-38,-22 M0,44 L-50,4 M0,-40 L-38,-22 M-38,-22 L-30,-60 M0,-40 L-26,-34 M0,-40 L-30,-60 M-30,-60 L0,-96 M0,-40 L-18,-84 M0,-40 L0,44"/>
                   </g>
-                  <g class="fig-line">
-                    <g transform="translate(-80,-87) scale(0.38,0.38)"><polygon points="0,-96 26,-84 38,-60 34,-34 46,-22 58,4 56,40 44,62 46,84 24,88 6,74 -14,84 -36,88 -34,62 -48,40 -50,4 -38,-22 -26,-34 -30,-60 -18,-84"/></g>
-                    <g transform="translate(80,-87) scale(0.29,0.38)"><polygon points="0,-96 26,-84 38,-60 34,-34 46,-22 58,4 56,40 44,62 46,84 24,88 6,74 -14,84 -36,88 -34,62 -48,40 -50,4 -38,-22 -26,-34 -30,-60 -18,-84"/></g>
-                    <g transform="translate(-80,7) scale(0.18,0.38)"><polygon points="0,-96 26,-84 38,-60 34,-34 46,-22 58,4 56,40 44,62 46,84 24,88 6,74 -14,84 -36,88 -34,62 -48,40 -50,4 -38,-22 -26,-34 -30,-60 -18,-84"/></g>
-                    <g transform="translate(80,7) scale(0.26,0.38)"><polygon points="0,-96 26,-84 38,-60 34,-34 46,-22 58,4 56,40 44,62 46,84 24,88 6,74 -14,84 -36,88 -34,62 -48,40 -50,4 -38,-22 -26,-34 -30,-60 -18,-84"/></g>
-                    <g transform="translate(-80,101) scale(0.35,0.38)"><polygon points="0,-96 26,-84 38,-60 34,-34 46,-22 58,4 56,40 44,62 46,84 24,88 6,74 -14,84 -36,88 -34,62 -48,40 -50,4 -38,-22 -26,-34 -30,-60 -18,-84"/></g>
-                    <g transform="translate(80,101) scale(0.4,0.38)"><polygon points="0,-96 26,-84 38,-60 34,-34 46,-22 58,4 56,40 44,62 46,84 24,88 6,74 -14,84 -36,88 -34,62 -48,40 -50,4 -38,-22 -26,-34 -30,-60 -18,-84"/></g>
-                  </g>
-                  <g class="fig-label">
-                    <text x="-147" y="-54">001</text><text x="13" y="-54">002</text>
-                    <text x="-147" y="40">003</text><text x="13" y="40">004</text>
-                    <text x="-147" y="134">005</text><text x="13" y="134">006</text>
-                  </g>
+                  <circle class="fig-dot" cx="-47" cy="-97" r="4"/>
+                  <text class="fig-label" x="-38" y="-93">REC</text>
+                  <path class="fig-line" d="M-50,82 l11,-6 v12 z"/>
+                  <line class="fig-hair" x1="-32" y1="82" x2="50" y2="82"/>
+                  <circle class="fig-dot" cx="-12" cy="82" r="4"/>
                 </svg>
               </div>
 
-              <!-- FIG. 2B — the point cloud -->
+              <!-- Step 2 — the 3D model, on a turntable, selected -->
               <div class="fs-state" data-state="1">
-                <svg viewBox="-160 -160 320 320">
-                  <g class="fig-dot" transform="scale(1.5)"><circle cx="-22.63" cy="71.03" r="1.35"/><circle cx="-5.47" cy="-90.52" r="0.92"/><circle cx="-28.49" cy="-24.51" r="0.91"/><circle cx="-5.04" cy="0.75" r="1.05"/><circle cx="39.15" cy="12.61" r="1.21"/><circle cx="-13.84" cy="-65.8" r="1.33"/><circle cx="-26.25" cy="12.22" r="0.99"/><circle cx="4.35" cy="47.59" r="1.08"/><circle cx="50.3" cy="23.85" r="1.57"/><circle cx="1.77" cy="-24.14" r="1.21"/><circle cx="29.07" cy="74.87" r="0.93"/><circle cx="39.86" cy="-54.78" r="0.94"/><circle cx="38.53" cy="-61.81" r="1.36"/><circle cx="-33.87" cy="18.87" r="1.56"/><circle cx="-36.93" cy="-15.71" r="1.08"/><circle cx="-35.75" cy="55.91" r="1.22"/><circle cx="8.9" cy="17.13" r="1.03"/><circle cx="17.64" cy="-55.22" r="0.95"/><circle cx="16.41" cy="-30.41" r="0.96"/><circle cx="-5.75" cy="-29.16" r="1.44"/><circle cx="24.2" cy="4.33" r="1.25"/><circle cx="42.76" cy="59.28" r="1.06"/><circle cx="-46.07" cy="41.15" r="1.35"/><circle cx="-36.28" cy="7.82" r="1.2"/><circle cx="-26.55" cy="-80.37" r="1.41"/><circle cx="-9.32" cy="49" r="1.07"/><circle cx="-38.93" cy="-53.35" r="1.06"/><circle cx="41.72" cy="59.03" r="0.99"/><circle cx="24.1" cy="-47.01" r="1.3"/><circle cx="39.7" cy="-60.86" r="1.32"/><circle cx="-38.03" cy="66.11" r="0.98"/><circle cx="-21.6" cy="17.83" r="1.09"/><circle cx="27.69" cy="11.43" r="1.08"/><circle cx="39.26" cy="-9.7" r="1.31"/><circle cx="43.36" cy="-41.11" r="1.31"/><circle cx="-20.04" cy="-6.97" r="1.56"/><circle cx="32.26" cy="34.45" r="0.95"/><circle cx="-36.94" cy="21.55" r="1.44"/><circle cx="51.22" cy="0.44" r="0.93"/><circle cx="34.93" cy="0.74" r="1.27"/><circle cx="-33.27" cy="5.23" r="1.54"/><circle cx="12.45" cy="-82.15" r="1.25"/><circle cx="-9.51" cy="-1.3" r="1.06"/><circle cx="-29.23" cy="20.11" r="0.93"/><circle cx="-8.24" cy="-85.07" r="1.21"/><circle cx="-40.2" cy="-6.26" r="1.33"/><circle cx="30.78" cy="-67.38" r="1.46"/><circle cx="16.23" cy="-72.83" r="1.5"/><circle cx="4.97" cy="38.05" r="0.93"/><circle cx="-49.17" cy="-33.75" r="1.11"/><circle cx="-29.72" cy="9.93" r="1.49"/><circle cx="-11.23" cy="-29.12" r="0.92"/><circle cx="25.75" cy="-5.27" r="0.91"/><circle cx="-40.1" cy="63.95" r="1.59"/><circle cx="29.82" cy="-4.11" r="1.43"/><circle cx="8.8" cy="14.18" r="1.2"/><circle cx="26.98" cy="-46.27" r="1.3"/><circle cx="18.42" cy="-17.08" r="1.52"/><circle cx="0.19" cy="-76.31" r="1.33"/><circle cx="-40.55" cy="-28.09" r="1.59"/><circle cx="-25.01" cy="-75.71" r="1.18"/><circle cx="11.35" cy="-84.86" r="1.21"/><circle cx="-0.61" cy="0.51" r="0.95"/><circle cx="-2.52" cy="21.67" r="1.16"/><circle cx="-15.55" cy="-39.97" r="1.23"/><circle cx="35.32" cy="49.54" r="1.48"/><circle cx="-28.8" cy="-58.13" r="1.58"/><circle cx="-13.45" cy="82.58" r="1.4"/><circle cx="-16.68" cy="11.38" r="1.03"/><circle cx="2.04" cy="-27.47" r="1.55"/><circle cx="25.06" cy="-63" r="1.14"/><circle cx="38.14" cy="-39.21" r="1.28"/><circle cx="21.83" cy="52.46" r="1.21"/><circle cx="0.65" cy="88.75" r="1.35"/><circle cx="-0.56" cy="66.44" r="1.17"/><circle cx="21.04" cy="31.53" r="1.19"/><circle cx="-11.74" cy="56.44" r="1.15"/><circle cx="-20.37" cy="33.22" r="0.91"/><circle cx="31.36" cy="61.4" r="1.27"/><circle cx="-43.59" cy="5.21" r="1.37"/><circle cx="-41.19" cy="28.16" r="1.01"/><circle cx="6.29" cy="9.83" r="1.04"/><circle cx="13.51" cy="-77.2" r="1.33"/><circle cx="-26.27" cy="-59.02" r="1.58"/><circle cx="-48.37" cy="7.7" r="1.35"/><circle cx="-12.25" cy="-80.59" r="0.98"/><circle cx="0.84" cy="55.58" r="1.5"/><circle cx="-49.03" cy="-12.52" r="1"/><circle cx="-10.33" cy="51.28" r="1.54"/><circle cx="20.15" cy="57.08" r="1.43"/><circle cx="22.5" cy="-12.93" r="1.56"/><circle cx="-11.54" cy="-10.76" r="1.31"/><circle cx="10.64" cy="40.32" r="1.51"/><circle cx="1.87" cy="72.41" r="1.07"/><circle cx="46.49" cy="42.49" r="1.28"/><circle cx="-50.26" cy="-15.57" r="1.42"/><circle cx="-44.83" cy="-25.08" r="1"/><circle cx="-40.39" cy="2.18" r="0.96"/><circle cx="9.61" cy="68.62" r="1.24"/><circle cx="-44" cy="51.98" r="1.26"/><circle cx="41.74" cy="42.78" r="1.47"/><circle cx="42.61" cy="-0.35" r="1.36"/><circle cx="-9.79" cy="-66.53" r="1.07"/><circle cx="-14.32" cy="27.09" r="1.41"/><circle cx="-25.39" cy="-16.5" r="1.22"/><circle cx="6.25" cy="-28.35" r="1.11"/><circle cx="-30.52" cy="42.74" r="1"/><circle cx="-39.56" cy="22.82" r="1.22"/><circle cx="-15.91" cy="39.35" r="1.44"/><circle cx="31.82" cy="34.17" r="1.26"/><circle cx="-28.42" cy="-16.1" r="1.37"/><circle cx="17.01" cy="-63.74" r="1.24"/><circle cx="18.88" cy="55.21" r="1.25"/><circle cx="5.86" cy="-1.81" r="1.18"/><circle cx="54.49" cy="3.33" r="0.98"/><circle cx="-9.48" cy="-27.77" r="1.5"/><circle cx="33.77" cy="-39.8" r="1.03"/><circle cx="-23.44" cy="50.48" r="1.41"/><circle cx="-16.86" cy="-21.78" r="1.57"/><circle cx="-3.94" cy="90.2" r="1.22"/><circle cx="-34.76" cy="-22.82" r="1.49"/><circle cx="5.4" cy="-55.05" r="1.07"/><circle cx="-22.98" cy="-46.04" r="1.31"/><circle cx="-28.88" cy="-57.63" r="1.42"/><circle cx="44.09" cy="27.66" r="1.52"/><circle cx="27.55" cy="-36.06" r="1.13"/><circle cx="-4.1" cy="66.14" r="0.95"/><circle cx="-4.63" cy="10.41" r="1.46"/><circle cx="31.36" cy="42.71" r="0.97"/><circle cx="-16.69" cy="-9.57" r="1.5"/><circle cx="-30.51" cy="20.65" r="1.07"/><circle cx="-22.1" cy="-46.73" r="1.33"/><circle cx="-49.88" cy="-10.25" r="1.02"/><circle cx="28.06" cy="-16.52" r="1.4"/><circle cx="-16.06" cy="-25.37" r="1.04"/><circle cx="29.33" cy="-75.21" r="1.37"/><circle cx="-32.02" cy="-63.91" r="1.06"/><circle cx="-17.79" cy="-54.3" r="1.27"/><circle cx="8.26" cy="-61.95" r="1.16"/><circle cx="-0.81" cy="3.16" r="1.27"/><circle cx="-26.06" cy="55.8" r="0.98"/><circle cx="24.46" cy="36.82" r="1.13"/><circle cx="43.06" cy="10.56" r="1.56"/><circle cx="-20.29" cy="-53.62" r="1.21"/><circle cx="-42" cy="24.71" r="1.53"/><circle cx="36.06" cy="34.93" r="1.55"/><circle cx="-4.27" cy="86.41" r="1.05"/><circle cx="-33.94" cy="-30.7" r="1.51"/><circle cx="24.52" cy="62.99" r="1.56"/><circle cx="-1.31" cy="-72.14" r="0.93"/><circle cx="-27.84" cy="-38.66" r="1.41"/><circle cx="-15.86" cy="-17.25" r="0.94"/><circle cx="36.89" cy="45.02" r="1"/><circle cx="-42.48" cy="-31.17" r="1.21"/><circle cx="-18.01" cy="2.59" r="1.02"/><circle cx="45.44" cy="-24.66" r="1.14"/><circle cx="15.81" cy="-38.71" r="1.28"/><circle cx="-15.47" cy="-66.43" r="1.49"/><circle cx="-9.05" cy="-23.58" r="1.58"/><circle cx="-45.1" cy="9.29" r="1.55"/><circle cx="-30.35" cy="-13.09" r="0.96"/><circle cx="10.86" cy="-24.4" r="1.52"/><circle cx="-45.19" cy="-32.61" r="1.37"/><circle cx="-25.58" cy="81.21" r="1.39"/><circle cx="1.46" cy="0.72" r="0.99"/><circle cx="9.16" cy="-51.02" r="1.47"/><circle cx="-0.05" cy="-28.51" r="1.25"/><circle cx="-0.31" cy="-45.49" r="1"/><circle cx="-51.51" cy="-24.89" r="1.26"/><circle cx="28.48" cy="60.78" r="1.58"/><circle cx="35.49" cy="-66.42" r="1.56"/><circle cx="42.32" cy="11.32" r="1.22"/><circle cx="-31.13" cy="39.85" r="1.31"/><circle cx="-45.81" cy="22.45" r="0.98"/><circle cx="-7.62" cy="21.9" r="1.27"/><circle cx="28.59" cy="57.34" r="1.12"/><circle cx="10.71" cy="48.46" r="1.43"/><circle cx="47.9" cy="21.89" r="1.54"/><circle cx="37.92" cy="15.04" r="1.16"/><circle cx="33.63" cy="21.75" r="1.22"/><circle cx="42.67" cy="-0.57" r="1.27"/><circle cx="22.55" cy="78.02" r="1.29"/><circle cx="-43.47" cy="33.67" r="1.03"/><circle cx="-19.65" cy="49.88" r="0.94"/><circle cx="-9.02" cy="-49.34" r="1.3"/><circle cx="37.63" cy="-21.37" r="1.1"/><circle cx="35.24" cy="58.41" r="1.08"/><circle cx="-9.33" cy="-24.34" r="1.24"/><circle cx="36.91" cy="60.71" r="1.56"/><circle cx="6.59" cy="-65.33" r="1.15"/></g>
-                </svg>
-              </div>
-
-              <!-- FIG. 2C — the closed mesh -->
-              <div class="fs-state" data-state="2">
-                <svg viewBox="-160 -160 320 320">
-                  <g transform="scale(1.5)">
+                <svg viewBox="-160 -160 320 320" role="img" aria-label="A 3D model of the object">
+                  <ellipse class="fig-hair" cx="0" cy="120" rx="98" ry="22"/>
+                  <g class="fig-hair">
+                    <path d="M-88,-122 h18 M-88,-122 v18"/>
+                    <path d="M88,-122 h-18 M88,-122 v18"/>
+                    <path d="M-88,128 h18 M-88,128 v-18"/>
+                    <path d="M88,128 h-18 M88,128 v-18"/>
+                  </g>
+                  <g transform="translate(0,8) scale(1.3,1.3)">
                     <polygon class="fig-line" points="0,-96 26,-84 38,-60 34,-34 46,-22 58,4 56,40 44,62 46,84 24,88 6,74 -14,84 -36,88 -34,62 -48,40 -50,4 -38,-22 -26,-34 -30,-60 -18,-84"/>
                     <path class="fig-face" d="M0,-40 L0,-96 M0,-96 L38,-60 M0,-40 L26,-84 M0,-40 L38,-60 M38,-60 L46,-22 M0,-40 L34,-34 M0,-40 L46,-22 M46,-22 L56,40 M0,44 L58,4 M0,44 L56,40 M56,40 L46,84 M0,44 L44,62 M0,44 L46,84 M46,84 L6,74 M0,44 L24,88 M0,44 L6,74 M6,74 L-36,88 M0,44 L-14,84 M0,44 L-36,88 M-36,88 L-48,40 M0,44 L-34,62 M0,44 L-48,40 M-48,40 L-38,-22 M0,44 L-50,4 M0,-40 L-38,-22 M-38,-22 L-30,-60 M0,-40 L-26,-34 M0,-40 L-30,-60 M-30,-60 L0,-96 M0,-40 L-18,-84 M0,-40 L0,44"/>
                   </g>
                 </svg>
               </div>
 
-              <!-- FIG. 2D — the build -->
-              <div class="fs-state" data-state="3">
-                <svg viewBox="-160 -160 320 320">
-                  <g class="fig-line" transform="scale(1.28)">
-                    <line x1="-46" y1="88" x2="46" y2="88"/><line x1="-46" y1="80.64" x2="46" y2="80.64"/>
-                    <line x1="-46" y1="73.28" x2="46" y2="73.28"/><line x1="-44" y1="65.92" x2="44" y2="65.92"/>
-                    <line x1="-44" y1="58.56" x2="44" y2="58.56"/><line x1="-56" y1="51.2" x2="56" y2="51.2"/>
-                    <line x1="-56" y1="43.84" x2="56" y2="43.84"/><line x1="-56" y1="36.48" x2="56" y2="36.48"/>
-                    <line x1="-56" y1="29.12" x2="56" y2="29.12"/><line x1="-54" y1="21.76" x2="54" y2="21.76"/>
-                    <line x1="-58" y1="14.4" x2="58" y2="14.4"/><line x1="-58" y1="7.04" x2="58" y2="7.04"/>
-                    <line x1="-58" y1="-0.32" x2="58" y2="-0.32"/><line x1="-58" y1="-7.68" x2="58" y2="-7.68"/>
-                    <line x1="-46" y1="-15.04" x2="46" y2="-15.04"/><line x1="-46" y1="-22.4" x2="46" y2="-22.4"/>
-                    <line x1="-46" y1="-29.76" x2="46" y2="-29.76"/><line x1="-46" y1="-37.12" x2="46" y2="-37.12"/>
-                    <line x1="-38" y1="-44.48" x2="38" y2="-44.48"/><line x1="-38" y1="-51.84" x2="38" y2="-51.84"/>
-                    <line x1="-38" y1="-59.2" x2="38" y2="-59.2"/><line x1="-38" y1="-66.56" x2="38" y2="-66.56"/>
+              <!-- Step 3 — the model reviewed and approved -->
+              <div class="fs-state" data-state="2">
+                <svg viewBox="-160 -160 320 320" role="img" aria-label="The 3D model reviewed and approved">
+                  <rect class="fig-line" x="-126" y="-118" width="252" height="236" rx="4"/>
+                  <line class="fig-line" x1="-126" y1="-88" x2="126" y2="-88"/>
+                  <g class="fig-hair"><circle cx="-110" cy="-103" r="3.4"/><circle cx="-97" cy="-103" r="3.4"/><circle cx="-84" cy="-103" r="3.4"/></g>
+                  <g transform="translate(-4,12) scale(0.9,0.9)">
+                    <polygon class="fig-line" points="0,-96 26,-84 38,-60 34,-34 46,-22 58,4 56,40 44,62 46,84 24,88 6,74 -14,84 -36,88 -34,62 -48,40 -50,4 -38,-22 -26,-34 -30,-60 -18,-84"/>
+                    <path class="fig-face" d="M0,-40 L0,-96 M0,-96 L38,-60 M0,-40 L26,-84 M0,-40 L38,-60 M38,-60 L46,-22 M0,-40 L34,-34 M0,-40 L46,-22 M46,-22 L56,40 M0,44 L58,4 M0,44 L56,40 M56,40 L46,84 M0,44 L44,62 M0,44 L46,84 M46,84 L6,74 M0,44 L24,88 M0,44 L6,74 M6,74 L-36,88 M0,44 L-14,84 M0,44 L-36,88 M-36,88 L-48,40 M0,44 L-34,62 M0,44 L-48,40 M-48,40 L-38,-22 M0,44 L-50,4 M0,-40 L-38,-22 M-38,-22 L-30,-60 M0,-40 L-26,-34 M0,-40 L-30,-60 M-30,-60 L0,-96 M0,-40 L-18,-84 M0,-40 L0,44"/>
                   </g>
-                  <!-- build plate -->
-                  <path class="fig-line" d="M-136,116 L136,116"/>
-                  <path class="fig-hair" d="M-136,124 L136,124"/>
-                  <!-- nozzle at the last completed layer -->
-                  <path class="fig-solid" d="M44,-96 h24 l-7,14 h-10 z"/>
-                  <path class="fig-line" d="M40,-116 h32 v20 h-32 z"/>
+                  <circle class="fig-dot" cx="98" cy="-96" r="21"/>
+                  <path d="M88,-96 l7,8 l15,-17" fill="none" stroke="#fff" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+              </div>
+
+              <!-- Step 4 — the finished print on the build plate -->
+              <div class="fs-state" data-state="3">
+                <svg viewBox="-160 -160 320 320" role="img" aria-label="The finished printed object on the build plate">
+                  <path class="fig-line" d="M-132,118 V-140 H132 V118"/>
+                  <rect class="fig-line" x="-22" y="-140" width="44" height="22"/>
+                  <line class="fig-hair" x1="0" y1="-118" x2="0" y2="-102"/>
+                  <rect class="fig-line" x="-106" y="104" width="212" height="14"/>
+                  <line class="fig-hair" x1="-120" y1="130" x2="120" y2="130"/>
+                  <g transform="translate(0,10) scale(0.98,0.98)">
+                    <polygon class="fig-fill" points="0,-96 26,-84 38,-60 34,-34 46,-22 58,4 56,40 44,62 46,84 24,88 6,74 -14,84 -36,88 -34,62 -48,40 -50,4 -38,-22 -26,-34 -30,-60 -18,-84"/>
+                    <path class="fig-face" d="M0,-40 L0,-96 M0,-96 L38,-60 M0,-40 L26,-84 M0,-40 L38,-60 M38,-60 L46,-22 M0,-40 L34,-34 M0,-40 L46,-22 M46,-22 L56,40 M0,44 L58,4 M0,44 L56,40 M56,40 L46,84 M0,44 L44,62 M0,44 L46,84 M46,84 L6,74 M0,44 L24,88 M0,44 L6,74 M6,74 L-36,88 M0,44 L-14,84 M0,44 L-36,88 M-36,88 L-48,40 M0,44 L-34,62 M0,44 L-48,40 M-48,40 L-38,-22 M0,44 L-50,4 M0,-40 L-38,-22 M-38,-22 L-30,-60 M0,-40 L-26,-34 M0,-40 L-30,-60 M-30,-60 L0,-96 M0,-40 L-18,-84 M0,-40 L0,44"/>
+                    <polygon class="fig-line" points="0,-96 26,-84 38,-60 34,-34 46,-22 58,4 56,40 44,62 46,84 24,88 6,74 -14,84 -36,88 -34,62 -48,40 -50,4 -38,-22 -26,-34 -30,-60 -18,-84"/>
+                  </g>
                 </svg>
               </div>
 
@@ -198,22 +198,22 @@
               <article class="fs-spec-step is-locked" data-step="0">
                 <span class="fs-figno">Step 1</span>
                 <h3>You film a quick video.</h3>
-                <p>Walk once around it with your phone — a pet, a keepsake, a part that broke, a favorite toy, anything. Any steady video works. No special equipment, no app to download, no settings to figure out.</p>
+                <p>Walk once around it with your phone: a pet, a keepsake, a part that broke, a favorite toy, anything. Any steady video works. No special equipment, no app to download, no settings to figure out.</p>
               </article>
               <article class="fs-spec-step" data-step="1">
                 <span class="fs-figno">Step 2</span>
                 <h3>We build the 3D model.</h3>
-                <p>Behind the scenes, your video is turned into a true 3D model of the object — every angle you filmed helps shape it. This is the part people usually pay a designer for, and you don't touch any of it.</p>
+                <p>Behind the scenes, your video is turned into a true 3D model of the object. Every angle you filmed helps shape it. This is the part people usually pay a designer for, and you don't touch any of it.</p>
               </article>
               <article class="fs-spec-step" data-step="2">
                 <span class="fs-figno">Step 3</span>
                 <h3>A real maker checks it over.</h3>
-                <p>A skilled modeler goes through the model and makes sure it will actually print well — the kind of thing that's easy to miss and expensive to get wrong. You see the finished model and approve it before anything is made.</p>
+                <p>A skilled modeler goes through the model and makes sure it will actually print well. That's easy to miss and expensive to get wrong. You see the finished model and approve it before anything is made.</p>
               </article>
               <article class="fs-spec-step" data-step="3">
                 <span class="fs-figno">Step 4</span>
                 <h3>It's printed and shipped to you.</h3>
-                <p>A trusted print shop makes it in the size and material you picked, then ships it to your door. Payment only releases once you confirm it arrived — so you're covered the whole way through.</p>
+                <p>A trusted print shop makes it in the size and material you picked, then ships it to your door. Payment only releases once you confirm it arrived, so you're covered the whole way through.</p>
               </article>
             </div>
           </div>
@@ -225,7 +225,7 @@
         <div class="fs-inner">
           <div class="fs-heading-block">
             <h2>Real people handle the hard parts.</h2>
-            <p>You don't deal with a factory, and you don't need to learn anything technical. Skilled modelers and trusted print shops do the parts that take experience — you just start with a video and approve the result.</p>
+            <p>You don't deal with a factory, and you don't need to learn anything technical. Skilled modelers and trusted print shops do the parts that take experience. You just start with a video and approve the result.</p>
           </div>
           <div class="fs-parties">
             <article class="fs-party">
@@ -294,7 +294,7 @@
           <figcaption class="fs-plate-caption">
             <span class="fs-figno">Sheet 4 of 5 &mdash; Plate I</span>
             <h2>This is what shows up at your door.</h2>
-            <p>Everything above is a drawing — this is the real thing. Your video on the left, the 3D model in the middle, and the finished print you actually receive.</p>
+            <p>Everything above is a drawing. This is the real thing: your video on the left, the 3D model in the middle, the finished print you actually receive.</p>
           </figcaption>
         </figure>
       </section>

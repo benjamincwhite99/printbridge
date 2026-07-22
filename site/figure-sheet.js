@@ -52,7 +52,7 @@
   const states = [...stack.querySelectorAll(".fs-state")];
   const figTag = document.getElementById("state-fig");
   const nameTag = document.getElementById("state-name");
-  const NAMES = ["Your video", "3D model", "Maker check", "Printed"];
+  const NAMES = ["Your video", "3D model", "Approved", "Printed object"];
   const FIGS = ["Step 1", "Step 2", "Step 3", "Step 4"];
 
   let current = -1;
@@ -66,7 +66,9 @@
     if (nameTag) nameTag.textContent = NAMES[i] || "";
   };
 
-  // A step owns the plate while its midpoint is nearest the viewport centre.
+  // The plate is sticky; the diagram simply cross-fades to whichever step is
+  // nearest the viewport centre. No transform on the plate itself — that was
+  // what made the block feel like it drifted while scrolling.
   const pick = () => {
     const mid = innerHeight / 2;
     let best = 0;
@@ -85,14 +87,7 @@
     ticking = true;
     requestAnimationFrame(() => {
       ticking = false;
-      const i = pick();
-      lock(i);
-
-      if (reduced) return;
-      // Off-register between locks, back in register at each one.
-      const r = steps[i].getBoundingClientRect();
-      const t = Math.min(1, Math.max(0, (innerHeight / 2 - r.top) / (r.height || 1)));
-      stack.style.transform = `translateY(${(Math.sin(t * Math.PI) * -14).toFixed(2)}px)`;
+      lock(pick());
     });
   };
 

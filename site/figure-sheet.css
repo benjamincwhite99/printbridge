@@ -69,7 +69,7 @@
   text-wrap: balance;
   margin: 0;
 }
-.fs h1 { font-size: clamp(2.7rem, 7.4vw, 5.4rem); }
+.fs h1 { font-size: clamp(2.5rem, 6vw, 4.7rem); }
 .fs h2 { font-size: clamp(1.9rem, 4.4vw, 3.3rem); }
 .fs h3 { font-size: clamp(1.15rem, 2vw, 1.5rem); letter-spacing: 0.005em; }
 
@@ -218,19 +218,54 @@
 .fs .fs-stamp b { font-weight: 700; color: var(--ink); }
 
 /* ── SHEET 1 — title sheet ────────────────────────────────────────────────── */
-.fs .fs-title-sheet { padding-bottom: clamp(2rem, 5vw, 3.5rem); }
+.fs .fs-title-sheet { padding-bottom: clamp(2.4rem, 5vw, 4rem); }
 .fs .fs-title-grid {
   display: grid;
-  gap: clamp(1.5rem, 4vw, 3rem);
+  gap: clamp(1.6rem, 4vw, 3.4rem);
   align-items: center;
-  padding-top: clamp(1.6rem, 4vw, 3rem);
+  padding-top: clamp(2.2rem, 5vw, 3.8rem);
 }
 @media (min-width: 900px) {
-  .fs .fs-title-grid { grid-template-columns: 1.02fr 1.1fr; }
+  .fs .fs-title-grid { grid-template-columns: 1.1fr 0.9fr; }
 }
 
-.fs .fs-abstract h1 { margin-bottom: 1.1rem; }
-.fs .fs-abstract .fs-lead { margin-bottom: 1.8rem; max-width: 46ch; }
+/* Manual <br> controls the hero breaks; balance/max-width from the base sheet
+   would re-wrap a line that fits, so both are cleared here. */
+.fs .fs-abstract h1 { margin-bottom: clamp(1.1rem, 2vw, 1.5rem); text-wrap: normal; max-width: none; }
+.fs .fs-abstract .fs-lead { margin-bottom: clamp(1.5rem, 3vw, 2rem); max-width: 42ch; }
+
+/* Hero drawing as a framed plate on the sheet, so the right column is a
+   deliberate figure rather than a diagram floating in empty space. */
+.fs .fs-hero-plate {
+  display: flex;
+  flex-direction: column;
+  border: var(--hair) solid var(--ink);
+  background: var(--sheet);
+}
+.fs .fs-hero-plate::before,
+.fs .fs-hero-plate::after {
+  content: "";
+  position: absolute;
+  width: 14px; height: 14px;
+  border: var(--hair) solid var(--ink);
+  opacity: 0.5;
+  pointer-events: none;
+}
+.fs .fs-hero-plate::before { top: 9px; left: 9px; border-right: none; border-bottom: none; }
+.fs .fs-hero-plate::after { top: 9px; right: 9px; border-left: none; border-bottom: none; }
+.fs .fs-hero-plate-art {
+  flex: 1;
+  display: grid;
+  place-items: center;
+  padding: clamp(1.6rem, 4vw, 2.8rem);
+}
+.fs .fs-hero-plate-art svg { width: 100%; }
+.fs .fs-hero-plate .fs-figcap {
+  margin: 0;
+  padding: clamp(0.9rem, 2vw, 1.2rem) clamp(1rem, 2.5vw, 1.5rem);
+  border-top: var(--hair) solid var(--ink);
+}
+.fs .fs-hero-plate .fs-figcap span { color: var(--ink-muted); font-size: 0.92rem; }
 
 /* The plain-language 1-2-3, so a first-time visitor gets the whole idea before
    they read a word of the spec. Numerals sit in blueline chips like the drawing's
@@ -328,6 +363,9 @@
 .fs .fig-dot    { fill: var(--blueline); stroke: none; }
 .fs .fig-face   { fill: none; stroke: var(--ink); stroke-width: 0.55; opacity: 0.5; vector-effect: non-scaling-stroke; }
 .fs .fig-wash   { fill: var(--blueline-wash); stroke: none; }
+/* Solid body of the finished print — pale fill so it reads as a physical object
+   rather than the wireframe model in the earlier step. */
+.fs .fig-fill   { fill: var(--sheet-2); stroke: none; }
 
 .fs .fig-num {
   font-family: var(--letter);
