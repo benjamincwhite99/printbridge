@@ -53,7 +53,7 @@
   const figTag = document.getElementById("state-fig");
   const nameTag = document.getElementById("state-name");
   const NAMES = ["Your video", "3D model", "Maker check", "Printed"];
-  const FIGS = ["Fig. 2A", "Fig. 2B", "Fig. 2C", "Fig. 2D"];
+  const FIGS = ["Step 1", "Step 2", "Step 3", "Step 4"];
 
   let current = -1;
 
