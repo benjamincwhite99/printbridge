@@ -1323,7 +1323,19 @@
 .fs .model-links { margin-top: 0.7rem; display: flex; flex-wrap: wrap; gap: 0.5rem; }
 .fs .video-progress { margin-top: 0.8rem; }
 .fs .video-progress-track { height: 8px; background: var(--sheet-2); border: var(--hair) solid var(--rule-strong); border-radius: var(--radius); overflow: hidden; }
-.fs .video-progress-fill { height: 100%; background: var(--blueline); width: 0; transition: width 0.3s var(--draw); }
+/* scaleX rather than width: the fill is a solid colour, so scaling is visually
+   identical and the transition composites instead of laying out. */
+.fs .video-progress-fill {
+  height: 100%;
+  width: 100%;
+  background: var(--blueline);
+  transform: scaleX(0);
+  transform-origin: left center;
+  transition: transform 0.3s var(--draw);
+}
+@media (prefers-reduced-motion: reduce) {
+  .fs .video-progress-fill { transition: none; }
+}
 
 .fs .quote-total { font-family: var(--letter); font-weight: 800; font-size: clamp(2rem, 4vw, 2.8rem); color: var(--ink); line-height: 1; }
 .fs .quote-panel .signal-label { margin-top: 0.3rem; }

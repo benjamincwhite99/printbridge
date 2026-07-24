@@ -187,6 +187,15 @@ function briefTitle(brief) {
   return cut > 20 ? capped.slice(0, cut) : capped;
 }
 
+// Drive the video progress bar. scaleX rather than width so the transition
+// composites; also keeps aria-valuenow on the track in step with the fill.
+function setVideoProgress(fill, pct) {
+  if (!fill) return;
+  const clamped = Math.max(0, Math.min(100, Number(pct) || 0));
+  fill.style.transform = `scaleX(${clamped / 100})`;
+  fill.parentElement?.setAttribute("aria-valuenow", String(clamped));
+}
+
 function fitCanvas(canvas) {
   const ratio = window.devicePixelRatio || 1;
   const width = Math.max(1, canvas.clientWidth);
@@ -778,7 +787,7 @@ function initCreatePage() {
     const tier = refs.videoTierSelect?.value || "preview";
     refs.runVideoButton.disabled = true;
     if (refs.videoProgress) refs.videoProgress.hidden = false;
-    if (refs.videoProgressFill) refs.videoProgressFill.style.width = "0%";
+    setVideoProgress(refs.videoProgressFill, 0);
     if (refs.videoProgressLabel) refs.videoProgressLabel.textContent = "Uploading video…";
     if (refs.videoModelLinks) refs.videoModelLinks.textContent = "";
 
@@ -789,7 +798,7 @@ function initCreatePage() {
 
       const { data: { user } } = (await window.db?._client?.auth.getUser()) || { data: {} };
       const email = user?.email || "your account email";
-      if (refs.videoProgressFill) refs.videoProgressFill.style.width = "100%";
+      setVideoProgress(refs.videoProgressFill, 100);
       if (refs.videoProgressLabel) {
         refs.videoProgressLabel.textContent = `Started — we'll email ${email} when it's ready.`;
       }
@@ -822,7 +831,7 @@ function initCreatePage() {
     if (refs.videoProgressLabel) {
       refs.videoProgressLabel.textContent = `Done — score ${job.score ?? "?"}/100 (${job.badge ?? "n/a"})`;
     }
-    if (refs.videoProgressFill) refs.videoProgressFill.style.width = "100%";
+    setVideoProgress(refs.videoProgressFill, 100);
 
     currentStlUrl = job.stl_path || null;
     currentUploadedFile = null;
