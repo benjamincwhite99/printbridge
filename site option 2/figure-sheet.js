@@ -3,9 +3,9 @@
    Lenis trio came off this page with it.
 
    One authored moment: the register pair on Sheet 2. The specification column
-   advances, the figure plate holds, and between lock points the plate drifts
-   off register and eases back — the sheet snapping into alignment with the
-   sentence that cites it.
+   advances, the figure plate holds, and each cited paragraph locks into
+   register — the sheet snapping into alignment with the sentence that cites it.
+   No transform on the plate: see the note at the lock handler below.
 
    Secondary: figures draw themselves once on entry, the way a drawing is made.
    ========================================================================== */

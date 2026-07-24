@@ -1,8 +1,43 @@
 /* ============================================================================
-   FIGURE SHEET — homepage visual world. Scoped to .fs (body on index.html only)
-   so the remaining pages keep styles.css untouched. Loaded after styles.css.
+   FIGURE SHEET — the site's visual world. Scoped to .fs, which is on <body> of
+   all nine pages. Loaded after styles.css.
    See DESIGN.md for the system this implements.
    ========================================================================== */
+
+/* ── styles.css token remap ───────────────────────────────────────────────────
+   styles.css still ships (create/dashboard lean on its component rules) and its
+   :root tokens are the previous visual world: emerald accent, slate primary,
+   8-18px radii, deep shadows. Because .fs is on <body>, redefining those tokens
+   here re-points every old rule at this world instead of overriding them one
+   property at a time — which is what let emerald, slate and 18px radii reach
+   production on all nine pages after the migration.
+
+   ponytail: token remap, not a rewrite. Delete this block if styles.css is ever
+   retired; the literal-value resets below it go at the same time. */
+.fs {
+  --color-background: #fbfbfa;
+  --color-surface: #fbfbfa;
+  --color-surface-2: #f4f3f0;
+  --color-foreground: #14130f;
+  --color-muted: #57544c;
+  --color-subtle: #57544c;
+  --color-primary: #14130f;
+  --color-secondary: #57544c;
+  --color-accent: #1d4ed8;
+  --color-accent-2: #16309b;
+  --color-accent-soft: #e8eefc;
+  --color-blue-soft: #e8eefc;
+  --color-orange-soft: #e8eefc;
+  --color-border: #e4e3df;
+  --color-border-strong: #cbc9c2;
+  --color-ring: #1d4ed8;
+  --color-ink: #14130f;
+  --shadow-sm: none;
+  --shadow-md: none;
+  --shadow-lg: none;
+  --radius-sm: 2px;
+  --radius-lg: 2px;
+}
 
 .fs {
   --sheet: #fbfbfa;
@@ -613,7 +648,10 @@
 
 /* ── SHEET 5 — claims ─────────────────────────────────────────────────────── */
 .fs .fs-claims-sheet { padding-bottom: clamp(2.6rem, 6vw, 4.5rem); }
-.fs .fs-claims-grid { display: grid; gap: clamp(1.6rem, 4vw, 3.2rem); padding-top: clamp(2rem, 5vw, 3.4rem); }
+/* padding-block, not padding-top: this grid is the last block in its sheet on
+   about/faq/marketplace, and with no bottom padding its last line landed 1px
+   above the next sheet's edge. */
+.fs .fs-claims-grid { display: grid; gap: clamp(1.6rem, 4vw, 3.2rem); padding-block: clamp(2rem, 5vw, 3.4rem); }
 @media (min-width: 900px) { .fs .fs-claims-grid { grid-template-columns: 0.8fr 1.2fr; } }
 
 .fs .fs-claims { list-style: none; margin: 0; padding: 0; counter-reset: claim; }
@@ -1321,7 +1359,23 @@
   cursor: pointer;
 }
 .fs .material.is-selected { color: var(--ink); border-color: var(--blueline); box-shadow: inset 0 -3px 0 -1px var(--blueline); }
-.fs .material .swatch { width: 10px; height: 10px; border-radius: 0; border: var(--hair) solid var(--ink); }
+/* Material keys, in the sheet's own grammar. styles.css gave these three an
+   emerald, an orange and a blue fill — two hues this world does not have, on
+   10px chips whose label already says PLA / Resin / Nylon. Section hatching
+   carries the distinction instead: solid, hatched, hollow. */
+.fs .material .swatch {
+  width: 10px; height: 10px;
+  border-radius: 0;
+  border: var(--hair) solid var(--ink);
+  background: var(--sheet);
+}
+.fs .material .swatch-cyan { background: var(--ink); }
+.fs .material .swatch-amber {
+  background: repeating-linear-gradient(
+    45deg, var(--ink) 0 1px, var(--sheet) 1px 3px
+  );
+}
+.fs .material .swatch-blue { background: var(--sheet); }
 .fs .quote-panel .button { width: 100%; margin-top: 0.5rem; }
 .fs .small-note { font-family: var(--letter); text-transform: uppercase; letter-spacing: 0.06em; font-size: 0.68rem; color: var(--ink-muted); margin-top: 0.7rem; }
 .fs .small-note strong { color: var(--ink); }
@@ -1563,3 +1617,73 @@
   cursor: pointer;
 }
 .fs .nav-account:hover, .fs .nav-signout:hover { color: var(--blueline); }
+
+/* ── styles.css literal-value resets ─────────────────────────────────────────
+   The token remap at the top of this file catches everything styles.css sets
+   through a var(). These are the declarations it hard-codes, plus the one place
+   an unmatched box-model property survived. Each was verified in the browser.
+
+   ponytail: three declarations, not a stylesheet rewrite. Goes away with
+   styles.css. */
+
+/* Emerald halo under the primary CTA — the literal that outlived the migration,
+   on all nine pages. styles.css:198 sets background+color+box-shadow; the
+   .fs rule above only replaced the first two. */
+.fs .nav-cta,
+.fs .button-primary { box-shadow: none; }
+
+/* styles.css:798 sets `bottom`, this file's rule sets `top`. Both applied, so
+   the badge stretched the full height of the viewer stage (126x356px). */
+.fs .viewer-badge { bottom: auto; }
+
+/* makers.html puts .proof-band inside a negative sheet, but `.fs .proof-band h2`
+   sets ink and lands later in this file than `.fs .fs-negative h2` — so the
+   band's headline rendered near-black on slate at 1.8:1. Restate the negative
+   world at a specificity that wins, and drop the band's own ground so it reads
+   as part of the sheet rather than a card sitting on it. */
+.fs .fs-negative .proof-band { background: transparent; color: var(--neg-line); }
+.fs .fs-negative .proof-band h2 { color: var(--neg-line); }
+.fs .fs-negative .proof-band p { color: var(--neg-muted); }
+
+/* ── Target size ─────────────────────────────────────────────────────────────
+   These controls sized themselves from lettering + padding and landed at 31-38px
+   on touch. The lettering stays; the box grows to the 44px floor around it, so
+   the drafting proportions read the same and the tap area is honest.
+   Inline links inside running copy are deliberately excluded — WCAG 2.5.8
+   exempts them, and padding them out would break the text block. */
+.fs .filter-pill,
+.fs .job-view-btn,
+.fs .dash-tab,
+.fs .auth-tab,
+.fs .auth-close,
+.fs .detail-close,
+.fs .filter-sort,
+.fs .mk-check span,
+.fs .button {
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.fs .auth-close,
+.fs .detail-close { min-width: 44px; }
+
+/* Standalone links that sit on their own line rather than inside running copy —
+   the 2.5.8 inline exemption does not cover these, and they were 15-21px tall. */
+.fs .fs-faq-link,
+.fs .faq-strip-all,
+.fs .auth-link,
+.fs .dash-empty-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+
+/* The checkbox is opacity:0 but still focusable and hit-testable at its intrinsic
+   13x14. Stretch it over its label so pointer and focus agree on the target. */
+.fs .mk-check { position: relative; display: inline-block; }
+.fs .mk-check input[type="checkbox"] { inset: 0; width: 100%; height: 100%; margin: 0; }
+
+/* A 4-16px tall range input is a 4-16px tall drag target. Pad the box; the track
+   still draws at its hairline weight inside it. */
+.fs input[type="range"] { min-height: 44px; }

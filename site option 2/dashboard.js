@@ -427,14 +427,39 @@ document.addEventListener("DOMContentLoaded", async () => {
     btn.addEventListener("click", () => switchTab(btn.dataset.tab));
   });
 
+  const LOADING_IDS = ["commissions-loading", "bids-loading", "video-jobs-loading"];
+  const SIGNED_OUT_COPY = "Sign in to see this.";
+
+  function setSignedOutState() {
+    LOADING_IDS.forEach((id) => {
+      const el = document.getElementById(id);
+      if (!el) return;
+      if (!el.dataset.loadingCopy) el.dataset.loadingCopy = el.textContent;
+      el.textContent = SIGNED_OUT_COPY;
+      el.hidden = false;
+    });
+  }
+
+  function clearSignedOutState() {
+    LOADING_IDS.forEach((id) => {
+      const el = document.getElementById(id);
+      if (el?.dataset.loadingCopy) el.textContent = el.dataset.loadingCopy;
+    });
+  }
+
   // Auth guard — require sign-in to see dashboard
   if (window.auth) {
     const load = async () => {
       const user = window.auth.getUser();
       if (!user) {
+        // The three tabs otherwise sit on "Loading your commissions…" forever
+        // behind the sign-in dialog — a spinner for work that will never start.
+        // Say what is actually true instead.
+        setSignedOutState();
         window.auth.requireAuth(load);
         return;
       }
+      clearSignedOutState();
 
       // Load buyer commissions
       const commissionsGrid = document.getElementById("commissions-grid");
@@ -497,8 +522,13 @@ document.addEventListener("DOMContentLoaded", async () => {
       load();
     } else {
       window.auth.onAuthChange((u) => { if (u) load(); });
-      // If still no user after a short grace period, open sign-in
-      setTimeout(() => { if (!window.auth.getUser()) window.auth.requireAuth(load); }, 400);
+      // If still no user after a short grace period, open sign-in. This path
+      // skips load(), so the tabs never leave their loading copy on their own.
+      setTimeout(() => {
+        if (window.auth.getUser()) return;
+        setSignedOutState();
+        window.auth.requireAuth(load);
+      }, 400);
     }
   }
 });

@@ -7,6 +7,13 @@
     window.posthog?.init("phc_ApHrXMm8qLz9dyWobCpX9vCqwLLoSHYyUJYUcttkVKgd", {
       api_host: "https://us.i.posthog.com",
       capture_pageview: true,
+      // Each of these lazy-loads its own bundle on init: surveys.js 95KB,
+      // dead-clicks 17KB, web-vitals 7KB — 119KB on every page including 404,
+      // for three features nothing here uses. Pageviews and the explicit
+      // capture() calls are the whole analytics surface.
+      disable_surveys: true,
+      capture_dead_clicks: false,
+      capture_performance: false,
     });
   };
   document.head.appendChild(s);
@@ -151,10 +158,33 @@ function initNavigation() {
 
   const toggle = $(".nav-toggle");
   if (!toggle) return;
-  toggle.addEventListener("click", () => {
-    const open = document.body.classList.toggle("nav-open");
+  const setOpen = (open) => {
+    document.body.classList.toggle("nav-open", open);
     toggle.setAttribute("aria-expanded", String(open));
+  };
+  toggle.addEventListener("click", () => {
+    setOpen(!document.body.classList.contains("nav-open"));
   });
+  // Escape closes it, the way the auth dialog does. Focus goes back to the
+  // toggle so the caret is not stranded in a panel that is no longer visible.
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && document.body.classList.contains("nav-open")) {
+      setOpen(false);
+      toggle.focus();
+    }
+  });
+}
+
+// First clause of a brief, as a job title. Falls back to a word-boundary cut so
+// a brief written without punctuation still gets something readable.
+function briefTitle(brief) {
+  const text = (brief || "").trim();
+  if (!text) return "Photo commission";
+  const clause = text.split(/[.,;\n]/)[0].trim();
+  if (clause.length >= 8 && clause.length <= 60) return clause;
+  const capped = text.slice(0, 60);
+  const cut = capped.lastIndexOf(" ");
+  return cut > 20 ? capped.slice(0, cut) : capped;
 }
 
 function fitCanvas(canvas) {
@@ -964,9 +994,11 @@ function initCreatePage() {
     const budget   = parseInt(refs.quoteTotal.textContent, 10) || null;
     const id       = "pb-u-" + Date.now().toString(36);
 
-    const title = brief.length > 0
-      ? (brief.length > 68 ? brief.slice(0, 65) + "..." : brief)
-      : "Photo commission";
+    // A title that is just the first 65 characters of the brief is not a title:
+    // every marketplace card printed the same sentence twice, once truncated
+    // with an ellipsis and once in full. Take the brief's first clause instead,
+    // which is where people naturally put the thing itself.
+    const title = briefTitle(brief);
 
     const job = {
       id,

@@ -15,12 +15,12 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;700&family=Barlow+Semi+Condensed:wght@600;700;800&display=swap">
-    <link rel="stylesheet" href="styles.css?v=10">
-    <link rel="stylesheet" href="figure-sheet.css?v=2">
+    <link rel="stylesheet" href="styles.css?v=12">
+    <link rel="stylesheet" href="figure-sheet.css?v=3">
   </head>
   <body data-page="pricing" class="fs">
     <header class="site-header">
-      <a class="brand" href="index.html" aria-label="FotosCraft home"><img src="assets/logo-horizontal.svg" alt="FotosCraft" height="26" class="brand-logo"></a>
+      <a class="brand" href="index.html" aria-label="FotosCraft home"><img src="assets/logo-horizontal.svg" alt="FotosCraft" width="121" height="26" class="brand-logo"></a>
       <nav class="nav-links" aria-label="Primary">
         <a data-nav="home" href="index.html">Home</a>
         <a data-nav="create" href="create.html">Create</a>
@@ -51,23 +51,40 @@
             <figure class="fs-figure fs-hero-plate draws" id="fig-pricing">
               <div class="fs-hero-plate-art">
                 <svg viewBox="-160 -140 320 280" role="img" aria-labelledby="figprice-title">
-                  <title id="figprice-title">A dimensioned part with a running cost tally beside it</title>
-                  <!-- the part -->
-                  <g class="fig-solid">
-                    <path class="fig-line" d="M-70,60 V-40 L-30,-72 H40 L70,-40 V60 Z"/>
+                  <title id="figprice-title">A 100 mm part beside its itemized bill: material $3.97, setup $6.00, platform $1.20, shipping $12.40, total $23.56</title>
+                  <!-- the part, at 0.62 to leave the sheet room for its bill -->
+                  <g transform="translate(-72,6) scale(0.62)">
+                    <g class="fig-solid">
+                      <path class="fig-line" d="M-70,60 V-40 L-30,-72 H40 L70,-40 V60 Z"/>
+                    </g>
+                    <g class="fig-lead"><path d="M-70,78 H70"/></g>
+                    <path class="fig-dot" d="M-70,78 l8,-4 v8 z"/><path class="fig-dot" d="M70,78 l-8,-4 v8 z"/>
                   </g>
-                  <!-- dimension lines -->
-                  <g class="fig-lead"><path d="M-70,78 H70"/></g>
-                  <path class="fig-dot" d="M-70,78 l8,-4 v8 z"/><path class="fig-dot" d="M70,78 l-8,-4 v8 z"/>
-                  <text class="fig-num" x="-14" y="98">148 mm</text>
-                  <!-- tally ticks -->
-                  <g class="fig-hair"><path d="M96,-56 h44 M96,-34 h44 M96,-12 h44 M96,10 h44"/></g>
-                  <g class="fig-dot"><circle cx="140" cy="-56" r="3"/><circle cx="140" cy="-34" r="3"/><circle cx="140" cy="-12" r="3"/><circle cx="140" cy="10" r="3"/></g>
-                  <path class="fig-line" d="M96,30 h44"/>
-                  <text class="fig-label" x="96" y="48">TOTAL</text>
+                  <text class="fig-num" x="-72" y="72" text-anchor="middle">100 mm</text>
+
+                  <!-- the bill of materials: the same five numbers the estimator
+                       below produces for this part, so the figure is a reading of
+                       the page rather than an ornament shaped like one -->
+                  <g class="fig-hair"><path d="M-10,-52 H155 M-10,-28 H155 M-10,-4 H155 M-10,20 H155"/></g>
+
+                  <text class="fig-label" x="-10" y="-58">Material</text>
+                  <text class="fig-num" x="155" y="-58" text-anchor="end">$3.97</text>
+
+                  <text class="fig-label" x="-10" y="-34">Setup</text>
+                  <text class="fig-num" x="155" y="-34" text-anchor="end">$6.00</text>
+
+                  <text class="fig-label" x="-10" y="-10">Platform</text>
+                  <text class="fig-num" x="155" y="-10" text-anchor="end">$1.20</text>
+
+                  <text class="fig-label" x="-10" y="14">Shipping</text>
+                  <text class="fig-num" x="155" y="14" text-anchor="end">$12.40</text>
+
+                  <path class="fig-line" d="M-10,32 H155"/>
+                  <text class="fig-label" x="-10" y="52">Total</text>
+                  <text class="fig-num" x="155" y="52" text-anchor="end">$23.56</text>
                 </svg>
               </div>
-              <figcaption class="fs-figcap"><span>Rates are drawn from US service bureaus and freelance studios — the same numbers a maker would quote.</span></figcaption>
+              <figcaption class="fs-figcap"><span>A 100&nbsp;mm PLA part, itemized — the same five lines the estimator below returns. Rates are drawn from US service bureaus and freelance studios.</span></figcaption>
             </figure>
           </div>
         </div>
@@ -253,7 +270,7 @@
     </main>
 
     <footer class="site-footer">
-      <img src="assets/logo-wordmark.svg" alt="FotosCraft" height="16" class="footer-wordmark">
+      <img src="assets/logo-wordmark.svg" alt="FotosCraft" width="81" height="16" class="footer-wordmark">
       <div class="fs-footer-links">
         <a href="create.html">Create</a>
         <a href="makers.html">For makers</a>
@@ -266,8 +283,8 @@
     <script src="config.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
     <script src="db.js?v=4"></script>
-    <script src="auth.js?v=2"></script>
-    <script src="app.js?v=13"></script>
+    <script src="auth.js?v=3"></script>
+    <script src="app.js?v=14"></script>
     <script src="pricing.js?v=1"></script>
     <script src="figure-sheet.js?v=1" defer></script>
   <script type="application/ld+json">
