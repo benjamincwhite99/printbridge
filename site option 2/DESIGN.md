@@ -39,34 +39,53 @@ something needs emphasis, it gets weight, scale, or the blueline.
 Barlow (body/spec) and Barlow Semi Condensed (lettering) — one family, two widths. The drafting
 alphabet is single-stroke vertical gothic, so the whole sheet is set in it; no serif appears.
 
-- Display / sheet headings: Barlow Semi Condensed, 700–800, uppercase, tracking -0.02em, max 6rem
+- Display / sheet headings: Barlow Semi Condensed, 700–800, uppercase, tracking -0.02em;
+  the H1 tops out near 4.7rem (`clamp(2.5rem, 6vw, 4.7rem)`)
 - Callouts, numerals, title-block fields: Barlow Semi Condensed, 600, uppercase, tracking 0.08em
 - Specification text: Barlow 400/500, 1.05rem, measure 62–70ch
-- Reference numerals in copy are set in blueline and parenthesized — `(12)` — matching the drawing
+- Reference numerals belong to the figures, where lead lines terminate in blueline numerals.
+  They are available in prose as parenthesized blueline `(12)` where a figure genuinely has
+  callouts to cite — but this is optional, not a mandate; the homepage keeps numerals inside
+  the drawings and does not set them in the running copy.
 
 Monospace is not used. This world's technical register comes from lettering and line, not from code
 costume.
 
 ## Layout
 
-The homepage is a numbered specification, `SHEET n OF 5`, and each sheet is a full composition
-rather than a stack of equal cards. Cards are reserved for genuinely repeated objects.
+The homepage is a sequence of full-composition **sheets** (`.fs-sheet` > `.fs-inner`), not a
+stack of equal cards. Each sheet is led by an `.fs-figno` eyebrow that names the step or party
+it documents ("Step 1", "Buyers", "Commission sheet") — a process label, not a running sheet
+number. (There is no `SHEET n OF 5` count; that stamp was removed. Cards are reserved for
+genuinely repeated objects, like the three parties.)
 
-- Title block: a bordered header carrying brand, sheet number, and the index (navigation)
-- Figure field: the drawing at the scale it has in life, overflowing its column when the subject
-  is monumental, with a human-scale reference wherever physical size is the visitor's real question
-- Specification column: prose that cites reference numerals present in the adjacent figure
-- Claims: a numbered list, the patent's own form, used where the content is genuinely enumerated
+The sheet inventory the homepage actually runs:
 
-Grid rules and hairlines are 1px ink at 12–16% opacity. Radii are near-zero: drawing sheets have
-corners. `--radius: 2px` is the ceiling.
+- **Title sheet**: a bordered title-block header (brand + the index / navigation + an auth
+  field), then the abstract H1 with a plain-language 1-2-3 (`.fs-steps` chips) and the blueline
+  primary action on the left, and the hero figure as a framed plate with corner registration
+  ticks (`.fs-hero-plate`) on the right.
+- **Register pair**: a sticky figure plate beside an advancing specification column (see Motion).
+- **Photostat-negative band**: the three parties (buyer, modeler, print shop), inverted.
+- **Plate**: the single full-color photograph — the object as delivered.
+- **Claims**: a numbered, hairline-ruled, expandable accordion (`.fs-claims`), the patent's own
+  form, used where the content is genuinely enumerated.
+- **Commission sheet**: a full-width blueline-wash closing call to action.
+
+Figure fields carry the drawing at the scale it has in life, with a human-scale reference
+wherever physical size is the visitor's real question. Grid rules and hairlines are 1px ink at
+12–16% opacity. Radii are near-zero: drawing sheets have corners. `--radius: 2px` is the ceiling.
 
 ## Motion
 
-**One authored moment, the two-speed argument.** The specification column scrolls in front; the
-figure field drifts behind at roughly half rate; at each lock point the sheet snaps into register
-so a sentence sits exactly on the callout it cites, holds while the sentence is read, then releases.
-That register-and-release is the page's whole motion identity.
+**One authored moment: the register pair.** On the register sheet the figure plate is **sticky**
+and holds still while the specification column advances past it. As each step scrolls to the
+viewport centre the plate **cross-fades** to that step's figure, and the cited paragraph **locks
+into register** — a hollow register mark fills blueline and an inset blueline rule runs up its
+left edge, holding while the sentence is read, then releasing to the next. There is no transform
+on the plate and no parallax scrub: an earlier half-rate drift was tried and cut because it read
+as the block sliding rather than snapping into alignment. Prose contrast never dims — the lock is
+signalled by the mark, the rule, and the plate swap alone.
 
 The world's native secondary motion is **a drawing being drawn**: lead lines and figure outlines
 render via `stroke-dashoffset` on entry, once, never on loop. Exponential ease-out from an
@@ -77,12 +96,15 @@ No parallax, no scrub, no smooth-scroll hijack in that mode.
 
 ## Components
 
-- Title block header with index links and an authentication field
-- Figure with lead lines, reference numerals, and a caption in title-block lettering
-- Register pair: sticky figure field + advancing specification column
-- Negative sheet: full-bleed inverted band
+- Title-block header with index links and an authentication field
+- Framed hero plate (`.fs-hero-plate`) with corner registration ticks and a title-block caption
+- Figure with lead lines, in-figure reference numerals, and a caption in title-block lettering
+- Register pair: sticky figure plate that cross-fades + advancing specification column that locks
+- Negative sheet: full-bleed inverted band (the parties)
+- Plate: the single full-color photograph of the delivered object
 - Claims list: numbered, hairline-ruled, expandable
 - Primary action: blueline field, square corners, ink text on wash or sheet text on blueline
+- Commission sheet: full-width blueline-wash closing call to action
 
 ## Prohibitions
 
@@ -92,5 +114,6 @@ Checked against the world's own materials, not against a linter.
 - No rounded-square icon tiles above headings; icons are drawn in the sheet's own line grammar
   or they are absent.
 - No second accent hue, no emerald, no purple, no neon.
-- No uppercase tracked eyebrow on every section; the sheet number is the kicker and it is a system.
+- No generic uppercase tracked eyebrow floating on every section; the kicker is the `.fs-figno`
+  and it earns its place by naming the step or party the sheet documents.
 - Photography appears only where a real physical object does, and always in full color.

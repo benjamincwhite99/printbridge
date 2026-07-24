@@ -39,7 +39,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;700&family=Barlow+Semi+Condensed:wght@600;700;800&display=swap">
     <link rel="stylesheet" href="styles.css?v=10">
-    <link rel="stylesheet" href="figure-sheet.css?v=1">
+    <link rel="stylesheet" href="figure-sheet.css?v=2">
   </head>
   <body data-page="home" class="fs">
     <header class="site-header">
@@ -66,9 +66,9 @@
               <h1>Turn a video<br>of anything<br>into a thing<br>you can hold.</h1>
               <p class="fs-lead">Take a short video of it on your phone. That's the only thing we need from you. Real makers turn it into a 3D print and send it to your door. No apps, no 3D software, nothing to learn.</p>
               <ol class="fs-steps">
-                <li><span>1</span> You film a video</li>
-                <li><span>2</span> You approve the model</li>
-                <li><span>3</span> It ships to you</li>
+                <li><span>1</span><em>You film a video</em></li>
+                <li><span>2</span><em>You approve the model</em></li>
+                <li><span>3</span><em>It ships to you</em></li>
               </ol>
               <div class="fs-actions">
                 <a class="fs-btn fs-btn--primary" href="create.html">Start with a video</a>
@@ -87,9 +87,8 @@
                 <!-- turntable / ground -->
                 <ellipse class="fig-hair" cx="0" cy="92" rx="76" ry="24"/>
 
-                <!-- 14 camera frustums, generated on the ring -->
+                <!-- camera frustums on the ring (12 o'clock, directly behind, omitted) -->
                 <g class="fig-line">
-                  <polygon points="7,-70 -7,-70 -13,-48 13,-48"/>
                   <polygon points="112.84,-55.02 104.11,-65.97 83.17,-56.94 99.37,-36.61"/>
                   <polygon points="197.51,-27.16 193.41,-40.55 170.62,-39.84 178.23,-14.98"/>
                   <polygon points="244.34,11.61 243.12,-2.34 220.68,-6.39 222.95,19.51"/>
@@ -105,9 +104,22 @@
                   <polygon points="-104.11,-65.97 -112.84,-55.02 -99.37,-36.61 -83.17,-56.94"/>
                 </g>
 
-                <!-- the subject, faceted -->
-                <polygon class="fig-line" points="0,-96 26,-84 38,-60 34,-34 46,-22 58,4 56,40 44,62 46,84 24,88 6,74 -14,84 -36,88 -34,62 -48,40 -50,4 -38,-22 -26,-34 -30,-60 -18,-84"/>
-                <path class="fig-face" d="M0,-40 L0,-96 M0,-96 L38,-60 M0,-40 L26,-84 M0,-40 L38,-60 M38,-60 L46,-22 M0,-40 L34,-34 M0,-40 L46,-22 M46,-22 L56,40 M0,44 L58,4 M0,44 L56,40 M56,40 L46,84 M0,44 L44,62 M0,44 L46,84 M46,84 L6,74 M0,44 L24,88 M0,44 L6,74 M6,74 L-36,88 M0,44 L-14,84 M0,44 L-36,88 M-36,88 L-48,40 M0,44 L-34,62 M0,44 L-48,40 M-48,40 L-38,-22 M0,44 L-50,4 M0,-40 L-38,-22 M-38,-22 L-30,-60 M0,-40 L-26,-34 M0,-40 L-30,-60 M-30,-60 L0,-96 M0,-40 L-18,-84 M0,-40 L0,44"/>
+                <!-- the subject: a potted plant -->
+                <g transform="scale(0.95)">
+                  <path class="fig-line" d="M0,14 Q15,-37 0,-88 Q-15,-37 0,14 Z"/>
+                  <path class="fig-line" d="M0,14 Q35.5,-13.1 48,-56 Q12.5,-28.9 0,14 Z"/>
+                  <path class="fig-line" d="M0,14 Q-35.5,-13.1 -48,-56 Q-12.5,-28.9 0,14 Z"/>
+                  <path class="fig-line" d="M0,14 Q34.7,11.7 58,-14 Q23.3,-11.7 0,14 Z"/>
+                  <path class="fig-line" d="M0,14 Q-34.7,11.7 -58,-14 Q-23.3,-11.7 0,14 Z"/>
+                  <path class="fig-hair" d="M0,12 L0,-84"/>
+                  <path class="fig-hair" d="M0,12 L44,-52"/>
+                  <path class="fig-hair" d="M0,12 L-44,-52"/>
+                  <path class="fig-hair" d="M0,12 L52,-13"/>
+                  <path class="fig-hair" d="M0,12 L-52,-13"/>
+                  <path class="fig-line" d="M-46,16 H46 L42,28 H-42 Z"/>
+                  <path class="fig-line" d="M-42,28 L-34,84 H34 L42,28"/>
+                  <path class="fig-hair" d="M-40,29 Q0,34 40,29"/>
+                </g>
 
               </svg>
               </div>
@@ -131,9 +143,20 @@
                   <rect class="fig-line" x="-74" y="-134" width="148" height="268" rx="18"/>
                   <rect class="fig-hair" x="-60" y="-112" width="120" height="204"/>
                   <line class="fig-hair" x1="-9" y1="-123" x2="9" y2="-123"/>
-                  <g transform="translate(0,-16) scale(0.6,0.6)">
-                    <polygon class="fig-line" points="0,-96 26,-84 38,-60 34,-34 46,-22 58,4 56,40 44,62 46,84 24,88 6,74 -14,84 -36,88 -34,62 -48,40 -50,4 -38,-22 -26,-34 -30,-60 -18,-84"/>
-                    <path class="fig-face" d="M0,-40 L0,-96 M0,-96 L38,-60 M0,-40 L26,-84 M0,-40 L38,-60 M38,-60 L46,-22 M0,-40 L34,-34 M0,-40 L46,-22 M46,-22 L56,40 M0,44 L58,4 M0,44 L56,40 M56,40 L46,84 M0,44 L44,62 M0,44 L46,84 M46,84 L6,74 M0,44 L24,88 M0,44 L6,74 M6,74 L-36,88 M0,44 L-14,84 M0,44 L-36,88 M-36,88 L-48,40 M0,44 L-34,62 M0,44 L-48,40 M-48,40 L-38,-22 M0,44 L-50,4 M0,-40 L-38,-22 M-38,-22 L-30,-60 M0,-40 L-26,-34 M0,-40 L-30,-60 M-30,-60 L0,-96 M0,-40 L-18,-84 M0,-40 L0,44"/>
+                  <g transform="translate(0,-4) scale(0.58)">
+                    <path class="fig-line" d="M0,14 Q15,-37 0,-88 Q-15,-37 0,14 Z"/>
+                    <path class="fig-line" d="M0,14 Q35.5,-13.1 48,-56 Q12.5,-28.9 0,14 Z"/>
+                    <path class="fig-line" d="M0,14 Q-35.5,-13.1 -48,-56 Q-12.5,-28.9 0,14 Z"/>
+                    <path class="fig-line" d="M0,14 Q34.7,11.7 58,-14 Q23.3,-11.7 0,14 Z"/>
+                    <path class="fig-line" d="M0,14 Q-34.7,11.7 -58,-14 Q-23.3,-11.7 0,14 Z"/>
+                    <path class="fig-hair" d="M0,12 L0,-84"/>
+                    <path class="fig-hair" d="M0,12 L44,-52"/>
+                    <path class="fig-hair" d="M0,12 L-44,-52"/>
+                    <path class="fig-hair" d="M0,12 L52,-13"/>
+                    <path class="fig-hair" d="M0,12 L-52,-13"/>
+                    <path class="fig-line" d="M-46,16 H46 L42,28 H-42 Z"/>
+                    <path class="fig-line" d="M-42,28 L-34,84 H34 L42,28"/>
+                    <path class="fig-hair" d="M-40,29 Q0,34 40,29"/>
                   </g>
                   <circle class="fig-dot" cx="-47" cy="-97" r="4"/>
                   <text class="fig-label" x="-38" y="-93">REC</text>
@@ -153,41 +176,153 @@
                     <path d="M-88,128 h18 M-88,128 v-18"/>
                     <path d="M88,128 h-18 M88,128 v-18"/>
                   </g>
-                  <g transform="translate(0,8) scale(1.3,1.3)">
-                    <polygon class="fig-line" points="0,-96 26,-84 38,-60 34,-34 46,-22 58,4 56,40 44,62 46,84 24,88 6,74 -14,84 -36,88 -34,62 -48,40 -50,4 -38,-22 -26,-34 -30,-60 -18,-84"/>
-                    <path class="fig-face" d="M0,-40 L0,-96 M0,-96 L38,-60 M0,-40 L26,-84 M0,-40 L38,-60 M38,-60 L46,-22 M0,-40 L34,-34 M0,-40 L46,-22 M46,-22 L56,40 M0,44 L58,4 M0,44 L56,40 M56,40 L46,84 M0,44 L44,62 M0,44 L46,84 M46,84 L6,74 M0,44 L24,88 M0,44 L6,74 M6,74 L-36,88 M0,44 L-14,84 M0,44 L-36,88 M-36,88 L-48,40 M0,44 L-34,62 M0,44 L-48,40 M-48,40 L-38,-22 M0,44 L-50,4 M0,-40 L-38,-22 M-38,-22 L-30,-60 M0,-40 L-26,-34 M0,-40 L-30,-60 M-30,-60 L0,-96 M0,-40 L-18,-84 M0,-40 L0,44"/>
+                  <g transform="translate(0,6) scale(1.12)">
+                    <!-- low-poly mesh: each leaf is a faceted quad, the pot a facetted frustum -->
+                    <g class="fig-line">
+                      <polygon points="0,14 -15,-37 0,-88 15,-37"/>
+                      <polygon points="0,14 12.5,-28.9 48,-56 35.5,-13.1"/>
+                      <polygon points="0,14 -12.5,-28.9 -48,-56 -35.5,-13.1"/>
+                      <polygon points="0,14 23.3,-11.7 58,-14 34.7,11.7"/>
+                      <polygon points="0,14 -23.3,-11.7 -58,-14 -34.7,11.7"/>
+                    </g>
+                    <g class="fig-face">
+                      <path d="M0,14 L0,-88 M-15,-37 L15,-37"/>
+                      <path d="M0,14 L48,-56 M12.5,-28.9 L35.5,-13.1"/>
+                      <path d="M0,14 L-48,-56 M-12.5,-28.9 L-35.5,-13.1"/>
+                      <path d="M0,14 L58,-14 M23.3,-11.7 L34.7,11.7"/>
+                      <path d="M0,14 L-58,-14 M-23.3,-11.7 L-34.7,11.7"/>
+                    </g>
+                    <ellipse class="fig-line" cx="0" cy="16" rx="46" ry="9"/>
+                    <path class="fig-line" d="M-46,16 L-34,84 M46,16 L34,84 M-34,84 A34 6 0 0 0 34,84"/>
+                    <g class="fig-face"><path d="M-16,20 L-13,83 M16,20 L13,83"/></g>
+                    <ellipse class="fig-hair" cx="0" cy="84" rx="34" ry="6"/>
+                    <g class="fig-dot">
+                      <circle cx="0" cy="-88" r="3.2"/><circle cx="48" cy="-56" r="3.2"/><circle cx="-48" cy="-56" r="3.2"/>
+                      <circle cx="58" cy="-14" r="3.2"/><circle cx="-58" cy="-14" r="3.2"/>
+                      <circle cx="35.5" cy="-13.1" r="3.2"/><circle cx="-35.5" cy="-13.1" r="3.2"/>
+                      <circle cx="-46" cy="16" r="3.2"/><circle cx="46" cy="16" r="3.2"/>
+                      <circle cx="-34" cy="84" r="3.2"/><circle cx="34" cy="84" r="3.2"/>
+                    </g>
                   </g>
                 </svg>
               </div>
 
-              <!-- Step 3 — the model reviewed and approved -->
+              <!-- Step 3 — the model open in an editor, reviewed and approved -->
               <div class="fs-state" data-state="2">
-                <svg viewBox="-160 -160 320 320" role="img" aria-label="The 3D model reviewed and approved">
-                  <rect class="fig-line" x="-126" y="-118" width="252" height="236" rx="4"/>
-                  <line class="fig-line" x1="-126" y1="-88" x2="126" y2="-88"/>
-                  <g class="fig-hair"><circle cx="-110" cy="-103" r="3.4"/><circle cx="-97" cy="-103" r="3.4"/><circle cx="-84" cy="-103" r="3.4"/></g>
-                  <g transform="translate(-4,12) scale(0.9,0.9)">
-                    <polygon class="fig-line" points="0,-96 26,-84 38,-60 34,-34 46,-22 58,4 56,40 44,62 46,84 24,88 6,74 -14,84 -36,88 -34,62 -48,40 -50,4 -38,-22 -26,-34 -30,-60 -18,-84"/>
-                    <path class="fig-face" d="M0,-40 L0,-96 M0,-96 L38,-60 M0,-40 L26,-84 M0,-40 L38,-60 M38,-60 L46,-22 M0,-40 L34,-34 M0,-40 L46,-22 M46,-22 L56,40 M0,44 L58,4 M0,44 L56,40 M56,40 L46,84 M0,44 L44,62 M0,44 L46,84 M46,84 L6,74 M0,44 L24,88 M0,44 L6,74 M6,74 L-36,88 M0,44 L-14,84 M0,44 L-36,88 M-36,88 L-48,40 M0,44 L-34,62 M0,44 L-48,40 M-48,40 L-38,-22 M0,44 L-50,4 M0,-40 L-38,-22 M-38,-22 L-30,-60 M0,-40 L-26,-34 M0,-40 L-30,-60 M-30,-60 L0,-96 M0,-40 L-18,-84 M0,-40 L0,44"/>
+                <svg viewBox="-160 -160 320 320" role="img" aria-label="The 3D model open in an editor, reviewed and approved by a maker">
+                  <!-- editor window + title bar -->
+                  <rect class="fig-line" x="-140" y="-118" width="280" height="236" rx="4"/>
+                  <line class="fig-line" x1="-140" y1="-92" x2="140" y2="-92"/>
+                  <g class="fig-hair"><circle cx="-126" cy="-105" r="3.4"/><circle cx="-113" cy="-105" r="3.4"/><circle cx="-100" cy="-105" r="3.4"/></g>
+                  <!-- left tool rail -->
+                  <line class="fig-line" x1="-104" y1="-92" x2="-104" y2="118"/>
+                  <g class="fig-hair">
+                    <rect x="-130" y="-80" width="16" height="16"/>
+                    <rect x="-130" y="-58" width="16" height="16"/>
+                    <rect x="-130" y="-36" width="16" height="16"/>
+                    <rect x="-130" y="-14" width="16" height="16"/>
                   </g>
-                  <circle class="fig-dot" cx="98" cy="-96" r="21"/>
-                  <path d="M88,-96 l7,8 l15,-17" fill="none" stroke="#fff" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/>
+                  <!-- right properties panel -->
+                  <line class="fig-line" x1="94" y1="-92" x2="94" y2="118"/>
+                  <g class="fig-hair">
+                    <path d="M104,-74 H132 M104,-62 H124 M104,-40 H132 M104,-28 H118 M104,-6 H132 M104,6 H126 M104,28 H132 M104,40 H120"/>
+                  </g>
+                  <!-- the same low-poly model, open in the viewport -->
+                  <g transform="translate(-6,26) scale(0.72)">
+                    <g class="fig-line">
+                      <polygon points="0,14 -15,-37 0,-88 15,-37"/>
+                      <polygon points="0,14 12.5,-28.9 48,-56 35.5,-13.1"/>
+                      <polygon points="0,14 -12.5,-28.9 -48,-56 -35.5,-13.1"/>
+                      <polygon points="0,14 23.3,-11.7 58,-14 34.7,11.7"/>
+                      <polygon points="0,14 -23.3,-11.7 -58,-14 -34.7,11.7"/>
+                    </g>
+                    <g class="fig-face">
+                      <path d="M0,14 L0,-88 M-15,-37 L15,-37"/>
+                      <path d="M0,14 L48,-56 M12.5,-28.9 L35.5,-13.1"/>
+                      <path d="M0,14 L-48,-56 M-12.5,-28.9 L-35.5,-13.1"/>
+                      <path d="M0,14 L58,-14 M23.3,-11.7 L34.7,11.7"/>
+                      <path d="M0,14 L-58,-14 M-23.3,-11.7 L-34.7,11.7"/>
+                    </g>
+                    <ellipse class="fig-line" cx="0" cy="16" rx="46" ry="9"/>
+                    <path class="fig-line" d="M-46,16 L-34,84 M46,16 L34,84 M-34,84 A34 6 0 0 0 34,84"/>
+                    <g class="fig-face"><path d="M-16,20 L-13,83 M16,20 L13,83"/></g>
+                    <ellipse class="fig-hair" cx="0" cy="84" rx="34" ry="6"/>
+                    <g class="fig-dot">
+                      <circle cx="0" cy="-88" r="4"/><circle cx="48" cy="-56" r="4"/><circle cx="-48" cy="-56" r="4"/>
+                      <circle cx="58" cy="-14" r="4"/><circle cx="-58" cy="-14" r="4"/>
+                      <circle cx="35.5" cy="-13.1" r="4"/><circle cx="-35.5" cy="-13.1" r="4"/>
+                      <circle cx="-46" cy="16" r="4"/><circle cx="46" cy="16" r="4"/>
+                      <circle cx="-34" cy="84" r="4"/><circle cx="34" cy="84" r="4"/>
+                    </g>
+                  </g>
+                  <!-- viewport axis gizmo -->
+                  <g class="fig-line"><path d="M-88,104 h20 M-88,104 v-20 M-88,104 l-12,8"/></g>
+                  <!-- approved by the maker -->
+                  <circle class="fig-dot" cx="120" cy="-105" r="11"/>
+                  <path d="M114,-105 l4,5 l9,-11" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
                 </svg>
               </div>
 
-              <!-- Step 4 — the finished print on the build plate -->
+              <!-- Step 4 — the object mid-print, ~55% done, print head laying the current layer -->
               <div class="fs-state" data-state="3">
-                <svg viewBox="-160 -160 320 320" role="img" aria-label="The finished printed object on the build plate">
+                <svg viewBox="-160 -160 320 320" role="img" aria-label="The object being 3D printed, about half complete, with the print head laying the current layer">
+                  <defs>
+                    <clipPath id="s4-printed"><rect x="-90" y="-8" width="180" height="130"/></clipPath>
+                    <clipPath id="s4-shape">
+                      <path d="M0,14 Q15,-37 0,-88 Q-15,-37 0,14 Z"/>
+                      <path d="M0,14 Q35.5,-13.1 48,-56 Q12.5,-28.9 0,14 Z"/>
+                      <path d="M0,14 Q-35.5,-13.1 -48,-56 Q-12.5,-28.9 0,14 Z"/>
+                      <path d="M0,14 Q34.7,11.7 58,-14 Q23.3,-11.7 0,14 Z"/>
+                      <path d="M0,14 Q-34.7,11.7 -58,-14 Q-23.3,-11.7 0,14 Z"/>
+                      <path d="M-46,16 H46 L42,28 H-42 Z"/>
+                      <path d="M-42,28 L-34,84 H34 L42,28 Z"/>
+                    </clipPath>
+                  </defs>
+                  <!-- printer frame + build plate -->
                   <path class="fig-line" d="M-132,118 V-140 H132 V118"/>
-                  <rect class="fig-line" x="-22" y="-140" width="44" height="22"/>
-                  <line class="fig-hair" x1="0" y1="-118" x2="0" y2="-102"/>
                   <rect class="fig-line" x="-106" y="104" width="212" height="14"/>
                   <line class="fig-hair" x1="-120" y1="130" x2="120" y2="130"/>
-                  <g transform="translate(0,10) scale(0.98,0.98)">
-                    <polygon class="fig-fill" points="0,-96 26,-84 38,-60 34,-34 46,-22 58,4 56,40 44,62 46,84 24,88 6,74 -14,84 -36,88 -34,62 -48,40 -50,4 -38,-22 -26,-34 -30,-60 -18,-84"/>
-                    <path class="fig-face" d="M0,-40 L0,-96 M0,-96 L38,-60 M0,-40 L26,-84 M0,-40 L38,-60 M38,-60 L46,-22 M0,-40 L34,-34 M0,-40 L46,-22 M46,-22 L56,40 M0,44 L58,4 M0,44 L56,40 M56,40 L46,84 M0,44 L44,62 M0,44 L46,84 M46,84 L6,74 M0,44 L24,88 M0,44 L6,74 M6,74 L-36,88 M0,44 L-14,84 M0,44 L-36,88 M-36,88 L-48,40 M0,44 L-34,62 M0,44 L-48,40 M-48,40 L-38,-22 M0,44 L-50,4 M0,-40 L-38,-22 M-38,-22 L-30,-60 M0,-40 L-26,-34 M0,-40 L-30,-60 M-30,-60 L0,-96 M0,-40 L-18,-84 M0,-40 L0,44"/>
-                    <polygon class="fig-line" points="0,-96 26,-84 38,-60 34,-34 46,-22 58,4 56,40 44,62 46,84 24,88 6,74 -14,84 -36,88 -34,62 -48,40 -50,4 -38,-22 -26,-34 -30,-60 -18,-84"/>
+
+                  <g transform="translate(0,22) scale(0.86)">
+                    <!-- what it will become: the unprinted top, ghosted -->
+                    <g class="fig-hair fig-ghost">
+                      <path d="M0,14 Q15,-37 0,-88 Q-15,-37 0,14 Z"/>
+                      <path d="M0,14 Q35.5,-13.1 48,-56 Q12.5,-28.9 0,14 Z"/>
+                      <path d="M0,14 Q-35.5,-13.1 -48,-56 Q-12.5,-28.9 0,14 Z"/>
+                      <path d="M0,14 Q34.7,11.7 58,-14 Q23.3,-11.7 0,14 Z"/>
+                      <path d="M0,14 Q-34.7,11.7 -58,-14 Q-23.3,-11.7 0,14 Z"/>
+                    </g>
+                    <!-- printed so far: solid, clipped below the current layer -->
+                    <g clip-path="url(#s4-printed)">
+                      <g class="fig-solid">
+                        <path class="fig-line" d="M0,14 Q15,-37 0,-88 Q-15,-37 0,14 Z"/>
+                        <path class="fig-line" d="M0,14 Q35.5,-13.1 48,-56 Q12.5,-28.9 0,14 Z"/>
+                        <path class="fig-line" d="M0,14 Q-35.5,-13.1 -48,-56 Q-12.5,-28.9 0,14 Z"/>
+                        <path class="fig-line" d="M0,14 Q34.7,11.7 58,-14 Q23.3,-11.7 0,14 Z"/>
+                        <path class="fig-line" d="M0,14 Q-34.7,11.7 -58,-14 Q-23.3,-11.7 0,14 Z"/>
+                        <path class="fig-line" d="M-46,16 H46 L42,28 H-42 Z"/>
+                        <path class="fig-line" d="M-42,28 L-34,84 H34 L42,28"/>
+                      </g>
+                      <!-- deposited layers, kept inside the object silhouette -->
+                      <g clip-path="url(#s4-shape)" class="fig-layer">
+                        <path d="M-70,-2 H70 M-70,8 H70 M-70,18 H70 M-70,28 H70 M-70,38 H70 M-70,48 H70 M-70,58 H70 M-70,68 H70 M-70,78 H70"/>
+                      </g>
+                    </g>
+                    <!-- the layer being laid right now -->
+                    <path class="fig-print-front" d="M-56,-8 H56"/>
                   </g>
+
+                  <!-- filament feeding down into the print head -->
+                  <line class="fig-hair" x1="0" y1="-138" x2="0" y2="-36"/>
+                  <!-- gantry the head rides on -->
+                  <line class="fig-hair" x1="-132" y1="-3" x2="132" y2="-3"/>
+                  <rect class="fig-line" x="-128" y="-9" width="14" height="12"/>
+                  <rect class="fig-line" x="114" y="-9" width="14" height="12"/>
+                  <!-- print head: carriage + hotend, floating just above the print with a
+                       solid fill so the ghosted top does not show through it -->
+                  <rect class="fig-line" style="fill: var(--sheet)" x="-24" y="-36" width="48" height="20"/>
+                  <path class="fig-line" style="fill: var(--sheet)" d="M-9,-16 h18 l-5,13 h-8 z"/>
+                  <text class="fig-label" x="-120" y="-120">PRINTING &middot; 55%</text>
                 </svg>
               </div>
 
@@ -230,17 +365,17 @@
           <div class="fs-parties">
             <article class="fs-party">
               <span class="fs-figno">Buyers</span>
-              <svg viewBox="0 0 170 130" role="img" aria-label="A phone and a shipped parcel">
+              <svg viewBox="0 0 170 130" role="img" aria-label="A phone with a video, and a shipped parcel with a label">
                 <g class="fig-line">
                   <rect x="18" y="14" width="52" height="96" rx="3"/>
                   <rect x="24" y="24" width="40" height="70"/>
                   <path d="M38,48 l16,10 -16,10 z"/>
                   <path d="M82,62 h24 M100,57 l7,5 -7,5"/>
-                  <rect x="114" y="38" width="50" height="50"/>
-                  <path d="M137,38 v50"/>
-                  <rect x="114" y="54" width="50" height="10"/>
-                  <rect x="120" y="70" width="16" height="12"/>
+                  <rect x="114" y="44" width="50" height="48"/>
+                  <path d="M114,60 H164 M139,44 V60 M139,60 V92"/>
+                  <rect x="120" y="70" width="17" height="13"/>
                 </g>
+                <g class="fig-face"><path d="M123,74 H134 M123,78 H131"/></g>
               </svg>
               <h3>Share a video. Track it to your door.</h3>
               <p>Get a quote, approve the model, and follow the job from first draft to delivery.</p>
@@ -268,17 +403,17 @@
             </article>
             <article class="fs-party">
               <span class="fs-figno">Print shops</span>
-              <svg viewBox="0 0 170 130" role="img" aria-label="A printer gantry with a part on the bed">
+              <svg viewBox="0 0 170 130" role="img" aria-label="A 3D printer with a carriage and nozzle over a printed part on the bed">
                 <g class="fig-line">
-                  <path d="M22,112 V22 H148 V112"/>
-                  <path d="M22,50 H148"/>
-                  <rect x="73" y="42" width="24" height="18"/>
-                  <path d="M85,60 l-5,10 h10 z"/>
-                  <path d="M30,104 H140"/>
-                  <polygon points="64,104 72,74 98,74 106,104"/>
-                  <rect x="18" y="112" width="134" height="10"/>
+                  <path d="M20,112 V20 H150 V112"/>
+                  <rect x="12" y="112" width="146" height="9"/>
+                  <path d="M20,46 H150"/>
+                  <rect x="67" y="38" width="36" height="15"/>
+                  <path d="M80,53 h10 l-3,9 h-4 z"/>
+                  <path d="M34,104 H136"/>
+                  <path d="M74,104 L78,84 H92 L96,104"/>
                 </g>
-                <g class="fig-face"><path d="M67,96 H103 M70,88 H100 M73,80 H97"/></g>
+                <g class="fig-face"><path d="M76,98 H94 M77,92 H93 M78,88 H92"/></g>
               </svg>
               <h3>Take jobs that are already print-ready.</h3>
               <p>Files arrive checked, with the buyer's budget, timeline, material, and shipping details attached.</p>
@@ -292,7 +427,6 @@
         <figure class="fs-plate-figure">
           <img src="assets/hero-print-studio.png" alt="A phone showing a video of a French bulldog beside a tablet showing its 3D mesh, and the finished coral print on a printer's build plate" width="1672" height="941" loading="lazy" decoding="async">
           <figcaption class="fs-plate-caption">
-            <span class="fs-figno">Sheet 4 of 5 &mdash; Plate I</span>
             <h2>This is what shows up at your door.</h2>
             <p>Everything above is a drawing. This is the real thing: your video on the left, the 3D model in the middle, the finished print you actually receive.</p>
           </figcaption>
@@ -322,14 +456,21 @@
                   <p>Don't confirm delivery until you're satisfied. The confirmation button releases payment — so you always have leverage. Contact us before clicking it and we'll help resolve it.</p>
                 </details></li>
               </ol>
-
-              <div class="fs-closing" style="margin-top: 2.4rem;">
-                <span class="fs-figno">Commission sheet</span>
-                <h2>About 60 seconds to submit the first one.</h2>
-                <p>Upload a video or describe what you want. We'll draft the model and put it in front of makers who can build it.</p>
-                <a class="fs-btn fs-btn--primary" href="create.html">Start a commission</a>
-              </div>
             </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ══ COMMISSION — full-width call to action, closing the sheet ════════ -->
+      <section class="fs-sheet fs-commission-sheet">
+        <div class="fs-inner">
+          <div class="fs-closing">
+            <div class="fs-closing-copy">
+              <span class="fs-figno">Commission sheet</span>
+              <h2>About 60 seconds to submit the first one.</h2>
+              <p>Upload a video or describe what you want. We'll draft the model and put it in front of makers who can build it.</p>
+            </div>
+            <a class="fs-btn fs-btn--primary" href="create.html">Start a commission</a>
           </div>
         </div>
       </section>

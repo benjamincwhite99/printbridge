@@ -12,114 +12,114 @@
     <link rel="icon" href="/favicon.svg" type="image/svg+xml">
     <link rel="icon" href="/favicon-32.png" sizes="32x32" type="image/png">
     <link rel="icon" href="/favicon-16.png" sizes="16x16" type="image/png">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;700&family=Barlow+Semi+Condensed:wght@600;700;800&display=swap">
     <link rel="stylesheet" href="styles.css?v=10">
+    <link rel="stylesheet" href="figure-sheet.css?v=2">
   </head>
-  <body data-page="marketplace">
+  <body data-page="marketplace" class="fs">
     <header class="site-header">
-      <a class="brand" href="index.html" aria-label="FotosCraft home"><img src="assets/logo-horizontal.svg" alt="FotosCraft" height="32" class="brand-logo"></a>
-      <button class="nav-toggle" type="button" aria-label="Toggle navigation" aria-expanded="false">Menu</button>
+      <a class="brand" href="index.html" aria-label="FotosCraft home"><img src="assets/logo-horizontal.svg" alt="FotosCraft" height="26" class="brand-logo"></a>
       <nav class="nav-links" aria-label="Primary">
-        <a data-nav="home" href="index.html">Home</a><a data-nav="create" href="create.html">Create</a><a data-nav="marketplace" href="marketplace.html">Marketplace</a><a data-nav="makers" href="makers.html">Makers</a><a data-nav="pricing" href="pricing.html">Pricing</a><a data-nav="about" href="about.html">About</a>
+        <a data-nav="home" href="index.html">Home</a>
+        <a data-nav="create" href="create.html">Create</a>
+        <a data-nav="marketplace" href="marketplace.html">Marketplace</a>
+        <a data-nav="makers" href="makers.html">Makers</a>
+        <a data-nav="pricing" href="pricing.html">Pricing</a>
+        <a data-nav="about" href="about.html">About</a>
       </nav>
-      <button class="nav-auth" id="nav-auth-btn">Sign in</button><a class="nav-cta" href="create.html">Start a commission</a>
+      <button class="nav-auth" id="nav-auth-btn">Sign in</button>
+      <a class="nav-cta" href="create.html">Start a commission</a>
+      <button class="nav-toggle" type="button" aria-label="Toggle navigation" aria-expanded="false">Menu</button>
     </header>
 
     <main>
+      <!-- ══ SHEET 1 — TITLE ════════════════════════════════════════════════ -->
       <section class="page-hero compact-hero">
         <canvas class="motion-canvas" data-scene="routes" aria-hidden="true"></canvas>
-        <p class="signal-label">Marketplace</p>
+        <p class="signal-label">Marketplace &middot; open sheets</p>
         <h1>Open commissions, ready for bids.</h1>
         <p class="lead">Every job here comes from a real buyer with a clear brief and a budget in mind. Browse what's available, find something that fits your setup, and place a bid.</p>
       </section>
 
-      <section class="section marketplace-section">
-        <div class="filter-bar">
-          <button class="filter-pill is-active" data-status="all">All jobs</button>
-          <button class="filter-pill" data-status="needs_cleanup">Needs cleanup</button>
-          <button class="filter-pill" data-status="ready_to_print">Ready to print</button>
-          <button class="filter-pill" data-status="needs_quote">Needs quote</button>
-          <button class="filter-pill" data-status="routing">Routing</button>
-          <div class="filter-divider" aria-hidden="true"></div>
-          <button class="filter-pill is-active" data-material="all">All materials</button>
-          <button class="filter-pill" data-material="PLA">PLA</button>
-          <button class="filter-pill" data-material="Resin">Resin</button>
-          <button class="filter-pill" data-material="Nylon">Nylon</button>
-          <button class="filter-pill" data-material="PETG">PETG</button>
-          <select id="filter-sort" class="filter-sort" aria-label="Sort jobs">
-            <option value="newest">Newest first</option>
-            <option value="price_asc">Price: low to high</option>
-            <option value="bids_desc">Most bids</option>
-          </select>
-          <span class="filter-count" id="job-count"></span>
+      <!-- ══ SHEET 2 — PLATE INDEX ══════════════════════════════════════════ -->
+      <section class="fs-sheet">
+        <div class="marketplace-section" style="width:min(var(--sheet-max),calc(100% - var(--gut)*2));margin-inline:auto;padding-block:clamp(1.6rem,4vw,2.6rem);">
+          <div class="filter-bar">
+            <button class="filter-pill is-active" data-status="all">All jobs</button>
+            <button class="filter-pill" data-status="needs_cleanup">Needs cleanup</button>
+            <button class="filter-pill" data-status="ready_to_print">Ready to print</button>
+            <button class="filter-pill" data-status="needs_quote">Needs quote</button>
+            <button class="filter-pill" data-status="routing">Routing</button>
+            <div class="filter-divider" aria-hidden="true"></div>
+            <button class="filter-pill is-active" data-material="all">All materials</button>
+            <button class="filter-pill" data-material="PLA">PLA</button>
+            <button class="filter-pill" data-material="Resin">Resin</button>
+            <button class="filter-pill" data-material="Nylon">Nylon</button>
+            <button class="filter-pill" data-material="PETG">PETG</button>
+            <select id="filter-sort" class="filter-sort" aria-label="Sort jobs">
+              <option value="newest">Newest first</option>
+              <option value="price_asc">Price: low to high</option>
+              <option value="bids_desc">Most bids</option>
+            </select>
+            <span class="filter-count" id="job-count"></span>
+          </div>
+          <div class="job-grid" id="job-grid" role="list" aria-label="Available jobs"></div>
         </div>
-        <div class="job-grid" id="job-grid" role="list" aria-label="Available jobs"></div>
       </section>
 
-      <section class="section split-section">
-        <div class="reveal"><p class="signal-label">How jobs get matched</p><h2>The right job finds the right maker.</h2></div>
-        <div class="feature-list reveal" style="--reveal-delay: 0.12s">
-          <p><strong>Modelers</strong> see jobs that need file cleanup, sculpting, or conversion — matched to their specialty, not generic postings.</p>
-          <p><strong>Print shops</strong> see jobs filtered by material, size, and shipping destination — so every bid they place is one they can actually fulfill.</p>
-          <p><strong>Buyers</strong> get bids from people equipped to do the work, not whoever shows up first.</p>
+      <!-- ══ SHEET 3 — HOW JOBS GET MATCHED ═════════════════════════════════ -->
+      <section class="fs-sheet">
+        <div class="fs-inner">
+          <div class="fs-claims-grid">
+            <div><span class="fs-figno">Routing</span><h2>The right job finds the right maker.</h2></div>
+            <div>
+              <p><strong>Modelers</strong> see jobs that need file cleanup, sculpting, or conversion — matched to their specialty, not generic postings.</p>
+              <p><strong>Print shops</strong> see jobs filtered by material, size, and shipping destination — so every bid they place is one they can actually fulfill.</p>
+              <p><strong>Buyers</strong> get bids from people equipped to do the work, not whoever shows up first.</p>
+            </div>
+          </div>
         </div>
       </section>
     </main>
 
-    <footer class="site-footer"><img src="assets/logo-wordmark.svg" alt="FotosCraft" height="18" class="footer-wordmark"><a href="create.html">Create</a><a href="makers.html">For makers</a><a href="pricing.html">Pricing</a><a href="faq.html">FAQ</a></footer>
+    <footer class="site-footer">
+      <img src="assets/logo-wordmark.svg" alt="FotosCraft" height="16" class="footer-wordmark">
+      <div class="fs-footer-links">
+        <a href="create.html">Create</a>
+        <a href="makers.html">For makers</a>
+        <a href="pricing.html">Pricing</a>
+        <a href="faq.html">FAQ</a>
+        <a href="about.html">About</a>
+      </div>
+    </footer>
 
     <!-- Detail overlay -->
     <div class="detail-overlay" id="detail-overlay" aria-hidden="true"></div>
 
-    <!-- Detail panel -->
+    <!-- Detail panel — a spec sheet sliding over the grid -->
     <aside class="detail-panel" id="job-detail" role="dialog" aria-modal="true" aria-label="Job details">
       <div class="detail-header">
         <div class="detail-header-left">
           <div class="detail-job-status job-status"></div>
-          <h2 class="detail-job-title" style="margin:0;font-size:1.15rem;"></h2>
+          <h2 class="detail-job-title"></h2>
         </div>
         <button class="detail-close" id="detail-close" aria-label="Close details">&#x2715;</button>
       </div>
       <div class="detail-body">
-        <p class="detail-job-desc" style="margin:0;color:var(--color-muted);"></p>
+        <p class="detail-job-desc"></p>
 
         <div class="detail-meta-grid">
-          <div class="detail-meta-item">
-            <span>Price range</span>
-            <strong class="detail-price"></strong>
-          </div>
-          <div class="detail-meta-item">
-            <span>Bids</span>
-            <strong class="detail-bids"></strong>
-          </div>
-          <div class="detail-meta-item">
-            <span>Timeline</span>
-            <strong class="detail-timeline"></strong>
-          </div>
-          <div class="detail-meta-item">
-            <span>Materials</span>
-            <strong class="detail-materials"></strong>
-          </div>
-          <div class="detail-meta-item">
-            <span>Complexity</span>
-            <strong class="detail-complexity"></strong>
-          </div>
-          <div class="detail-meta-item">
-            <span>Region</span>
-            <strong class="detail-region"></strong>
-          </div>
-          <div class="detail-meta-item">
-            <span>Mesh</span>
-            <strong class="detail-mesh"></strong>
-          </div>
-          <div class="detail-meta-item">
-            <span>Printability</span>
-            <strong class="detail-printability"></strong>
-          </div>
-        </div>
-
-        <div class="detail-meta-item" style="display:flex;justify-content:space-between;align-items:center;">
-          <span style="font-size:0.8rem;font-weight:850;color:var(--color-subtle);text-transform:uppercase;letter-spacing:0.03em;">Posted</span>
-          <strong class="detail-posted" style="font-size:0.88rem;"></strong>
+          <div class="detail-meta-item"><span>Price range</span><strong class="detail-price"></strong></div>
+          <div class="detail-meta-item"><span>Bids</span><strong class="detail-bids"></strong></div>
+          <div class="detail-meta-item"><span>Timeline</span><strong class="detail-timeline"></strong></div>
+          <div class="detail-meta-item"><span>Materials</span><strong class="detail-materials"></strong></div>
+          <div class="detail-meta-item"><span>Complexity</span><strong class="detail-complexity"></strong></div>
+          <div class="detail-meta-item"><span>Region</span><strong class="detail-region"></strong></div>
+          <div class="detail-meta-item"><span>Mesh</span><strong class="detail-mesh"></strong></div>
+          <div class="detail-meta-item"><span>Printability</span><strong class="detail-printability"></strong></div>
+          <div class="detail-meta-item"><span>Posted</span><strong class="detail-posted"></strong></div>
         </div>
 
         <div class="detail-divider"></div>
@@ -175,6 +175,7 @@
     <script src="auth.js?v=2"></script>
     <script src="app.js?v=13"></script>
     <script type="module" src="marketplace.js?v=1"></script>
+    <script src="figure-sheet.js?v=1" defer></script>
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",

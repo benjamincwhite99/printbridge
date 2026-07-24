@@ -12,42 +12,181 @@
     <link rel="icon" href="/favicon.svg" type="image/svg+xml">
     <link rel="icon" href="/favicon-32.png" sizes="32x32" type="image/png">
     <link rel="icon" href="/favicon-16.png" sizes="16x16" type="image/png">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;700&family=Barlow+Semi+Condensed:wght@600;700;800&display=swap">
     <link rel="stylesheet" href="styles.css?v=10">
+    <link rel="stylesheet" href="figure-sheet.css?v=2">
   </head>
-  <body data-page="about">
+  <body data-page="about" class="fs">
     <header class="site-header">
-      <a class="brand" href="index.html" aria-label="FotosCraft home"><img src="assets/logo-horizontal.svg" alt="FotosCraft" height="32" class="brand-logo"></a>
-      <button class="nav-toggle" type="button" aria-label="Toggle navigation" aria-expanded="false">Menu</button>
+      <a class="brand" href="index.html" aria-label="FotosCraft home"><img src="assets/logo-horizontal.svg" alt="FotosCraft" height="26" class="brand-logo"></a>
       <nav class="nav-links" aria-label="Primary">
-        <a data-nav="home" href="index.html">Home</a><a data-nav="create" href="create.html">Create</a><a data-nav="marketplace" href="marketplace.html">Marketplace</a><a data-nav="makers" href="makers.html">Makers</a><a data-nav="pricing" href="pricing.html">Pricing</a><a data-nav="about" href="about.html">About</a>
+        <a data-nav="home" href="index.html">Home</a>
+        <a data-nav="create" href="create.html">Create</a>
+        <a data-nav="marketplace" href="marketplace.html">Marketplace</a>
+        <a data-nav="makers" href="makers.html">Makers</a>
+        <a data-nav="pricing" href="pricing.html">Pricing</a>
+        <a data-nav="about" href="about.html">About</a>
       </nav>
-      <button class="nav-auth" id="nav-auth-btn">Sign in</button><a class="nav-cta" href="create.html">Start a commission</a>
+      <button class="nav-auth" id="nav-auth-btn">Sign in</button>
+      <a class="nav-cta" href="create.html">Start a commission</a>
+      <button class="nav-toggle" type="button" aria-label="Toggle navigation" aria-expanded="false">Menu</button>
     </header>
+
     <main>
-      <section class="page-hero about-hero">
-        <canvas class="motion-canvas" data-scene="routes" aria-hidden="true"></canvas>
-        <p class="signal-label">About</p>
-        <h1>We built this because getting something custom-made shouldn't take a miracle.</h1>
-        <p class="lead">FotosCraft connects people who have an idea with makers who can build it — without either side having to figure out the technical parts on their own.</p>
-      </section>
-      <section class="section split-section">
-        <div class="reveal"><p class="signal-label">How it works</p><h2>AI gives us a head start. Makers get it across the line.</h2></div>
-        <div class="copy-stack reveal" style="--reveal-delay: 0.12s">
-          <p>A few years ago, turning a photo into a 3D model took hours of professional work. Now AI does a rough version in minutes — good enough to review, not good enough to print without cleanup.</p>
-          <p>That gap is where FotosCraft lives. We use the AI draft as a starting point, then match you with a real modeler and print shop who take it the rest of the way.</p>
+      <!-- ══ SHEET 1 — TITLE SHEET ══════════════════════════════════════════ -->
+      <section class="fs-sheet fs-title-sheet">
+        <div class="fs-inner">
+          <div class="fs-title-grid">
+            <div class="fs-abstract">
+              <span class="fs-figno">About the workshop</span>
+              <h1>Custom-made<br>shouldn't take<br>a miracle.</h1>
+              <p class="fs-lead">FotosCraft connects people who have an idea with the makers who can build it — without either side having to figure out the technical parts on their own.</p>
+              <div class="fs-actions">
+                <a class="fs-btn fs-btn--primary" href="create.html">Start with a photo</a>
+                <a class="fs-btn fs-btn--ghost" href="makers.html">Make on FotosCraft</a>
+              </div>
+            </div>
+
+            <figure class="fs-figure fs-hero-plate draws" id="fig-about">
+              <div class="fs-hero-plate-art">
+                <svg viewBox="-240 -150 480 300" role="img" aria-labelledby="figabout-title">
+                  <title id="figabout-title">A photo becoming an AI draft mesh, then handed to a maker to finish</title>
+                  <!-- 1: the photo -->
+                  <rect class="fig-line" x="-210" y="-70" width="110" height="140"/>
+                  <path class="fig-hair" d="M-190,40 L-165,0 L-140,30 L-120,10 L-100,45"/>
+                  <circle class="fig-hair" cx="-160" cy="-30" r="14"/>
+                  <text class="fig-label" x="-198" y="60">PHOTO</text>
+                  <!-- handoff arrow -->
+                  <path class="fig-lead" d="M-92,0 H-58"/>
+                  <path class="fig-dot" d="M-58,0 l-9,-5 v10 z"/>
+                  <!-- 2: the AI draft mesh (rough) -->
+                  <g class="fig-line">
+                    <polygon points="-30,20 -50,-30 -8,-52 12,-8"/>
+                    <polygon points="-30,20 12,-8 34,-40 -8,-52"/>
+                  </g>
+                  <g class="fig-face"><path d="M-30,20 L-8,-52 M-50,-30 L12,-8 M12,-8 L34,-40"/></g>
+                  <g class="fig-dot"><circle cx="-50" cy="-30" r="3"/><circle cx="-8" cy="-52" r="3"/><circle cx="34" cy="-40" r="3"/><circle cx="12" cy="-8" r="3"/><circle cx="-30" cy="20" r="3"/></g>
+                  <text class="fig-label" x="-44" y="46">AI DRAFT</text>
+                  <!-- handoff arrow -->
+                  <path class="fig-lead" d="M52,0 H86"/>
+                  <path class="fig-dot" d="M86,0 l-9,-5 v10 z"/>
+                  <!-- 3: the finished object, maker-checked -->
+                  <g transform="translate(150,0)">
+                    <g class="fig-solid">
+                      <path class="fig-line" d="M-34,24 Q-18,-30 -34,-70 Q-2,-46 0,24 Z"/>
+                      <path class="fig-line" d="M0,24 Q18,-30 34,-70 Q2,-46 0,24 Z"/>
+                      <path class="fig-line" d="M-36,24 H36 L30,44 H-30 Z"/>
+                    </g>
+                    <circle class="fig-dot" cx="44" cy="-58" r="10"/>
+                    <path d="M39,-58 l4,5 l8,-10" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+                    <text class="fig-label" x="-30" y="62">FINISHED</text>
+                  </g>
+                </svg>
+              </div>
+              <figcaption class="fs-figcap">
+                <span>AI gives us a rough draft in minutes. A real maker takes it the rest of the way to something you can hold.</span>
+              </figcaption>
+            </figure>
+          </div>
         </div>
       </section>
-      <section class="section trust-grid">
-        <article class="reveal" style="--reveal-delay: 0s"><h3>No file formats required</h3><p>Buyers don't need to know anything about mesh files, supports, or slicing. That's what our makers are for.</p></article>
-        <article class="reveal" style="--reveal-delay: 0.1s"><h3>Every quote is itemized</h3><p>Material cost, labor, platform fee, and shipping show up as separate line items — so the price always makes sense before you pay.</p></article>
-        <article class="reveal" style="--reveal-delay: 0.2s"><h3>Makers get matched, not blasted</h3><p>Instead of a mass job board, makers see commissions filtered to their specialty, materials, and location — less noise, better bids for buyers.</p></article>
+
+      <!-- ══ SHEET 2 — MISSION SPEC ═════════════════════════════════════════ -->
+      <section class="fs-sheet">
+        <div class="fs-inner">
+          <div class="fs-claims-grid">
+            <div>
+              <span class="fs-figno">How it works</span>
+              <h2>AI gives us a head start. Makers get it across the line.</h2>
+              <a class="fs-faq-link" href="faq.html">Common questions &rarr;</a>
+            </div>
+            <div>
+              <p>A few years ago, turning a photo into a 3D model took hours of professional work. Now AI does a rough version in minutes — good enough to review, not good enough to print without cleanup.</p>
+              <p>That gap is where FotosCraft lives. We use the AI draft as a starting point, then match you with a real modeler and print shop who take it the rest of the way. You never touch a mesh file, and you approve the model before anything is made.</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ══ SHEET 3 — PHOTOSTAT NEGATIVE ═══════════════════════════════════ -->
+      <section class="fs-sheet fs-negative">
+        <div class="fs-inner">
+          <div class="fs-heading-block">
+            <h2>Built on three honest promises.</h2>
+            <p>The parts that usually make custom manufacturing painful are the parts we took apart and rebuilt.</p>
+          </div>
+          <div class="fs-parties">
+            <article class="fs-party">
+              <span class="fs-figno">No file formats</span>
+              <svg viewBox="0 0 170 130" role="img" aria-label="A document with a crossed-out mesh icon">
+                <g class="fig-line">
+                  <rect x="46" y="18" width="78" height="96"/>
+                  <path d="M60,44 h50 M60,58 h50 M60,72 h34"/>
+                </g>
+                <g class="fig-lead"><path d="M96,88 l22,22 M118,88 l-22,22"/></g>
+              </svg>
+              <h3>No file formats required</h3>
+              <p>Buyers don't need to know anything about mesh files, supports, or slicing. That's what our makers are for.</p>
+            </article>
+            <article class="fs-party">
+              <span class="fs-figno">Itemized</span>
+              <svg viewBox="0 0 170 130" role="img" aria-label="An itemized bill with separate line items">
+                <g class="fig-line">
+                  <rect x="40" y="16" width="90" height="100"/>
+                  <path d="M52,38 h50 M52,54 h50 M52,70 h50 M52,86 h34"/>
+                </g>
+                <g class="fig-dot"><circle cx="114" cy="38" r="3"/><circle cx="114" cy="54" r="3"/><circle cx="114" cy="70" r="3"/></g>
+              </svg>
+              <h3>Every quote is itemized</h3>
+              <p>Material, labor, platform fee, and shipping show up as separate line items — so the price always makes sense before you pay.</p>
+            </article>
+            <article class="fs-party">
+              <span class="fs-figno">Matched</span>
+              <svg viewBox="0 0 170 130" role="img" aria-label="A job routed to one matching maker, not broadcast">
+                <g class="fig-line"><circle cx="40" cy="65" r="14"/><circle cx="130" cy="40" r="12"/><circle cx="130" cy="92" r="12"/></g>
+                <g class="fig-lead"><path d="M54,60 L118,42"/></g>
+                <g class="fig-hair"><path d="M54,70 L118,90"/></g>
+              </svg>
+              <h3>Makers get matched, not blasted</h3>
+              <p>Makers see commissions filtered to their specialty, materials, and location — less noise, better bids for buyers.</p>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <!-- ══ COMMISSION — closing call to action ════════════════════════════ -->
+      <section class="fs-sheet fs-commission-sheet">
+        <div class="fs-inner">
+          <div class="fs-closing">
+            <div class="fs-closing-copy">
+              <span class="fs-figno">Commission sheet</span>
+              <h2>Have something in mind? Start with a photo.</h2>
+              <p>Upload a reference or describe what you want. We'll draft the model and put it in front of makers who can build it.</p>
+            </div>
+            <a class="fs-btn fs-btn--primary" href="create.html">Start a commission</a>
+          </div>
+        </div>
       </section>
     </main>
-    <footer class="site-footer"><img src="assets/logo-wordmark.svg" alt="FotosCraft" height="18" class="footer-wordmark"><a href="create.html">Create</a><a href="makers.html">For makers</a><a href="pricing.html">Pricing</a><a href="faq.html">FAQ</a></footer>
+
+    <footer class="site-footer">
+      <img src="assets/logo-wordmark.svg" alt="FotosCraft" height="16" class="footer-wordmark">
+      <div class="fs-footer-links">
+        <a href="create.html">Create</a>
+        <a href="makers.html">For makers</a>
+        <a href="pricing.html">Pricing</a>
+        <a href="faq.html">FAQ</a>
+        <a href="about.html">About</a>
+      </div>
+    </footer>
+
     <script src="config.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
     <script src="db.js?v=4"></script>
     <script src="auth.js?v=2"></script>
     <script src="app.js?v=13"></script>
+    <script src="figure-sheet.js?v=1" defer></script>
   </body>
 </html>
