@@ -89,7 +89,7 @@ const auth = (() => {
     modal.innerHTML = `
       <button class="auth-close" id="auth-close" aria-label="Close">&#x2715;</button>
       <p class="signal-label" style="margin-bottom:0.5rem">Account</p>
-      <h2 id="auth-modal-title" style="margin:0 0 1.5rem;font-size:1.3rem;">Sign in to FotosCraft</h2>
+      <h2 id="auth-modal-title" style="margin:0 0 1.5rem;">Sign in to FotosCraft</h2>
 
       <div class="auth-tabs" role="tablist">
         <button class="auth-tab is-active" data-tab="signin" role="tab" aria-selected="true">Sign in</button>

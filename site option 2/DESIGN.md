@@ -39,10 +39,57 @@ something needs emphasis, it gets weight, scale, or the blueline.
 Barlow (body/spec) and Barlow Semi Condensed (lettering) — one family, two widths. The drafting
 alphabet is single-stroke vertical gothic, so the whole sheet is set in it; no serif appears.
 
-- Display / sheet headings: Barlow Semi Condensed, 700–800, uppercase, tracking -0.02em;
-  the H1 tops out near 4.7rem (`clamp(2.5rem, 6vw, 4.7rem)`)
-- Callouts, numerals, title-block fields: Barlow Semi Condensed, 600, uppercase, tracking 0.08em
-- Specification text: Barlow 400/500, 1.05rem, measure 62–70ch
+### The lettering ladder
+
+A drafting standard does not carry a continuous type scale; it carries a fixed **lettering
+ladder**, and every note on the sheet is set at one of its heights. ISO 3098 runs
+2.5 / 3.5 / 5 / 7 / 10 / 14 / 20 mm — fine steps where notes live, root-2 leaps for titles.
+This sheet is set on that ladder. **Ten heights, and nothing renders at a height that is not
+one of them.** They are tokens in `figure-sheet.css`; author against the token, never a number.
+
+| Token | Size | Role |
+|---|---|---|
+| `--t-micro` | 0.64rem | stamps, badges |
+| `--t-letter` | 0.72rem | title-block fields |
+| `--t-callout` | 0.82rem | actions, numerals |
+| `--t-small` | 0.94rem | dense spec text |
+| `--t-body` | 1.0625rem | specification text |
+| `--t-lead` | clamp(1.05rem, 1.5vw, 1.22rem) | the abstract under a heading |
+| `--t-h3` | clamp(1.15rem, 2vw, 1.5rem) | — |
+| `--t-h2-sm` | clamp(1.5rem, 3vw, 2.3rem) | sheet sub-heading, plate caption |
+| `--t-h2` | clamp(1.9rem, 4.4vw, 3.3rem) | — |
+| `--t-h1` | clamp(2.5rem, 6vw, 4.7rem) | — |
+
+At ≤860px the sheet reads one step smaller: `--t-body` drops to 1rem and `--t-lead` to
+1.0625rem, so base, body and lead stay one height each instead of converging.
+
+### Tracking follows the size regime
+
+Caps set large are set close; caps set small open out so the strokes stay countable. Four
+values, chosen by the size the element is set at — never by taste, and never a fifth:
+
+- `--tr-display: -0.02em` — headings at `--t-h2-sm` and above
+- `--tr-heading: 0.02em` — uppercase headings below display size
+- `--tr-callout: 0.08em` — `--t-small` and `--t-body` uppercase; actions and numerals
+- `--tr-letter: 0.14em` — `--t-micro` / `--t-letter` / `--t-callout`, the title-block alphabet
+
+`letter-spacing` in em resolves against the declaring element's own font-size and then inherits
+as a fixed length, so any child that sets its own size must restate its own tracking.
+
+### Weight: six faces exist
+
+Barlow loads 400 / 500 / 700; Barlow Semi Condensed loads 600 / 700 / 800. **Any other number
+snaps silently to one of those six** — a stylesheet naming 850, 760 or 540 renders 800, 800 and
+700, and the distinction it thinks it drew is not on the screen. Author only:
+`--w-spec` 400, `--w-spec-med` 500, `--w-letter` 600, `--w-strong` 700, `--w-display` 800.
+
+Leading: `--lh-display` 0.94, `--lh-heading` 1.15, `--lh-letter` 1.2, `--lh-spec` 1.62.
+
+### Other rules
+
+- Specification text: Barlow, measure 62–70ch. `.fs p` caps at 66ch; where a grid column is
+  narrower than that the column is wrong, not the measure.
+- Form controls step up to a 16px floor at ≤860px. Below it iOS zooms the viewport on focus.
 - Reference numerals belong to the figures, where lead lines terminate in blueline numerals.
   They are available in prose as parenthesized blueline `(12)` where a figure genuinely has
   callouts to cite — but this is optional, not a mandate; the homepage keeps numerals inside

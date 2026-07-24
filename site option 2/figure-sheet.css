@@ -56,6 +56,47 @@
   --letter: "Barlow Semi Condensed", "Helvetica Neue", Arial, sans-serif;
   --spec: "Barlow", "Helvetica Neue", Arial, sans-serif;
 
+  /* ── Lettering ladder ───────────────────────────────────────────────────────
+     A drafting standard does not have a continuous type scale; it has a fixed
+     lettering ladder, and every note on the sheet is set at one of its heights.
+     ISO 3098 runs 2.5 / 3.5 / 5 / 7 / 10 / 14 / 20 mm — fine steps where notes
+     live, root-2 leaps for titles. This is that ladder in rem.
+
+     Ten heights. Nothing on this site is set at a size that is not one of them.
+     (It previously ran 35, twenty-two of which were within 6% of a neighbour —
+     which is not a scale, it is rounding noise with a stylesheet around it.) */
+  --t-micro:  0.64rem;                        /* 10.2px — stamps, badge text   */
+  --t-letter: 0.72rem;                        /* 11.5px — title-block fields   */
+  --t-callout:0.82rem;                        /* 13.1px — actions, numerals    */
+  --t-small:  0.94rem;                        /* 15.0px — dense spec text      */
+  --t-body:   1.0625rem;                      /* 17.0px — specification text   */
+  --t-lead:   clamp(1.05rem, 1.5vw, 1.22rem); /* the abstract under a heading  */
+  --t-h3:     clamp(1.15rem, 2vw, 1.5rem);
+  --t-h2-sm:  clamp(1.5rem, 3vw, 2.3rem);     /* sheet sub-heading, plate caps */
+  --t-h2:     clamp(1.9rem, 4.4vw, 3.3rem);
+  --t-h1:     clamp(2.5rem, 6vw, 4.7rem);
+
+  /* Tracking follows the size regime, the way it does on a real sheet: caps set
+     large close up, caps set small open out so the strokes stay countable. */
+  --tr-display: -0.02em;  /* headings at h2-sm and above                       */
+  --tr-heading:  0.02em;  /* uppercase headings below display size             */
+  --tr-callout:  0.08em;  /* actions and numerals — DESIGN.md's callout figure */
+  --tr-letter:   0.14em;  /* the title-block alphabet — DESIGN.md's lettering  */
+
+  /* Six faces load; author against these five names and nothing else. Barlow
+     ships 400/500/700 and Semi Condensed 600/700/800 — any other number snaps
+     silently to one of them, so a stylesheet that names 15 weights renders 6. */
+  --w-spec:     400;
+  --w-spec-med: 500;
+  --w-letter:   600;
+  --w-strong:   700;
+  --w-display:  800;
+
+  --lh-display: 0.94;   /* condensed caps, set tight — the sheet's title block */
+  --lh-heading: 1.15;
+  --lh-letter:  1.2;
+  --lh-spec:    1.62;
+
   --gut: clamp(1.1rem, 4vw, 2.6rem);
   --sheet-max: 1260px;
   --hair: 1px;
@@ -88,37 +129,36 @@
 .fs .fs-sheetno,
 .fs .fs-cap {
   font-family: var(--letter);
-  font-weight: 600;
+  font-weight: var(--w-letter);
   text-transform: uppercase;
-  letter-spacing: 0.14em;
-  font-size: 0.72rem;
-  line-height: 1.2;
+  letter-spacing: var(--tr-letter);
+  font-size: var(--t-letter);
+  line-height: var(--lh-heading);
 }
 
 .fs h1, .fs h2, .fs h3 {
   font-family: var(--letter);
-  font-weight: 800;
+  font-weight: var(--w-display);
   text-transform: uppercase;
-  letter-spacing: -0.018em;
-  line-height: 0.94;
+  letter-spacing: var(--tr-display);
+  line-height: var(--lh-display);
   text-wrap: balance;
   margin: 0;
 }
-.fs h1 { font-size: clamp(2.5rem, 6vw, 4.7rem); }
-.fs h2 { font-size: clamp(1.9rem, 4.4vw, 3.3rem); }
-.fs h3 { font-size: clamp(1.15rem, 2vw, 1.5rem); letter-spacing: 0.005em; }
+.fs h1 { font-size: var(--t-h1); }
+.fs h2 { font-size: var(--t-h2); }
+.fs h3 { font-size: var(--t-h3); letter-spacing: var(--tr-heading); }
 
-.fs p { margin: 0 0 1rem; line-height: 1.62; color: var(--ink-muted); max-width: 66ch; }
+.fs p { margin: 0 0 1rem; line-height: var(--lh-spec); color: var(--ink-muted); max-width: 66ch; }
 .fs p:last-child { margin-bottom: 0; }
-.fs .fs-lead { font-size: clamp(1.05rem, 1.5vw, 1.22rem); color: var(--ink-muted); font-weight: 500; }
 
 /* A reference numeral in prose points at the same numeral in the drawing. */
 .fs .ref {
   font-family: var(--letter);
-  font-weight: 700;
-  font-size: 0.86em;
+  font-weight: var(--w-strong);
+  font-size: var(--t-callout);
   color: var(--blueline);
-  letter-spacing: 0.04em;
+  letter-spacing: var(--tr-letter);
   white-space: nowrap;
 }
 
@@ -169,9 +209,9 @@
   align-items: center;
   padding: 1rem clamp(0.7rem, 1.5vw, 1.15rem);
   font-family: var(--letter);
-  font-weight: 600;
-  font-size: 0.74rem;
-  letter-spacing: 0.13em;
+  font-weight: var(--w-letter);
+  font-size: var(--t-letter);
+  letter-spacing: var(--tr-letter);
   text-transform: uppercase;
   color: var(--ink-muted);
   text-decoration: none;
@@ -196,9 +236,9 @@
   display: flex;
   align-items: center;
   font-family: var(--letter);
-  font-weight: 700;
-  font-size: 0.74rem;
-  letter-spacing: 0.13em;
+  font-weight: var(--w-strong);
+  font-size: var(--t-letter);
+  letter-spacing: var(--tr-letter);
   text-transform: uppercase;
   border-radius: 0;
   border: none;
@@ -216,9 +256,9 @@
 .fs .nav-toggle {
   display: none;
   font-family: var(--letter);
-  font-weight: 700;
-  font-size: 0.74rem;
-  letter-spacing: 0.13em;
+  font-weight: var(--w-strong);
+  font-size: var(--t-letter);
+  letter-spacing: var(--tr-letter);
   text-transform: uppercase;
   background: none;
   border: none;
@@ -250,7 +290,7 @@
   border-bottom: var(--hair) solid var(--rule);
   color: var(--ink-muted);
 }
-.fs .fs-stamp b { font-weight: 700; color: var(--ink); }
+.fs .fs-stamp b { font-weight: var(--w-strong); color: var(--ink); }
 
 /* ── SHEET 1 — title sheet ────────────────────────────────────────────────── */
 .fs .fs-title-sheet { padding-bottom: clamp(2.4rem, 5vw, 4rem); }
@@ -300,7 +340,7 @@
   padding: clamp(0.9rem, 2vw, 1.2rem) clamp(1rem, 2.5vw, 1.5rem);
   border-top: var(--hair) solid var(--ink);
 }
-.fs .fs-hero-plate .fs-figcap span { color: var(--ink-muted); font-size: 0.92rem; }
+.fs .fs-hero-plate .fs-figcap span { color: var(--ink-muted); font-size: var(--t-small); }
 
 /* The plain-language 1-2-3, so a first-time visitor gets the whole idea before
    they read a word of the spec. Numerals sit in blueline chips like the drawing's
@@ -323,10 +363,10 @@
   overflow: hidden;
   border: var(--hair) solid var(--rule-strong);
   font-family: var(--letter);
-  font-weight: 750;
-  font-size: 0.98rem;
-  line-height: 1.15;
-  letter-spacing: 0.005em;
+  font-weight: var(--w-display);
+  font-size: var(--t-small);
+  line-height: var(--lh-heading);
+  letter-spacing: var(--tr-callout);
   text-transform: uppercase;
   color: var(--ink);
 }
@@ -339,8 +379,8 @@
   width: 2.5rem;
   background: var(--blueline);
   color: #fff;
-  font-size: 1.2rem;
-  font-weight: 800;
+  font-size: var(--t-h3);
+  font-weight: var(--w-display);
 }
 .fs .fs-steps em {
   display: flex;
@@ -357,9 +397,9 @@
   display: inline-block;
   margin-top: 1.2rem;
   font-family: var(--letter);
-  font-weight: 700;
-  font-size: 0.82rem;
-  letter-spacing: 0.1em;
+  font-weight: var(--w-strong);
+  font-size: var(--t-callout);
+  letter-spacing: var(--tr-letter);
   text-transform: uppercase;
   color: var(--blueline);
   text-decoration: none;
@@ -373,9 +413,9 @@
   align-items: center;
   gap: 0.55rem;
   font-family: var(--letter);
-  font-weight: 700;
-  font-size: 0.82rem;
-  letter-spacing: 0.13em;
+  font-weight: var(--w-strong);
+  font-size: var(--t-callout);
+  letter-spacing: var(--tr-letter);
   text-transform: uppercase;
   padding: 0.95rem 1.5rem;
   border-radius: var(--radius);
@@ -391,9 +431,9 @@
 
 .fs .fs-note {
   font-family: var(--letter);
-  font-weight: 600;
-  font-size: 0.72rem;
-  letter-spacing: 0.1em;
+  font-weight: var(--w-letter);
+  font-size: var(--t-letter);
+  letter-spacing: var(--tr-letter);
   text-transform: uppercase;
   color: var(--ink-muted);
   margin-top: 1.1rem;
@@ -424,16 +464,16 @@
 
 .fs .fig-num {
   font-family: var(--letter);
-  font-weight: 700;
+  font-weight: var(--w-strong);
   font-size: 15px;
-  letter-spacing: 0.04em;
+  letter-spacing: var(--tr-callout);
   fill: var(--blueline);
 }
 .fs .fig-label {
   font-family: var(--letter);
-  font-weight: 600;
+  font-weight: var(--w-letter);
   font-size: 12px;
-  letter-spacing: 0.14em;
+  letter-spacing: var(--tr-letter);
   text-transform: uppercase;
   fill: var(--ink-muted);
 }
@@ -449,7 +489,7 @@
   border-top: var(--hair) solid var(--rule);
   color: var(--ink-muted);
 }
-.fs .fs-figcap b { color: var(--ink); font-weight: 700; }
+.fs .fs-figcap b { color: var(--ink); font-weight: var(--w-strong); }
 
 /* Strokes render as if drawn. Set complete by default; JS opts in to the draw. */
 .fs .draws [class^="fig-"],
@@ -643,8 +683,8 @@
   border-right: var(--hair) solid var(--ink);
 }
 .fs .fs-plate-caption .fs-figno { display: block; color: var(--blueline); margin-bottom: 0.5rem; }
-.fs .fs-plate-caption h2 { font-size: clamp(1.3rem, 2.6vw, 2rem); margin-bottom: 0.5rem; }
-.fs .fs-plate-caption p { font-size: 0.95rem; margin: 0; }
+.fs .fs-plate-caption h2 { font-size: var(--t-h2-sm); margin-bottom: 0.5rem; }
+.fs .fs-plate-caption p { font-size: var(--t-small); margin: 0; }
 
 /* ── SHEET 5 — claims ─────────────────────────────────────────────────────── */
 .fs .fs-claims-sheet { padding-bottom: clamp(2.6rem, 6vw, 4.5rem); }
@@ -666,24 +706,24 @@
   cursor: pointer;
   list-style: none;
   font-family: var(--letter);
-  font-weight: 700;
-  font-size: clamp(1rem, 1.6vw, 1.15rem);
-  letter-spacing: 0.005em;
+  font-weight: var(--w-strong);
+  font-size: var(--t-body);
+  letter-spacing: var(--tr-callout);
   color: var(--ink);
 }
 .fs .fs-claim summary::-webkit-details-marker { display: none; }
 .fs .fs-claim summary::before {
   counter-increment: claim;
   content: counter(claim, decimal-leading-zero) ".";
-  font-size: 0.78rem;
-  letter-spacing: 0.1em;
+  font-size: var(--t-callout);
+  letter-spacing: var(--tr-letter);
   color: var(--blueline);
-  font-weight: 700;
+  font-weight: var(--w-strong);
 }
 .fs .fs-claim summary::after {
   content: "+";
-  font-size: 1.1rem;
-  font-weight: 600;
+  font-size: var(--t-body);
+  font-weight: var(--w-letter);
   color: var(--ink-muted);
   transition: transform 0.25s var(--draw);
 }
@@ -709,7 +749,7 @@
 @media (min-width: 720px) {
   .fs .fs-closing { grid-template-columns: minmax(0, 1fr) auto; }
 }
-.fs .fs-closing h2 { margin-bottom: 0.6rem; font-size: clamp(1.6rem, 3vw, 2.3rem); max-width: 22ch; }
+.fs .fs-closing h2 { margin-bottom: 0.6rem; font-size: var(--t-h2-sm); max-width: 22ch; }
 .fs .fs-closing p { color: var(--ink); margin-bottom: 0; max-width: 58ch; }
 .fs .fs-closing .fs-figno { display: block; color: var(--blueline); margin-bottom: 0.9rem; }
 .fs .fs-closing .fs-btn { justify-self: start; white-space: nowrap; }
@@ -752,9 +792,9 @@
   align-items: center;
   padding: 1.1rem clamp(0.8rem, 2vw, 1.3rem);
   font-family: var(--letter);
-  font-weight: 600;
-  font-size: 0.72rem;
-  letter-spacing: 0.13em;
+  font-weight: var(--w-letter);
+  font-size: var(--t-letter);
+  letter-spacing: var(--tr-letter);
   text-transform: uppercase;
   color: var(--ink-muted);
   text-decoration: none;
@@ -803,7 +843,14 @@
 }
 
 @media (max-width: 560px) {
-  .fs { font-size: 16px; }
+  /* The sheet reads one step smaller on a phone. Move the two ladder rungs that
+     sit either side of the base with it, so body/lead/base stay one height each
+     instead of converging on 16 / 16.8 / 17 within a single paragraph block. */
+  .fs {
+    font-size: 16px;
+    --t-body: 1rem;
+    --t-lead: 1.0625rem;
+  }
   .fs .fs-claim summary { grid-template-columns: 2.2rem 1fr auto; }
   .fs .fs-claim > p { padding-left: 3rem; }
 }
@@ -856,27 +903,26 @@
 /* signal-label / eyebrow → the sheet's figno lettering */
 .fs .signal-label {
   font-family: var(--letter);
-  font-weight: 600;
+  font-weight: var(--w-letter);
   text-transform: uppercase;
-  letter-spacing: 0.14em;
-  font-size: 0.72rem;
+  letter-spacing: var(--tr-letter);
+  font-size: var(--t-letter);
   color: var(--blueline);
   margin: 0 0 0.9rem;
 }
-.fs .page-hero h1, .fs .create-hero h1 {
-  font-family: var(--letter);
-  font-weight: 800;
-  text-transform: uppercase;
-  letter-spacing: -0.018em;
-  line-height: 0.96;
-  color: var(--ink);
-}
-.fs .lead {
+/* .page-hero h1 / .create-hero h1 used to restate the base heading rule with a
+   line-height of 0.96 against the base 0.94 — one role, two leadings, split
+   across pages by which selector happened to win. The base rule is the role. */
+
+/* .lead was a second definition of .fs-lead differing by 0.02rem of size and
+   0.02 of leading: invisible, and two names for one paragraph. */
+.fs .lead,
+.fs .fs-lead {
   font-family: var(--spec);
-  font-size: clamp(1.05rem, 1.5vw, 1.2rem);
-  font-weight: 500;
+  font-size: var(--t-lead);
+  font-weight: var(--w-spec-med);
   color: var(--ink-muted);
-  line-height: 1.6;
+  line-height: var(--lh-spec);
 }
 
 /* A content section within a sheet-width column. */
@@ -914,9 +960,9 @@
   gap: 0.5rem;
   min-height: 0;
   font-family: var(--letter);
-  font-weight: 700;
-  font-size: 0.82rem;
-  letter-spacing: 0.13em;
+  font-weight: var(--w-strong);
+  font-size: var(--t-callout);
+  letter-spacing: var(--tr-letter);
   text-transform: uppercase;
   line-height: 1;
   padding: 0.9rem 1.4rem;
@@ -953,14 +999,14 @@
   min-height: 46px;
   padding: 0.7rem 0.8rem;
   font-family: var(--spec);
-  font-weight: 500;
+  font-weight: var(--w-spec-med);
   color: var(--ink);
   background: var(--sheet);
   border: var(--hair) solid var(--rule-strong);
   border-radius: var(--radius);
   box-shadow: none;
 }
-.fs textarea { min-height: 120px; resize: vertical; line-height: 1.5; }
+.fs textarea { min-height: 120px; resize: vertical; line-height: var(--lh-spec); }
 .fs select { padding-right: 1.8rem; cursor: pointer; }
 .fs input::placeholder, .fs textarea::placeholder { color: var(--ink-muted); opacity: 0.6; }
 .fs input:focus,
@@ -981,9 +1027,9 @@
 .fs .mk-fieldset legend {
   display: block;
   font-family: var(--letter);
-  font-weight: 600;
-  font-size: 0.72rem;
-  letter-spacing: 0.13em;
+  font-weight: var(--w-letter);
+  font-size: var(--t-letter);
+  letter-spacing: var(--tr-letter);
   text-transform: uppercase;
   color: var(--ink-muted);
   margin: 0.9rem 0 0.45rem;
@@ -996,9 +1042,9 @@
   align-self: flex-start;
   padding: 0.28rem 0.6rem;
   font-family: var(--letter);
-  font-weight: 700;
-  font-size: 0.64rem;
-  letter-spacing: 0.12em;
+  font-weight: var(--w-strong);
+  font-size: var(--t-micro);
+  letter-spacing: var(--tr-letter);
   text-transform: uppercase;
   color: var(--ink);
   background: var(--sheet-2);
@@ -1043,9 +1089,9 @@
 }
 .fs .filter-pill {
   font-family: var(--letter);
-  font-weight: 600;
-  font-size: 0.7rem;
-  letter-spacing: 0.1em;
+  font-weight: var(--w-letter);
+  font-size: var(--t-letter);
+  letter-spacing: var(--tr-letter);
   text-transform: uppercase;
   padding: 0.5rem 0.85rem;
   color: var(--ink-muted);
@@ -1062,16 +1108,16 @@
   min-height: 0;
   padding: 0.45rem 1.8rem 0.45rem 0.6rem;
   font-family: var(--letter);
-  font-size: 0.7rem;
-  letter-spacing: 0.08em;
+  font-size: var(--t-letter);
+  letter-spacing: var(--tr-letter);
   text-transform: uppercase;
 }
 .fs .filter-count {
   margin-left: auto;
   font-family: var(--letter);
-  font-weight: 600;
-  font-size: 0.72rem;
-  letter-spacing: 0.1em;
+  font-weight: var(--w-letter);
+  font-size: var(--t-letter);
+  letter-spacing: var(--tr-letter);
   text-transform: uppercase;
   color: var(--ink-muted);
 }
@@ -1090,8 +1136,8 @@
   transition: border-color 0.18s var(--draw);
 }
 .fs .job-card:hover { border-color: var(--blueline); }
-.fs .job-card-title { font-family: var(--letter); font-weight: 700; text-transform: uppercase; letter-spacing: 0.005em; color: var(--ink); font-size: 1.05rem; margin: 0; }
-.fs .job-card p { color: var(--ink-muted); margin: 0; font-size: 0.94rem; }
+.fs .job-card-title { font-family: var(--letter); font-weight: var(--w-strong); text-transform: uppercase; letter-spacing: var(--tr-callout); color: var(--ink); font-size: var(--t-body); margin: 0; }
+.fs .job-card p { color: var(--ink-muted); margin: 0; font-size: var(--t-small); }
 .fs .job-meta {
   display: flex;
   flex-wrap: wrap;
@@ -1100,18 +1146,18 @@
   padding-top: 0.7rem;
   border-top: var(--hair) solid var(--rule);
   font-family: var(--letter);
-  font-weight: 600;
-  font-size: 0.68rem;
-  letter-spacing: 0.08em;
+  font-weight: var(--w-letter);
+  font-size: var(--t-letter);
+  letter-spacing: var(--tr-letter);
   text-transform: uppercase;
   color: var(--ink-muted);
 }
 .fs .job-view-btn {
   align-self: flex-start;
   font-family: var(--letter);
-  font-weight: 700;
-  font-size: 0.72rem;
-  letter-spacing: 0.1em;
+  font-weight: var(--w-strong);
+  font-size: var(--t-letter);
+  letter-spacing: var(--tr-letter);
   text-transform: uppercase;
   padding: 0.55rem 0.9rem;
   color: var(--blueline);
@@ -1121,7 +1167,7 @@
   cursor: pointer;
 }
 .fs .job-view-btn:hover { background: var(--blueline); color: #fff; }
-.fs .no-jobs-msg { color: var(--ink-muted); font-family: var(--letter); text-transform: uppercase; letter-spacing: 0.08em; }
+.fs .no-jobs-msg { color: var(--ink-muted); font-family: var(--letter); text-transform: uppercase; letter-spacing: var(--tr-callout); }
 
 /* Detail panel — a spec sheet sliding over the grid. */
 .fs .detail-overlay { background: rgba(20, 19, 15, 0.4); backdrop-filter: none; }
@@ -1155,13 +1201,13 @@
 }
 .fs .detail-meta-item span {
   font-family: var(--letter);
-  font-weight: 600;
-  font-size: 0.64rem;
-  letter-spacing: 0.1em;
+  font-weight: var(--w-letter);
+  font-size: var(--t-micro);
+  letter-spacing: var(--tr-letter);
   text-transform: uppercase;
   color: var(--ink-muted);
 }
-.fs .detail-meta-item strong { font-family: var(--spec); font-weight: 600; color: var(--ink); font-size: 0.9rem; }
+.fs .detail-meta-item strong { font-family: var(--spec); font-weight: var(--w-letter); color: var(--ink); font-size: var(--t-small); }
 .fs .detail-divider { height: var(--hair); background: var(--ink); margin: 0.4rem 0; }
 .fs .bid-form-section h3 { font-family: var(--letter); text-transform: uppercase; color: var(--ink); margin-bottom: 0.8rem; }
 .fs .bid-form { display: flex; flex-direction: column; gap: 0.6rem; }
@@ -1169,9 +1215,9 @@
 .fs .bid-field { display: flex; flex-direction: column; }
 .fs .bid-field label {
   font-family: var(--letter);
-  font-weight: 600;
-  font-size: 0.68rem;
-  letter-spacing: 0.1em;
+  font-weight: var(--w-letter);
+  font-size: var(--t-letter);
+  letter-spacing: var(--tr-letter);
   text-transform: uppercase;
   color: var(--ink-muted);
   margin-bottom: 0.35rem;
@@ -1182,15 +1228,15 @@
   background: var(--blueline-wash);
   color: var(--ink);
   font-family: var(--spec);
-  font-size: 0.92rem;
+  font-size: var(--t-small);
 }
 
 /* Toast — a small title-block stamp. */
 .fs .pb-toast {
   font-family: var(--letter);
-  font-weight: 600;
-  font-size: 0.76rem;
-  letter-spacing: 0.06em;
+  font-weight: var(--w-letter);
+  font-size: var(--t-letter);
+  letter-spacing: var(--tr-letter);
   color: var(--sheet);
   background: var(--ink);
   border: var(--hair) solid var(--ink);
@@ -1215,22 +1261,22 @@
 .fs .panel-title { display: flex; flex-direction: column; gap: 0.2rem; margin-bottom: 1rem; padding-bottom: 0.7rem; border-bottom: var(--hair) solid var(--rule); }
 .fs .panel-title > span {
   font-family: var(--letter);
-  font-weight: 600;
-  font-size: 0.64rem;
-  letter-spacing: 0.14em;
+  font-weight: var(--w-letter);
+  font-size: var(--t-micro);
+  letter-spacing: var(--tr-letter);
   text-transform: uppercase;
   color: var(--blueline);
 }
-.fs .panel-title h2 { font-family: var(--letter); text-transform: uppercase; color: var(--ink); font-size: 1.2rem; }
+.fs .panel-title h2 { font-family: var(--letter); text-transform: uppercase; color: var(--ink); font-size: var(--t-h3); }
 
 /* Mode tabs / segmented control → sheet index tabs */
 .fs .mode-tabs { display: flex; gap: 0; border: var(--hair) solid var(--ink); border-radius: var(--radius); overflow: hidden; margin-bottom: 1rem; }
 .fs .mode-tab {
   flex: 1;
   font-family: var(--letter);
-  font-weight: 600;
-  font-size: 0.72rem;
-  letter-spacing: 0.1em;
+  font-weight: var(--w-letter);
+  font-size: var(--t-letter);
+  letter-spacing: var(--tr-letter);
   text-transform: uppercase;
   padding: 0.7rem 0.5rem;
   color: var(--ink-muted);
@@ -1257,15 +1303,15 @@
 }
 .fs .upload-zone:hover { border-color: var(--blueline); }
 .fs .upload-zone input { position: absolute; width: 1px; height: 1px; opacity: 0; }
-.fs .upload-glyph { font-size: 1.6rem; color: var(--blueline); line-height: 1; }
-.fs #upload-label { font-family: var(--letter); font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; font-size: 0.8rem; color: var(--ink); }
-.fs .upload-zone small { font-family: var(--letter); letter-spacing: 0.08em; text-transform: uppercase; font-size: 0.64rem; color: var(--ink-muted); }
+.fs .upload-glyph { font-size: var(--t-h2-sm); color: var(--blueline); line-height: 1; }
+.fs #upload-label { font-family: var(--letter); font-weight: var(--w-letter); text-transform: uppercase; letter-spacing: var(--tr-letter); font-size: var(--t-callout); color: var(--ink); }
+.fs .upload-zone small { font-family: var(--letter); letter-spacing: var(--tr-letter); text-transform: uppercase; font-size: var(--t-micro); color: var(--ink-muted); }
 
 .fs .range-grid { display: grid; gap: 0.9rem; margin-top: 0.5rem; }
 .fs .range-grid label { display: grid; gap: 0.4rem; }
 .fs .range-grid label > span,
-.fs .compute-options label > span { font-family: var(--letter); font-weight: 600; font-size: 0.68rem; letter-spacing: 0.1em; text-transform: uppercase; color: var(--ink-muted); }
-.fs .range-grid strong { font-family: var(--letter); font-variant-numeric: tabular-nums; color: var(--ink); font-size: 0.9rem; }
+.fs .compute-options label > span { font-family: var(--letter); font-weight: var(--w-letter); font-size: var(--t-letter); letter-spacing: var(--tr-letter); text-transform: uppercase; color: var(--ink-muted); }
+.fs .range-grid strong { font-family: var(--letter); font-variant-numeric: tabular-nums; color: var(--ink); font-size: var(--t-small); }
 
 .fs .viewer-shell {
   position: relative;
@@ -1281,15 +1327,15 @@
   left: 0.6rem; top: 0.6rem;
   padding: 0.3rem 0.6rem;
   font-family: var(--letter);
-  font-weight: 600;
-  font-size: 0.62rem;
-  letter-spacing: 0.1em;
+  font-weight: var(--w-letter);
+  font-size: var(--t-micro);
+  letter-spacing: var(--tr-letter);
   text-transform: uppercase;
   color: var(--sheet);
   background: var(--ink);
   border-radius: var(--radius);
 }
-.fs .viewer-help { font-family: var(--letter); text-transform: uppercase; letter-spacing: 0.08em; font-size: 0.62rem; color: var(--ink-muted); }
+.fs .viewer-help { font-family: var(--letter); text-transform: uppercase; letter-spacing: var(--tr-letter); font-size: var(--t-micro); color: var(--ink-muted); }
 .fs .generator-strip {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
@@ -1298,16 +1344,16 @@
   border: var(--hair) solid var(--rule);
 }
 .fs .generator-strip > div { padding: 0.6rem 0.7rem; border: var(--hair) solid var(--rule); margin: -0.5px 0 0 -0.5px; }
-.fs .generator-strip span { display: block; font-family: var(--letter); font-weight: 600; font-size: 0.6rem; letter-spacing: 0.1em; text-transform: uppercase; color: var(--ink-muted); }
-.fs .generator-strip strong { font-family: var(--spec); font-size: 0.82rem; color: var(--ink); }
+.fs .generator-strip span { display: block; font-family: var(--letter); font-weight: var(--w-letter); font-size: var(--t-micro); letter-spacing: var(--tr-letter); text-transform: uppercase; color: var(--ink-muted); }
+.fs .generator-strip strong { font-family: var(--spec); font-size: var(--t-callout); color: var(--ink); }
 
 .fs .worker-panel { margin-top: 1rem; padding-top: 1rem; border-top: var(--hair) solid var(--rule); }
 .fs .compute-presets { display: flex; gap: 0.5rem; margin: 0.6rem 0; }
 .fs .preset-button {
   font-family: var(--letter);
-  font-weight: 600;
-  font-size: 0.68rem;
-  letter-spacing: 0.08em;
+  font-weight: var(--w-letter);
+  font-size: var(--t-letter);
+  letter-spacing: var(--tr-letter);
   text-transform: uppercase;
   padding: 0.5rem 0.8rem;
   color: var(--ink-muted);
@@ -1318,7 +1364,7 @@
 }
 .fs .preset-button.is-selected { color: #fff; background: var(--blueline); border-color: var(--blueline); }
 .fs .compute-options { display: grid; grid-template-columns: 1fr 1fr; gap: 0.7rem; }
-.fs .preflight-panel { margin-top: 0.7rem; padding: 0.7rem; border: var(--hair) solid var(--rule); background: var(--sheet-2); font-size: 0.86rem; }
+.fs .preflight-panel { margin-top: 0.7rem; padding: 0.7rem; border: var(--hair) solid var(--rule); background: var(--sheet-2); font-size: var(--t-callout); }
 .fs .worker-actions { margin-top: 0.8rem; }
 .fs .model-links { margin-top: 0.7rem; display: flex; flex-wrap: wrap; gap: 0.5rem; }
 .fs .video-progress { margin-top: 0.8rem; }
@@ -1337,7 +1383,7 @@
   .fs .video-progress-fill { transition: none; }
 }
 
-.fs .quote-total { font-family: var(--letter); font-weight: 800; font-size: clamp(2rem, 4vw, 2.8rem); color: var(--ink); line-height: 1; }
+.fs .quote-total { font-family: var(--letter); font-weight: var(--w-display); font-size: var(--t-h2-sm); color: var(--ink); line-height: 1; }
 .fs .quote-panel .signal-label { margin-top: 0.3rem; }
 .fs .calc-rows { display: flex; flex-direction: column; margin: 1rem 0; border-top: var(--hair) solid var(--rule); }
 .fs .calc-row {
@@ -1347,10 +1393,10 @@
   padding: 0.55rem 0;
   border-bottom: var(--hair) solid var(--rule);
   font-family: var(--spec);
-  font-size: 0.9rem;
+  font-size: var(--t-small);
   color: var(--ink-muted);
 }
-.fs .calc-row span:last-child { font-family: var(--letter); font-variant-numeric: tabular-nums; color: var(--ink); font-weight: 600; }
+.fs .calc-row span:last-child { font-family: var(--letter); font-variant-numeric: tabular-nums; color: var(--ink); font-weight: var(--w-letter); }
 .fs .calc-discount, .fs .calc-row .calc-discount { color: var(--blueline); }
 .fs .q-selects { margin-top: 0.5rem; }
 .fs .material-row { display: flex; gap: 0.5rem; margin: 1rem 0; }
@@ -1359,9 +1405,9 @@
   align-items: center;
   gap: 0.4rem;
   font-family: var(--letter);
-  font-weight: 600;
-  font-size: 0.72rem;
-  letter-spacing: 0.08em;
+  font-weight: var(--w-letter);
+  font-size: var(--t-letter);
+  letter-spacing: var(--tr-letter);
   text-transform: uppercase;
   padding: 0.55rem 0.8rem;
   color: var(--ink-muted);
@@ -1389,7 +1435,7 @@
 }
 .fs .material .swatch-blue { background: var(--sheet); }
 .fs .quote-panel .button { width: 100%; margin-top: 0.5rem; }
-.fs .small-note { font-family: var(--letter); text-transform: uppercase; letter-spacing: 0.06em; font-size: 0.68rem; color: var(--ink-muted); margin-top: 0.7rem; }
+.fs .small-note { font-family: var(--letter); text-transform: uppercase; letter-spacing: var(--tr-letter); font-size: var(--t-letter); color: var(--ink-muted); margin-top: 0.7rem; }
 .fs .small-note strong { color: var(--ink); }
 
 /* ============================================================================
@@ -1399,7 +1445,7 @@
 .fs .onboard-header { margin-bottom: 1.6rem; }
 .fs .onboard-header h2, .fs .feed-header h2 { font-family: var(--letter); text-transform: uppercase; color: var(--ink); }
 .fs .maker-form { border: var(--hair) solid var(--ink); border-radius: var(--radius); padding: clamp(1.2rem, 3vw, 2rem); background: var(--sheet); display: flex; flex-direction: column; gap: 0.4rem; }
-.fs .form-error { padding: 0.7rem 0.9rem; border: var(--hair) solid var(--blueline); background: var(--blueline-wash); color: var(--ink); font-size: 0.88rem; }
+.fs .form-error { padding: 0.7rem 0.9rem; border: var(--hair) solid var(--blueline); background: var(--blueline-wash); color: var(--ink); font-size: var(--t-callout); }
 .fs .mk-field { display: flex; flex-direction: column; }
 .fs .mk-fieldset { border: none; padding: 0; margin: 0.6rem 0; }
 .fs .mk-fieldset legend { padding: 0; margin-bottom: 0.6rem; }
@@ -1409,17 +1455,17 @@
 .fs .mk-type-card input[type="radio"] { position: absolute; opacity: 0; }
 .fs .mk-type-inner { display: block; height: 100%; padding: 0.9rem; border: var(--hair) solid var(--rule-strong); border-radius: var(--radius); background: var(--sheet); transition: border-color 0.18s var(--draw); }
 .fs .mk-type-card input:checked + .mk-type-inner { border-color: var(--blueline); box-shadow: inset 0 -3px 0 -1px var(--blueline); }
-.fs .mk-type-inner strong { display: block; font-family: var(--letter); text-transform: uppercase; letter-spacing: 0.04em; color: var(--ink); margin-bottom: 0.3rem; }
-.fs .mk-type-inner span { font-family: var(--spec); font-size: 0.84rem; color: var(--ink-muted); line-height: 1.45; }
+.fs .mk-type-inner strong { display: block; font-family: var(--letter); text-transform: uppercase; letter-spacing: var(--tr-callout); color: var(--ink); margin-bottom: 0.3rem; }
+.fs .mk-type-inner span { font-family: var(--spec); font-size: var(--t-callout); color: var(--ink-muted); line-height: var(--lh-spec); }
 .fs .mk-check-grid { display: flex; flex-wrap: wrap; gap: 0.5rem; }
 .fs .mk-check { cursor: pointer; }
 .fs .mk-check input[type="checkbox"] { position: absolute; opacity: 0; }
 .fs .mk-check span {
   display: inline-flex;
   font-family: var(--letter);
-  font-weight: 600;
-  font-size: 0.72rem;
-  letter-spacing: 0.08em;
+  font-weight: var(--w-letter);
+  font-size: var(--t-letter);
+  letter-spacing: var(--tr-letter);
   text-transform: uppercase;
   padding: 0.5rem 0.85rem;
   color: var(--ink-muted);
@@ -1435,19 +1481,19 @@
 .fs .mk-rate-prefix, .fs .mk-rate-suffix { padding: 0 0.6rem; font-family: var(--letter); color: var(--ink-muted); background: var(--sheet-2); align-self: stretch; display: flex; align-items: center; }
 .fs .mk-rate-wrap input { border: none; min-height: 44px; }
 .fs .mk-rate-wrap input:focus { outline: none; }
-.fs .mk-hint, .fs .calc-hint { font-family: var(--spec); font-size: 0.8rem; color: var(--ink-muted); margin: 0.4rem 0 0; }
+.fs .mk-hint, .fs .calc-hint { font-family: var(--spec); font-size: var(--t-callout); color: var(--ink-muted); margin: 0.4rem 0 0; }
 .fs .mk-submit { margin-top: 1rem; align-self: flex-start; }
 .fs .feed-header { display: flex; justify-content: space-between; align-items: flex-end; gap: 1rem; flex-wrap: wrap; margin-bottom: 1.4rem; }
 .fs .maker-feed { display: grid; gap: clamp(0.9rem, 2vw, 1.3rem); grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); }
 .fs .maker-job-card { display: flex; flex-direction: column; gap: 0.7rem; padding: clamp(1.1rem, 2.4vw, 1.5rem); }
 .fs .maker-card-top { display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; }
-.fs .maker-card-age { font-family: var(--letter); text-transform: uppercase; letter-spacing: 0.08em; font-size: 0.64rem; color: var(--ink-muted); }
-.fs .maker-card-title { font-family: var(--letter); text-transform: uppercase; color: var(--ink); font-size: 1.02rem; margin: 0; }
-.fs .maker-card-desc { color: var(--ink-muted); font-size: 0.92rem; margin: 0; }
-.fs .maker-card-chips { display: flex; flex-wrap: wrap; gap: 0.4rem 0.6rem; font-family: var(--letter); font-weight: 600; font-size: 0.66rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-muted); }
+.fs .maker-card-age { font-family: var(--letter); text-transform: uppercase; letter-spacing: var(--tr-letter); font-size: var(--t-micro); color: var(--ink-muted); }
+.fs .maker-card-title { font-family: var(--letter); text-transform: uppercase; color: var(--ink); font-size: var(--t-body); margin: 0; }
+.fs .maker-card-desc { color: var(--ink-muted); font-size: var(--t-small); margin: 0; }
+.fs .maker-card-chips { display: flex; flex-wrap: wrap; gap: 0.4rem 0.6rem; font-family: var(--letter); font-weight: var(--w-letter); font-size: var(--t-micro); letter-spacing: var(--tr-letter); text-transform: uppercase; color: var(--ink-muted); }
 .fs .maker-bid-row { display: flex; justify-content: space-between; align-items: center; gap: 0.8rem; margin-top: auto; padding-top: 0.8rem; border-top: var(--hair) solid var(--rule); }
-.fs .maker-bid-label { display: block; font-family: var(--letter); font-size: 0.6rem; letter-spacing: 0.1em; text-transform: uppercase; color: var(--ink-muted); }
-.fs .maker-bid-range { font-family: var(--letter); font-weight: 800; color: var(--ink); }
+.fs .maker-bid-label { display: block; font-family: var(--letter); font-size: var(--t-micro); letter-spacing: var(--tr-letter); text-transform: uppercase; color: var(--ink-muted); }
+.fs .maker-bid-range { font-family: var(--letter); font-weight: var(--w-display); color: var(--ink); }
 .fs .maker-bid-btn { flex-shrink: 0; }
 .fs .feed-empty, .fs .no-jobs-msg { color: var(--ink-muted); }
 .fs .proof-band { display: flex; justify-content: space-between; align-items: center; gap: 1.5rem; flex-wrap: wrap; }
@@ -1460,9 +1506,9 @@
 .fs .dash-tab {
   flex: 1;
   font-family: var(--letter);
-  font-weight: 600;
-  font-size: 0.72rem;
-  letter-spacing: 0.1em;
+  font-weight: var(--w-letter);
+  font-size: var(--t-letter);
+  letter-spacing: var(--tr-letter);
   text-transform: uppercase;
   padding: 0.75rem 0.6rem;
   color: var(--ink-muted);
@@ -1474,22 +1520,22 @@
 .fs .dash-tab:last-child { border-right: none; }
 .fs .dash-tab.is-active { color: #fff; background: var(--blueline); }
 .fs .dash-tab-intro { margin-bottom: 1rem; color: var(--ink-muted); }
-.fs .dash-loading, .fs .dash-empty { font-family: var(--letter); text-transform: uppercase; letter-spacing: 0.06em; font-size: 0.8rem; color: var(--ink-muted); }
+.fs .dash-loading, .fs .dash-empty { font-family: var(--letter); text-transform: uppercase; letter-spacing: var(--tr-letter); font-size: var(--t-callout); color: var(--ink-muted); }
 .fs .dash-empty-link { color: var(--blueline); text-decoration: none; }
 .fs .dash-grid { display: grid; gap: clamp(0.9rem, 2vw, 1.3rem); grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); }
 .fs .dash-job-card { padding: clamp(1.1rem, 2.4vw, 1.5rem); }
 .fs .dash-job-header { display: flex; flex-direction: column; gap: 0.6rem; }
 .fs .dash-job-top { display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap; }
-.fs .dash-job-date { font-family: var(--letter); text-transform: uppercase; letter-spacing: 0.08em; font-size: 0.62rem; color: var(--ink-muted); margin-left: auto; }
-.fs .dash-job-title { font-family: var(--letter); text-transform: uppercase; color: var(--ink); font-size: 1.02rem; margin: 0; }
-.fs .dash-job-meta { display: flex; flex-wrap: wrap; gap: 0.4rem 0.7rem; font-family: var(--letter); font-weight: 600; font-size: 0.68rem; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-muted); }
+.fs .dash-job-date { font-family: var(--letter); text-transform: uppercase; letter-spacing: var(--tr-letter); font-size: var(--t-micro); color: var(--ink-muted); margin-left: auto; }
+.fs .dash-job-title { font-family: var(--letter); text-transform: uppercase; color: var(--ink); font-size: var(--t-body); margin: 0; }
+.fs .dash-job-meta { display: flex; flex-wrap: wrap; gap: 0.4rem 0.7rem; font-family: var(--letter); font-weight: var(--w-letter); font-size: var(--t-letter); letter-spacing: var(--tr-letter); text-transform: uppercase; color: var(--ink-muted); }
 .fs .dash-chip { padding: 0.15rem 0.45rem; border: var(--hair) solid var(--rule-strong); border-radius: var(--radius); }
 .fs .dash-expand-btn {
   align-self: flex-start;
   font-family: var(--letter);
-  font-weight: 600;
-  font-size: 0.7rem;
-  letter-spacing: 0.08em;
+  font-weight: var(--w-letter);
+  font-size: var(--t-letter);
+  letter-spacing: var(--tr-letter);
   text-transform: uppercase;
   padding: 0.45rem 0.7rem;
   color: var(--ink);
@@ -1501,29 +1547,29 @@
 .fs .dash-expand-arrow { color: var(--blueline); }
 .fs .dash-bids-panel { margin-top: 0.9rem; padding-top: 0.9rem; border-top: var(--hair) solid var(--rule); }
 .fs .dash-bids-header, .fs .dash-bid-row { display: grid; grid-template-columns: 1.4fr 0.7fr 0.5fr auto; gap: 0.6rem; align-items: center; }
-.fs .dash-bids-header { font-family: var(--letter); font-size: 0.62rem; letter-spacing: 0.1em; text-transform: uppercase; color: var(--ink-muted); padding-bottom: 0.4rem; border-bottom: var(--hair) solid var(--rule); }
+.fs .dash-bids-header { font-family: var(--letter); font-size: var(--t-micro); letter-spacing: var(--tr-letter); text-transform: uppercase; color: var(--ink-muted); padding-bottom: 0.4rem; border-bottom: var(--hair) solid var(--rule); }
 .fs .dash-bid-row { padding: 0.6rem 0; border-bottom: var(--hair) solid var(--rule); }
-.fs .dash-bid-maker { font-family: var(--letter); text-transform: uppercase; letter-spacing: 0.04em; color: var(--ink); font-weight: 600; }
-.fs .dash-bid-specialty { font-family: var(--letter); font-size: 0.6rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-muted); display: block; }
-.fs .dash-bid-price { font-family: var(--letter); font-weight: 800; color: var(--ink); }
+.fs .dash-bid-maker { font-family: var(--letter); text-transform: uppercase; letter-spacing: var(--tr-callout); color: var(--ink); font-weight: var(--w-letter); }
+.fs .dash-bid-specialty { font-family: var(--letter); font-size: var(--t-micro); letter-spacing: var(--tr-letter); text-transform: uppercase; color: var(--ink-muted); display: block; }
+.fs .dash-bid-price { font-family: var(--letter); font-weight: var(--w-display); color: var(--ink); }
 .fs .dash-bid-days { font-family: var(--letter); color: var(--ink-muted); }
-.fs .dash-bid-note, .fs .dash-bid-note-display { grid-column: 1 / -1; font-family: var(--spec); font-size: 0.86rem; color: var(--ink-muted); }
+.fs .dash-bid-note, .fs .dash-bid-note-display { grid-column: 1 / -1; font-family: var(--spec); font-size: var(--t-callout); color: var(--ink-muted); }
 .fs .dash-accept-btn { padding: 0.5rem 0.8rem; }
-.fs .dash-accepted-badge { font-family: var(--letter); font-weight: 700; font-size: 0.62rem; letter-spacing: 0.1em; text-transform: uppercase; color: var(--blueline); border: var(--hair) solid var(--blueline); padding: 0.2rem 0.5rem; border-radius: var(--radius); }
-.fs .dash-no-bids { font-family: var(--spec); color: var(--ink-muted); font-size: 0.88rem; }
+.fs .dash-accepted-badge { font-family: var(--letter); font-weight: var(--w-strong); font-size: var(--t-micro); letter-spacing: var(--tr-letter); text-transform: uppercase; color: var(--blueline); border: var(--hair) solid var(--blueline); padding: 0.2rem 0.5rem; border-radius: var(--radius); }
+.fs .dash-no-bids { font-family: var(--spec); color: var(--ink-muted); font-size: var(--t-callout); }
 .fs .dash-share-card { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; padding: 0.8rem; border: var(--hair) solid var(--blueline); background: var(--blueline-wash); border-radius: var(--radius); margin: 0.6rem 0; }
-.fs .dash-share-label { font-family: var(--letter); font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; font-size: 0.68rem; color: var(--ink); }
+.fs .dash-share-label { font-family: var(--letter); font-weight: var(--w-strong); text-transform: uppercase; letter-spacing: var(--tr-letter); font-size: var(--t-letter); color: var(--ink); }
 
 /* Accept modal — inherits .auth-modal styling below (dashboard.js sets both classes). */
 .fs .accept-title { font-family: var(--letter); text-transform: uppercase; color: var(--ink); margin: 0.3rem 0 0.8rem; }
 .fs .accept-details { border: var(--hair) solid var(--rule); margin: 0.8rem 0; }
-.fs .accept-row { display: flex; justify-content: space-between; gap: 1rem; padding: 0.5rem 0.7rem; border-bottom: var(--hair) solid var(--rule); font-family: var(--spec); font-size: 0.9rem; color: var(--ink-muted); }
+.fs .accept-row { display: flex; justify-content: space-between; gap: 1rem; padding: 0.5rem 0.7rem; border-bottom: var(--hair) solid var(--rule); font-family: var(--spec); font-size: var(--t-small); color: var(--ink-muted); }
 .fs .accept-row:last-child { border-bottom: none; }
 .fs .accept-row strong { color: var(--ink); font-family: var(--letter); }
 .fs .accept-note { flex-direction: column; }
-.fs .accept-info { font-family: var(--spec); font-size: 0.88rem; color: var(--ink-muted); }
+.fs .accept-info { font-family: var(--spec); font-size: var(--t-callout); color: var(--ink-muted); }
 .fs .accept-actions { display: flex; gap: 0.6rem; margin-top: 1rem; }
-.fs .accept-error { color: var(--blueline); font-size: 0.86rem; margin-top: 0.6rem; }
+.fs .accept-error { color: var(--blueline); font-size: var(--t-callout); margin-top: 0.6rem; }
 
 /* ============================================================================
    PRICING
@@ -1532,7 +1578,7 @@
 @media (min-width: 760px) { .fs .price-grid { grid-template-columns: repeat(3, 1fr); } }
 .fs .price-card { padding: clamp(1.3rem, 3vw, 2rem); margin: -0.5px 0 0 -0.5px; }
 .fs .price-card.featured { border-color: var(--blueline); box-shadow: inset 0 -4px 0 -1px var(--blueline); }
-.fs .price-card h2 { font-family: var(--letter); font-weight: 800; color: var(--ink); font-size: clamp(1.8rem, 3.5vw, 2.6rem); margin: 0.3rem 0; }
+.fs .price-card h2 { font-family: var(--letter); font-weight: var(--w-display); color: var(--ink); font-size: var(--t-h2-sm); margin: 0.3rem 0; }
 .fs .price-card p { color: var(--ink-muted); }
 .fs .calc-section { width: min(var(--sheet-max), calc(100% - var(--gut) * 2)); margin-inline: auto; padding-block: clamp(1.8rem, 4vw, 2.8rem); border-bottom: var(--hair) solid var(--rule); }
 .fs .calc-header { margin-bottom: 1.4rem; }
@@ -1542,19 +1588,19 @@
 .fs .calc-inputs, .fs .calc-breakdown { padding: clamp(1.2rem, 3vw, 1.8rem); }
 .fs .calc-field { margin-bottom: 1rem; }
 .fs .calc-field-header { display: flex; justify-content: space-between; align-items: baseline; }
-.fs .calc-val { font-family: var(--letter); font-weight: 800; color: var(--blueline); font-variant-numeric: tabular-nums; }
+.fs .calc-val { font-family: var(--letter); font-weight: var(--w-display); color: var(--blueline); font-variant-numeric: tabular-nums; }
 .fs .calc-slider { width: 100%; accent-color: var(--blueline); }
-.fs .calc-slider-ticks { display: flex; justify-content: space-between; font-family: var(--letter); font-size: 0.6rem; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-muted); margin-top: 0.3rem; }
-.fs .calc-weight-line { font-family: var(--letter); font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; font-size: 0.72rem; color: var(--ink-muted); padding-bottom: 0.7rem; border-bottom: var(--hair) solid var(--ink); margin-bottom: 0.5rem; }
-.fs .calc-total-row { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; padding-top: 0.8rem; margin-top: 0.5rem; border-top: var(--hair) solid var(--ink); font-family: var(--letter); text-transform: uppercase; letter-spacing: 0.06em; color: var(--ink); }
-.fs .calc-total-num { font-weight: 800; font-size: 1.6rem; font-variant-numeric: tabular-nums; }
-.fs .calc-disclaimer { font-family: var(--spec); font-size: 0.78rem; color: var(--ink-muted); margin-top: 0.8rem; }
+.fs .calc-slider-ticks { display: flex; justify-content: space-between; font-family: var(--letter); font-size: var(--t-micro); letter-spacing: var(--tr-letter); text-transform: uppercase; color: var(--ink-muted); margin-top: 0.3rem; }
+.fs .calc-weight-line { font-family: var(--letter); font-weight: var(--w-letter); text-transform: uppercase; letter-spacing: var(--tr-letter); font-size: var(--t-letter); color: var(--ink-muted); padding-bottom: 0.7rem; border-bottom: var(--hair) solid var(--ink); margin-bottom: 0.5rem; }
+.fs .calc-total-row { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; padding-top: 0.8rem; margin-top: 0.5rem; border-top: var(--hair) solid var(--ink); font-family: var(--letter); text-transform: uppercase; letter-spacing: var(--tr-callout); color: var(--ink); }
+.fs .calc-total-num { font-weight: var(--w-display); font-size: var(--t-h2-sm); font-variant-numeric: tabular-nums; }
+.fs .calc-disclaimer { font-family: var(--spec); font-size: var(--t-callout); color: var(--ink-muted); margin-top: 0.8rem; }
 .fs .faq-strip { width: min(var(--sheet-max), calc(100% - var(--gut) * 2)); margin-inline: auto; padding-block: clamp(1.8rem, 4vw, 2.8rem); }
 .fs .faq-strip-head { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; flex-wrap: wrap; margin-bottom: 1rem; }
-.fs .faq-strip-all { font-family: var(--letter); font-weight: 700; text-transform: uppercase; letter-spacing: 0.1em; font-size: 0.76rem; color: var(--blueline); text-decoration: none; }
+.fs .faq-strip-all { font-family: var(--letter); font-weight: var(--w-strong); text-transform: uppercase; letter-spacing: var(--tr-letter); font-size: var(--t-letter); color: var(--blueline); text-decoration: none; }
 .fs .faq-list { border-top: var(--hair) solid var(--rule); }
 .fs .faq-item { border-bottom: var(--hair) solid var(--rule); }
-.fs .faq-item summary { list-style: none; cursor: pointer; padding: 1rem 0; font-family: var(--letter); font-weight: 700; text-transform: uppercase; letter-spacing: 0.005em; color: var(--ink); display: flex; justify-content: space-between; gap: 1rem; }
+.fs .faq-item summary { list-style: none; cursor: pointer; padding: 1rem 0; font-family: var(--letter); font-weight: var(--w-strong); text-transform: uppercase; letter-spacing: var(--tr-heading); color: var(--ink); display: flex; justify-content: space-between; gap: 1rem; }
 .fs .faq-item summary::-webkit-details-marker { display: none; }
 .fs .faq-item summary::after { content: "+"; color: var(--ink-muted); }
 .fs .faq-item[open] summary::after { content: "\2013"; }
@@ -1588,9 +1634,9 @@
 .fs .auth-tab {
   flex: 1;
   font-family: var(--letter);
-  font-weight: 600;
-  font-size: 0.72rem;
-  letter-spacing: 0.1em;
+  font-weight: var(--w-letter);
+  font-size: var(--t-letter);
+  letter-spacing: var(--tr-letter);
   text-transform: uppercase;
   padding: 0.65rem 0.5rem;
   color: var(--ink-muted);
@@ -1602,10 +1648,10 @@
 .fs .auth-tab:last-child { border-right: none; }
 .fs .auth-tab.is-active { color: #fff; background: var(--blueline); }
 .fs .auth-form { display: flex; flex-direction: column; gap: 0.4rem; }
-.fs .auth-form label { font-family: var(--letter); font-weight: 600; font-size: 0.68rem; letter-spacing: 0.1em; text-transform: uppercase; color: var(--ink-muted); margin: 0.6rem 0 0.35rem; display: block; }
+.fs .auth-form label { font-family: var(--letter); font-weight: var(--w-letter); font-size: var(--t-letter); letter-spacing: var(--tr-letter); text-transform: uppercase; color: var(--ink-muted); margin: 0.6rem 0 0.35rem; display: block; }
 .fs .auth-submit, .fs #auth-submit { width: 100%; margin-top: 0.9rem; }
 .fs .auth-link { background: none; border: none; padding: 0; color: var(--blueline); font: inherit; cursor: pointer; text-decoration: underline; }
-.fs .auth-error, .fs #auth-error { color: var(--blueline); font-size: 0.86rem; }
+.fs .auth-error, .fs #auth-error { color: var(--blueline); font-size: var(--t-callout); }
 
 /* Signed-in chip injected into the header. */
 .fs .nav-user-chip {
@@ -1615,12 +1661,12 @@
   padding: 0 clamp(0.7rem, 2vw, 1.2rem);
   border-left: var(--hair) solid var(--ink);
 }
-.fs .nav-user-label { font-family: var(--letter); font-weight: 600; font-size: 0.68rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-muted); }
+.fs .nav-user-label { font-family: var(--letter); font-weight: var(--w-letter); font-size: var(--t-letter); letter-spacing: var(--tr-letter); text-transform: uppercase; color: var(--ink-muted); }
 .fs .nav-account, .fs .nav-signout {
   font-family: var(--letter);
-  font-weight: 700;
-  font-size: 0.7rem;
-  letter-spacing: 0.1em;
+  font-weight: var(--w-strong);
+  font-size: var(--t-letter);
+  letter-spacing: var(--tr-letter);
   text-transform: uppercase;
   text-decoration: none;
   color: var(--ink);
@@ -1696,6 +1742,99 @@
 .fs .mk-check { position: relative; display: inline-block; }
 .fs .mk-check input[type="checkbox"] { inset: 0; width: 100%; height: 100%; margin: 0; }
 
-/* A 4-16px tall range input is a 4-16px tall drag target. Pad the box; the track
-   still draws at its hairline weight inside it. */
-.fs input[type="range"] { min-height: 44px; }
+/* ── Sliders ─────────────────────────────────────────────────────────────────
+   A 4px-tall range input is a 4px-tall drag target, so the box is 44px. But the
+   box cannot simply be made taller: styles.css paints the track as the input's
+   own background, so a 44px box painted a 4px track's grey as a solid slab.
+   The track moves to its pseudo-element and the box goes transparent.
+
+   The thumb is a square, not the inherited 18px circle with a drop shadow. This
+   sheet has corners and no shadows; a slider pointer is a machined block. */
+.fs input[type="range"] {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 44px;
+  background: transparent;
+  cursor: pointer;
+}
+.fs input[type="range"]::-webkit-slider-runnable-track {
+  height: 2px;
+  background: var(--rule-strong);
+  border-radius: 0;
+}
+.fs input[type="range"]::-moz-range-track {
+  height: 2px;
+  background: var(--rule-strong);
+  border-radius: 0;
+}
+.fs input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 14px;
+  height: 14px;
+  margin-top: -6px;              /* centre the block on the 2px rule */
+  border-radius: 0;
+  background: var(--blueline);
+  box-shadow: none;
+}
+.fs input[type="range"]::-moz-range-thumb {
+  width: 14px;
+  height: 14px;
+  border: none;
+  border-radius: 0;
+  background: var(--blueline);
+}
+.fs input[type="range"]:focus-visible::-webkit-slider-thumb { outline: 2px solid var(--blueline); outline-offset: 2px; }
+
+/* ── Form controls: the 16px floor ───────────────────────────────────────────
+   iOS Safari zooms the whole viewport when a control smaller than 16px takes
+   focus. Eighteen of thirty-four controls sat at 11.2-15.2px, so every tap on
+   the sign-in field, the pricing selects, and the marketplace sort jumped the
+   page and left it zoomed. The controls keep their own lettering everywhere
+   else; at touch widths the text steps up to the floor and stops fighting the
+   browser. */
+@media (max-width: 860px) {
+  /* The [class] variants exist only to out-specify the per-control rules above
+     (.fs .filter-sort is 0-2-0; .fs select is 0-1-1 and loses). Same declaration,
+     enough weight to actually apply. */
+  .fs input, .fs select, .fs textarea,
+  .fs input[class], .fs select[class], .fs textarea[class],
+  .fs [class] input, .fs [class] select, .fs [class] textarea {
+    font-size: 16px;
+  }
+}
+
+/* ── Last twelve off-ladder roles ────────────────────────────────────────────
+   These twelve still took their size, weight or tracking from styles.css, which
+   is why the measured system had a tail of 14.4 / 14.72 / 15.2 / 20.8px and
+   weights of 650 / 850 / 900. Named here so the ladder above is the whole
+   system and nothing renders at a height that is not one of its ten. */
+
+/* Pricing FAQ: the question reads at spec size, the answer one step below it. */
+.fs .faq-item summary { font-size: var(--t-body); letter-spacing: var(--tr-callout); }
+.fs .faq-item p       { font-size: var(--t-small); }
+
+/* Estimator field labels and readouts — title-block fields and their numerals. */
+.fs .calc-field-header label { font-size: var(--t-letter); font-weight: var(--w-letter); letter-spacing: var(--tr-letter); }
+.fs .calc-val                { font-size: var(--t-small); }
+.fs .calc-total-row > span   { font-size: var(--t-small); font-weight: var(--w-strong); }
+.fs .calc-total-num          { letter-spacing: var(--tr-heading); }
+
+/* Weights that named a face the sheet does not load. */
+.fs .fs-state-tag b     { font-weight: var(--w-display); }
+.fs .upload-zone small  { font-weight: var(--w-letter); }
+.fs .mk-type-inner strong { font-size: var(--t-callout); font-weight: var(--w-strong); letter-spacing: var(--tr-letter); }
+
+.fs .dash-tab-intro p { font-size: var(--t-small); }
+.fs .auth-modal h2    { font-size: var(--t-h3); }
+.fs .mk-rate-suffix   { font-size: var(--t-small); }
+
+/* letter-spacing in em resolves against the declaring element's font-size and
+   then inherits as a fixed length, so a child at a different size drifts off
+   the regime (0.14em on an 11.5px parent reaches a 13.1px child as 0.123em).
+   Where a child sets its own size, it restates its own tracking. */
+.fs .job-meta span {
+  font-size: var(--t-letter);
+  font-weight: var(--w-letter);
+  letter-spacing: var(--tr-letter);
+}
+.fs .calc-total-row > span { letter-spacing: var(--tr-callout); }

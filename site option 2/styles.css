@@ -280,7 +280,7 @@ h1 {
   color: var(--color-foreground);
   font-size: clamp(3.25rem, 7vw, 6.7rem);
   font-weight: 850;
-  letter-spacing: -0.06em;
+  letter-spacing: -0.04em;
   line-height: 0.9;
 }
 
@@ -977,7 +977,7 @@ input[type="range"] {
   color: var(--color-accent);
   font-size: clamp(3.1rem, 5vw, 4.8rem);
   font-weight: 860;
-  letter-spacing: -0.055em;
+  letter-spacing: -0.04em;
   line-height: 0.92;
   font-variant-numeric: tabular-nums;
 }
