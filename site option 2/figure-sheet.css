@@ -104,8 +104,15 @@
      values — nine of which were near-identical clamps for the single role
      "space a sheet band" (2.4/5vw/4, 2.2/5vw/3.8, 2/5vw/3.4, 2.6/6vw/4.5,
      2.4/6vw/4, 1.8/4vw/2.8, 1.9/4vw/2.8, 2.2/5vw/3.6, 1.6/4vw/2.6) and ten
-     more for "inset a card". Author against the rung, never a number. */
-  --d1:  7.5px;   /* quarter module — a chip's inset, a badge */
+     more for "inset a card". Author against the rung, never a number.
+
+     The bottom rung was a QUARTER module (7.5px) on the first pass and it was
+     too tight: everything the old sheet spaced at 11-13px — two fields side by
+     side, a label above its slider, the gap inside a chip — collapsed onto it,
+     and controls that had read as groups mushed together. A third of the
+     module is the honest bottom: 10 / 15 is a step a reader can see, and both
+     are whole divisions of the printed grid. */
+  --d1:   10px;   /* third of the module — inside a control, chip inset */
   --d2:   15px;   /* half     — label to field, row rhythm */
   --d3:   30px;   /* MODULE   — a card's inset, a tight gutter */
   --d4:   45px;   /* 1.5      — the division between cells of one field */
@@ -841,7 +848,7 @@
     border-right: none;
     border-left: none !important;
     border-bottom: var(--hair) solid var(--rule);
-    padding: var(--d2) var(--d3);
+    padding: var(--d2) var(--gut);
   }
   .fs .fs-plate-caption { position: static; max-width: none; border-right: none; }
   /* Portrait crop keeps the printer and the finished part in frame. */
@@ -1901,16 +1908,40 @@
    under its heading instead of floating centred in the field. */
 .fs .maker-form { max-width: 760px; }
 
-/* Title block, top and bottom. The rail has to be a percentage of the BODY,
-   so it is set on the band itself: a percentage inside a grid item resolves
-   against that item's own track, which for an `auto` track is circular and
-   silently falls back to the gutter (it put the brand at x=42, not 90). The
-   rules still run to the sheet edge; the lettering registers to the border,
-   the way a title block is ruled inside a drawing's frame. */
-.fs .site-header { padding-inline: var(--rail); }
+/* Title block, top and bottom.
+
+   The header stays FULL BLEED — a border block on a drawing runs to the sheet
+   edge, and the blue action reads as the anchor of the whole bar. Padding the
+   header in stranded it: 90px of white at both ends and the action floating as
+   a rectangle in the middle of nothing.
+
+   The brand still registers to the rail, via a rail-width TRACK rather than
+   padding. A percentage inside a grid item resolves against that item's own
+   track, which for an `auto` track is circular and silently falls back to the
+   gutter (it put the brand at x=42, not 90); a percentage in
+   `grid-template-columns` resolves against the grid container's content box,
+   which is the body width and is definite. */
+.fs .site-header { padding-inline: 0; }
+/* On a phone there is no rail track, so the brand carries the rail itself. */
+.fs .brand { padding-inline: var(--gut) var(--d3); }
+
+/* Desktop only. The phone header is a two-row grid-template-areas layout
+   further up this file, and an unscoped `grid-template-columns` here beats it
+   on source order: five tracks against three named areas put SIGN IN straight
+   on top of the wordmark. */
+@media (min-width: 861px) {
+  /* rail | brand | index (+ the block's blank notes cell) | auth | action */
+  .fs .site-header { grid-template-columns: var(--rail) max-content 1fr max-content max-content; }
+  .fs .site-header > .brand { grid-column: 2; padding-left: 0; }
+  /* The two right-hand cells carry the page's only two actions and are the
+     widest lettering in the block; they get the module, not the half-module. */
+  .fs .nav-auth,
+  .fs .nav-cta { padding-inline: var(--d3); }
+}
+
+/* The footer has no bleeding block to anchor it, so it takes the rail as
+   padding: wordmark on the left border, the index running to the right one. */
 .fs .site-footer { padding-inline: var(--rail); grid-template-columns: auto 1fr; }
-.fs .brand { padding-left: 0; }
-.fs .nav-cta { padding-right: var(--d2); }
 
 /* makers.html drops a .proof-band inside a negative sheet that already
    supplies the ground; the band's own 32px inset pushed its heading off the
@@ -1946,7 +1977,7 @@
 .fs .auth-field,
 .fs .panel-title,
 .fs .detail-header-left       { gap: var(--d1); }
-.fs .mk-check                 { padding: var(--d1) var(--d2); gap: var(--d1); }
+.fs .mk-check                 { padding: 0; }   /* the bordered <span> is the chip */
 .fs .mk-fieldset              { gap: var(--d2); }
 .fs .q-selects                { margin-bottom: var(--d2); gap: var(--d1); }
 .fs .compute-options          { margin-top: var(--d2); }
@@ -1997,3 +2028,37 @@
 .fs .detail-panel .button-primary { margin-top: var(--d2); }
 .fs h2                        { margin-bottom: var(--d2); }
 .fs .fs-figno                 { margin-bottom: var(--d2); }
+
+/* The index sat left in a 1fr cell and left a 418px hole at sheet width, with
+   the rule after ABOUT hanging in the middle of it. A title block's cells
+   divide the whole block; they do not stop halfway. Each link takes an equal
+   share of the slack, so the ruling reaches the actions. */
+@media (min-width: 861px) {
+  .fs .nav-links a { flex: 1 1 auto; justify-content: center; }
+}
+
+/* ── Groups that stopped reading as groups ───────────────────────────────────
+   A range input is 44px tall so it can be tapped, but the track it draws is
+   2px in the middle of that. The other 42px is invisible, and the ladder then
+   spaced AROUND it: on the estimator the label sat 40px off its own slider,
+   the tick scale 48px under it, and the next field's label 43px after that —
+   four evenly spaced lines with no grouping at all. Collapsing the hit area's
+   own box makes the authored gap the gap you see. The 44px target is not
+   touched; only its margin is. */
+.fs input[type="range"] { margin-block: -14px; }
+
+/* …and once the slider stops inflating its group, the group separations have
+   to out-rank what is inside them. One module against a third. */
+.fs .range-grid    { gap: var(--d3); }
+.fs .calc-field    { margin-bottom: var(--d3); }
+.fs .compute-options { margin-top: var(--d3); }
+
+/* The estimator's two panels overran the sheet by 17px on a 390px screen: a
+   grid item's automatic minimum size is its content, so the selects inside
+   refused to shrink and pushed the panels past the rail. A module of inset on
+   each side of a 358px panel is also too much of it. */
+@media (max-width: 860px) {
+  .fs .calc-layout > * { min-width: 0; }
+  .fs .calc-inputs,
+  .fs .calc-breakdown { padding: var(--d2); }
+}

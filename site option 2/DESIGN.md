@@ -112,6 +112,15 @@ Only two indents step off the rail, and both are whole modules, so they read as 
 the register column's blueline rule (+½ module) and the commission sheet's bordered field
 (+1½ modules). The single full-colour plate is the one full-bleed element.
 
+The header is the exception that proves it: it stays **full bleed**, because a border block on a
+drawing runs to the sheet edge and the blue action is what anchors the bar. Its brand registers
+to the rail through a rail-width *track* rather than padding — a percentage inside a grid item
+resolves against that item's own track, which for an `auto` track is circular and falls back to
+the gutter; a percentage in `grid-template-columns` resolves against the grid container and is
+definite. The index links take an equal share of the slack (`flex: 1 1 auto`) so the ruling
+reaches the actions instead of stopping halfway across an empty cell. The footer has no bleeding
+block to anchor it, so it takes the rail as padding instead.
+
 Pages carried over from `styles.css` lay out on a different container (`--max: 1180px`, 1rem
 gutter) and several were clamped tighter still by `max-width: 760px / 860px`, which quietly beat
 the `width` override written against them. If a band drifts off the rail, look for a `max-width`
@@ -125,7 +134,7 @@ is a whole number of it, so the spacing system is literally drawn on the page. S
 
 | Token | Value | Role |
 |---|---|---|
-| `--d1` | 7.5px (¼) | a chip's inset, a badge |
+| `--d1` | 10px (⅓) | inside a control, a chip's inset |
 | `--d2` | 15px (½) | label to field, row rhythm |
 | `--d3` | 30px (1 module) | a card's inset, a tight gutter |
 | `--d4` | 45px (1½) | the division between cells of one field |
@@ -141,6 +150,16 @@ Grid gutters use the same rungs and nothing else: 0 where hairline rules divide 
 
 Card grids are three-up at sheet width (`minmax(340px, 1fr)`). At four-up a job blurb came out
 at 26ch — four words a line. **A column narrower than the measure is the column being wrong.**
+
+Two things the ladder cannot see on its own:
+
+- **A quarter module is too small to be the bottom rung.** Everything the old sheet spaced at
+  11–13px collapsed onto it and control groups mushed together. A third of the module is the
+  honest floor: 10 against 15 is a step a reader can actually see.
+- **A 44px tap target is not 44px of ink.** `input[type=range]` draws a 2px track in the middle
+  of its box, so spacing authored *around* the box put a label 40px off its own slider while the
+  next field started 43px away — four evenly spaced lines, no grouping. Range inputs carry
+  `margin-block: -14px` so the authored gap is the gap you see; the target itself is untouched.
 
 ### Sheets
 
