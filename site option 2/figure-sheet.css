@@ -97,7 +97,22 @@
   --lh-letter:  1.2;
   --lh-spec:    1.62;
 
-  --gut: clamp(1.1rem, 4vw, 2.6rem);
+  /* ── The division ladder ────────────────────────────────────────────────
+     `.fs main` prints a 30px drafting grid. That grid is the module, so every
+     division of the sheet is a whole number of it and the spacing system is
+     literally drawn on the page. Six rungs, replacing fifty-one measured
+     values — nine of which were near-identical clamps for the single role
+     "space a sheet band" (2.4/5vw/4, 2.2/5vw/3.8, 2/5vw/3.4, 2.6/6vw/4.5,
+     2.4/6vw/4, 1.8/4vw/2.8, 1.9/4vw/2.8, 2.2/5vw/3.6, 1.6/4vw/2.6) and ten
+     more for "inset a card". Author against the rung, never a number. */
+  --d1:  7.5px;   /* quarter module — a chip's inset, a badge */
+  --d2:   15px;   /* half     — label to field, row rhythm */
+  --d3:   30px;   /* MODULE   — a card's inset, a tight gutter */
+  --d4:   45px;   /* 1.5      — the division between cells of one field */
+  --d5:   60px;   /* 2        — a band inside a sheet */
+  --d6:   90px;   /* 3        — a sheet against its neighbour */
+
+  --gut: clamp(15px, 4vw, 45px);
   --sheet-max: 1260px;
   --hair: 1px;
   --radius: 2px;
@@ -149,7 +164,7 @@
 .fs h2 { font-size: var(--t-h2); }
 .fs h3 { font-size: var(--t-h3); letter-spacing: var(--tr-heading); }
 
-.fs p { margin: 0 0 1rem; line-height: var(--lh-spec); color: var(--ink-muted); max-width: 66ch; }
+.fs p { margin: 0 0 var(--d2); line-height: var(--lh-spec); color: var(--ink-muted); max-width: 66ch; }
 .fs p:last-child { margin-bottom: 0; }
 
 /* A reference numeral in prose points at the same numeral in the drawing. */
@@ -186,8 +201,8 @@
 .fs .brand {
   display: flex;
   align-items: center;
-  gap: 0.7rem;
-  padding: 0 clamp(0.9rem, 2.4vw, 1.6rem);
+  gap: var(--d1);
+  padding: 0 var(--d3);
   border-right: var(--hair) solid var(--ink);
   text-decoration: none;
 }
@@ -207,7 +222,7 @@
 .fs .nav-links a {
   display: flex;
   align-items: center;
-  padding: 1rem clamp(0.7rem, 1.5vw, 1.15rem);
+  padding: var(--d2);
   font-family: var(--letter);
   font-weight: var(--w-letter);
   font-size: var(--t-letter);
@@ -243,7 +258,7 @@
   border-radius: 0;
   border: none;
   border-left: var(--hair) solid var(--ink);
-  padding: 1rem clamp(0.85rem, 2vw, 1.4rem);
+  padding: var(--d2);
   cursor: pointer;
   text-decoration: none;
   transition: background 0.18s var(--draw), color 0.18s var(--draw);
@@ -264,7 +279,7 @@
   border: none;
   border-left: var(--hair) solid var(--ink);
   border-radius: 0;
-  padding: 1rem 1.1rem;
+  padding: var(--d2);
   color: var(--ink);
   cursor: pointer;
 }
@@ -284,21 +299,21 @@
   display: flex;
   align-items: baseline;
   justify-content: space-between;
-  gap: 1rem;
+  gap: var(--d2);
   flex-wrap: wrap;
-  padding: 0.7rem 0;
+  padding: var(--d1) 0;
   border-bottom: var(--hair) solid var(--rule);
   color: var(--ink-muted);
 }
 .fs .fs-stamp b { font-weight: var(--w-strong); color: var(--ink); }
 
 /* ── SHEET 1 — title sheet ────────────────────────────────────────────────── */
-.fs .fs-title-sheet { padding-bottom: clamp(2.4rem, 5vw, 4rem); }
+.fs .fs-title-sheet { padding-bottom: var(--d5); }
 .fs .fs-title-grid {
   display: grid;
-  gap: clamp(1.6rem, 4vw, 3.4rem);
+  gap: var(--d5);
   align-items: center;
-  padding-top: clamp(2.2rem, 5vw, 3.8rem);
+  padding-top: var(--d5);
 }
 @media (min-width: 900px) {
   .fs .fs-title-grid { grid-template-columns: 1.1fr 0.9fr; }
@@ -306,8 +321,8 @@
 
 /* Manual <br> controls the hero breaks; balance/max-width from the base sheet
    would re-wrap a line that fits, so both are cleared here. */
-.fs .fs-abstract h1 { margin-bottom: clamp(1.1rem, 2vw, 1.5rem); text-wrap: normal; max-width: none; }
-.fs .fs-abstract .fs-lead { margin-bottom: clamp(1.5rem, 3vw, 2rem); max-width: 42ch; }
+.fs .fs-abstract h1 { margin-bottom: var(--d2); text-wrap: normal; max-width: none; }
+.fs .fs-abstract .fs-lead { margin-bottom: var(--d3); max-width: 42ch; }
 
 /* Hero drawing as a framed plate on the sheet, so the right column is a
    deliberate figure rather than a diagram floating in empty space. */
@@ -332,12 +347,12 @@
   flex: 1;
   display: grid;
   place-items: center;
-  padding: clamp(1.6rem, 4vw, 2.8rem);
+  padding: var(--d4);
 }
 .fs .fs-hero-plate-art svg { width: 100%; }
 .fs .fs-hero-plate .fs-figcap {
   margin: 0;
-  padding: clamp(0.9rem, 2vw, 1.2rem) clamp(1rem, 2.5vw, 1.5rem);
+  padding: var(--d2) var(--d3);
   border-top: var(--hair) solid var(--ink);
 }
 .fs .fs-hero-plate .fs-figcap span { color: var(--ink-muted); font-size: var(--t-small); }
@@ -347,13 +362,13 @@
    own callouts, tying the reassurance back into the world. */
 .fs .fs-steps {
   list-style: none;
-  margin: 0 0 2rem;
+  margin: 0 0 var(--d3);
   padding: 0;
   display: grid;
-  gap: 0.6rem;
+  gap: var(--d1);
 }
 @media (min-width: 520px) {
-  .fs .fs-steps { grid-template-columns: repeat(3, 1fr); gap: 0.75rem; }
+  .fs .fs-steps { grid-template-columns: repeat(3, 1fr); gap: var(--d2); }
 }
 .fs .fs-steps li {
   display: flex;
@@ -385,7 +400,7 @@
 .fs .fs-steps em {
   display: flex;
   align-items: center;
-  padding: 0.7rem 0.9rem;
+  padding: var(--d1) var(--d2);
   font-style: normal;
 }
 
@@ -395,7 +410,7 @@
 
 .fs .fs-faq-link {
   display: inline-block;
-  margin-top: 1.2rem;
+  margin-top: var(--d2);
   font-family: var(--letter);
   font-weight: var(--w-strong);
   font-size: var(--t-callout);
@@ -406,18 +421,18 @@
 }
 .fs .fs-faq-link:hover { color: var(--blueline-deep); text-decoration: underline; }
 
-.fs .fs-actions { display: flex; flex-wrap: wrap; gap: 0.7rem; align-items: center; }
+.fs .fs-actions { display: flex; flex-wrap: wrap; gap: var(--d1); align-items: center; }
 
 .fs .fs-btn {
   display: inline-flex;
   align-items: center;
-  gap: 0.55rem;
+  gap: var(--d1);
   font-family: var(--letter);
   font-weight: var(--w-strong);
   font-size: var(--t-callout);
   letter-spacing: var(--tr-letter);
   text-transform: uppercase;
-  padding: 0.95rem 1.5rem;
+  padding: var(--d2) var(--d3);
   border-radius: var(--radius);
   text-decoration: none;
   border: var(--hair) solid var(--ink);
@@ -436,7 +451,7 @@
   letter-spacing: var(--tr-letter);
   text-transform: uppercase;
   color: var(--ink-muted);
-  margin-top: 1.1rem;
+  margin-top: var(--d2);
 }
 
 /* ── Figures ──────────────────────────────────────────────────────────────── */
@@ -482,10 +497,10 @@
 
 .fs .fs-figcap {
   display: flex;
-  gap: 0.8rem;
+  gap: var(--d2);
   align-items: baseline;
-  margin-top: 0.9rem;
-  padding-top: 0.7rem;
+  margin-top: var(--d2);
+  padding-top: var(--d1);
   border-top: var(--hair) solid var(--rule);
   color: var(--ink-muted);
 }
@@ -522,7 +537,7 @@
 
 /* ── SHEET 2 — the register pair (the page's one authored motion) ─────────── */
 .fs .fs-register { background: var(--sheet); }
-.fs .fs-register-grid { display: grid; gap: clamp(1.5rem, 4vw, 3.4rem); padding-top: clamp(2rem, 5vw, 3.4rem); }
+.fs .fs-register-grid { display: grid; gap: var(--d5); padding-top: var(--d5); }
 @media (min-width: 940px) {
   .fs .fs-register-grid { grid-template-columns: 0.92fr 1.08fr; align-items: start; }
 }
@@ -555,7 +570,7 @@
   inset: 0;
   display: grid;
   place-items: center;
-  padding: clamp(1.4rem, 4vw, 2.6rem);
+  padding: var(--d4);
   opacity: 0;
   transition: opacity 0.55s var(--draw);
 }
@@ -566,9 +581,9 @@
   position: absolute;
   left: 0; bottom: 0;
   display: flex;
-  gap: 0.9rem;
+  gap: var(--d2);
   align-items: baseline;
-  padding: 0.7rem 1rem;
+  padding: var(--d1) var(--d2);
   border-top: var(--hair) solid var(--ink);
   border-right: var(--hair) solid var(--ink);
   background: var(--sheet);
@@ -577,23 +592,23 @@
 .fs .fs-state-tag b { color: var(--ink); }
 
 .fs .fs-spec-step {
-  padding: clamp(2.4rem, 9vh, 5.5rem) 0 clamp(2.4rem, 9vh, 5.5rem) 1.1rem;
+  padding: var(--d6) 0 var(--d6) var(--d2);
   border-bottom: var(--hair) solid var(--rule);
 }
 /* Below the sticky breakpoint the plate scrolls away with the steps, so the
    viewport-tall gaps that pace the desktop scroll-lock become dead space.
    Tighten the steps into a readable list. */
 @media (max-width: 939.98px) {
-  .fs .fs-spec-step { padding-block: clamp(1.6rem, 5vw, 2.6rem); }
+  .fs .fs-spec-step { padding-block: var(--d4); }
 }
 .fs .fs-spec-step:last-child { border-bottom: none; }
-.fs .fs-spec-step h3 { margin-bottom: 0.75rem; }
+.fs .fs-spec-step h3 { margin-bottom: var(--d2); }
 .fs .fs-spec-step .fs-figno {
   display: flex;
   align-items: center;
-  gap: 0.6rem;
+  gap: var(--d1);
   color: var(--ink-muted);
-  margin-bottom: 0.9rem;
+  margin-bottom: var(--d2);
   transition: color 0.35s var(--draw);
 }
 /* Register mark: hollow while the sheet is off register, filled when it locks.
@@ -634,12 +649,12 @@
 .fs .fs-parties {
   display: grid;
   gap: 0;
-  padding: clamp(2rem, 5vw, 3.4rem) 0 clamp(2.4rem, 6vw, 4rem);
+  padding: var(--d5) 0 var(--d5);
 }
 @media (min-width: 860px) { .fs .fs-parties { grid-template-columns: repeat(3, 1fr); } }
 
 .fs .fs-party {
-  padding: clamp(1.4rem, 3vw, 2.2rem) clamp(1.2rem, 3vw, 2.2rem);
+  padding: var(--d3);
   border-top: var(--hair) solid rgba(251, 251, 250, 0.22);
 }
 @media (min-width: 860px) {
@@ -647,15 +662,15 @@
   .fs .fs-party:first-child { border-left: none; padding-left: 0; }
   .fs .fs-party:last-child { padding-right: 0; }
 }
-.fs .fs-party .fs-figno { color: #8fb0ff; display: block; margin-bottom: 1.2rem; }
-.fs .fs-party svg { width: 100%; max-width: 190px; height: auto; margin-bottom: 1.4rem; }
-.fs .fs-party h3 { margin-bottom: 0.6rem; }
+.fs .fs-party .fs-figno { color: #8fb0ff; display: block; margin-bottom: var(--d2); }
+.fs .fs-party svg { width: 100%; max-width: 190px; height: auto; margin-bottom: var(--d2); }
+.fs .fs-party h3 { margin-bottom: var(--d1); }
 
 .fs .fs-negative .fs-heading-block {
   display: grid;
-  gap: clamp(1.2rem, 4vw, 3rem);
+  gap: var(--d4);
   align-items: end;
-  padding: clamp(2.4rem, 6vw, 4rem) 0 0;
+  padding: var(--d5) 0 0;
 }
 @media (min-width: 860px) {
   .fs .fs-negative .fs-heading-block { grid-template-columns: 1.15fr 1fr; }
@@ -677,21 +692,21 @@
   position: absolute;
   left: 0; bottom: 0;
   max-width: min(46ch, 92%);
-  padding: clamp(1rem, 2.5vw, 1.5rem) clamp(1.1rem, 3vw, 1.9rem);
+  padding: var(--d3);
   background: var(--sheet);
   border-top: var(--hair) solid var(--ink);
   border-right: var(--hair) solid var(--ink);
 }
-.fs .fs-plate-caption .fs-figno { display: block; color: var(--blueline); margin-bottom: 0.5rem; }
-.fs .fs-plate-caption h2 { font-size: var(--t-h2-sm); margin-bottom: 0.5rem; }
+.fs .fs-plate-caption .fs-figno { display: block; color: var(--blueline); margin-bottom: var(--d1); }
+.fs .fs-plate-caption h2 { font-size: var(--t-h2-sm); margin-bottom: var(--d1); }
 .fs .fs-plate-caption p { font-size: var(--t-small); margin: 0; }
 
 /* ── SHEET 5 — claims ─────────────────────────────────────────────────────── */
-.fs .fs-claims-sheet { padding-bottom: clamp(2.6rem, 6vw, 4.5rem); }
+.fs .fs-claims-sheet { padding-bottom: var(--d5); }
 /* padding-block, not padding-top: this grid is the last block in its sheet on
    about/faq/marketplace, and with no bottom padding its last line landed 1px
    above the next sheet's edge. */
-.fs .fs-claims-grid { display: grid; gap: clamp(1.6rem, 4vw, 3.2rem); padding-block: clamp(2rem, 5vw, 3.4rem); }
+.fs .fs-claims-grid { display: grid; gap: var(--d4); padding-block: var(--d5); }
 @media (min-width: 900px) { .fs .fs-claims-grid { grid-template-columns: 0.8fr 1.2fr; } }
 
 .fs .fs-claims { list-style: none; margin: 0; padding: 0; counter-reset: claim; }
@@ -700,9 +715,9 @@
 .fs .fs-claim summary {
   display: grid;
   grid-template-columns: 2.6rem 1fr auto;
-  gap: 0.8rem;
+  gap: var(--d2);
   align-items: baseline;
-  padding: 1.15rem 0;
+  padding: var(--d2) 0;
   cursor: pointer;
   list-style: none;
   font-family: var(--letter);
@@ -730,28 +745,28 @@
 .fs .fs-claim[open] summary::after { content: "\2013"; }
 .fs .fs-claim summary:hover { color: var(--blueline); }
 .fs .fs-claim > p {
-  padding: 0 0 1.3rem 3.4rem;
+  padding: 0 0 var(--d2) var(--d5);
   margin: 0;
   max-width: 62ch;
 }
 
 /* ── Commission — full-width call-to-action sheet ─────────────────────────── */
-.fs .fs-commission-sheet { padding: clamp(2.2rem, 5vw, 3.6rem) 0; }
+.fs .fs-commission-sheet { padding: var(--d5) 0; }
 .fs .fs-closing {
   border: var(--hair) solid var(--ink);
-  padding: clamp(1.6rem, 4vw, 2.8rem);
+  padding: var(--d4);
   background: var(--blueline-wash);
   display: grid;
-  gap: clamp(1.3rem, 3vw, 2.6rem);
+  gap: var(--d4);
   align-items: center;
 }
 /* At sheet width the copy holds the left, the action anchors the right. */
 @media (min-width: 720px) {
   .fs .fs-closing { grid-template-columns: minmax(0, 1fr) auto; }
 }
-.fs .fs-closing h2 { margin-bottom: 0.6rem; font-size: var(--t-h2-sm); max-width: 22ch; }
+.fs .fs-closing h2 { margin-bottom: var(--d1); font-size: var(--t-h2-sm); max-width: 22ch; }
 .fs .fs-closing p { color: var(--ink); margin-bottom: 0; max-width: 58ch; }
-.fs .fs-closing .fs-figno { display: block; color: var(--blueline); margin-bottom: 0.9rem; }
+.fs .fs-closing .fs-figno { display: block; color: var(--blueline); margin-bottom: var(--d2); }
 .fs .fs-closing .fs-btn { justify-self: start; white-space: nowrap; }
 
 /* ── Footer as the sheet's bottom title block ─────────────────────────────── */
@@ -775,7 +790,7 @@
   height: 16px;
   width: 81px;
   align-self: center;
-  margin: 1.1rem clamp(1rem, 3vw, 1.8rem);
+  margin: var(--d2) var(--d3);
   opacity: 1;
   filter: grayscale(1);
 }
@@ -790,7 +805,7 @@
 .fs .site-footer a {
   display: flex;
   align-items: center;
-  padding: 1.1rem clamp(0.8rem, 2vw, 1.3rem);
+  padding: var(--d2);
   font-family: var(--letter);
   font-weight: var(--w-letter);
   font-size: var(--t-letter);
@@ -826,7 +841,7 @@
     border-right: none;
     border-left: none !important;
     border-bottom: var(--hair) solid var(--rule);
-    padding: 0.9rem clamp(0.9rem, 2.4vw, 1.6rem);
+    padding: var(--d2) var(--d3);
   }
   .fs .fs-plate-caption { position: static; max-width: none; border-right: none; }
   /* Portrait crop keeps the printer and the finished part in frame. */
@@ -852,7 +867,7 @@
     --t-lead: 1.0625rem;
   }
   .fs .fs-claim summary { grid-template-columns: 2.2rem 1fr auto; }
-  .fs .fs-claim > p { padding-left: 3rem; }
+  .fs .fs-claim > p { padding-left: var(--d4); }
 }
 
 /* ── Reduced motion: every sheet permanently in register, all strokes drawn ── */
@@ -894,9 +909,9 @@
   isolation: auto;
   background: var(--sheet);
   border-bottom: var(--hair) solid var(--ink);
-  padding: clamp(2.2rem, 5vw, 3.6rem) var(--gut) clamp(1.8rem, 4vw, 2.8rem);
+  padding: var(--d5) var(--gut) var(--d4);
 }
-.fs .page-hero.compact-hero { padding-block: clamp(1.9rem, 4vw, 2.8rem); }
+.fs .page-hero.compact-hero { padding-block: var(--d4); }
 .fs .page-hero > *,
 .fs .create-hero > * { width: min(var(--sheet-max), 100%); margin-inline: auto; }
 
@@ -908,7 +923,7 @@
   letter-spacing: var(--tr-letter);
   font-size: var(--t-letter);
   color: var(--blueline);
-  margin: 0 0 0.9rem;
+  margin: 0 0 var(--d2);
 }
 /* .page-hero h1 / .create-hero h1 used to restate the base heading rule with a
    line-height of 0.96 against the base 0.94 — one role, two leadings, split
@@ -929,24 +944,24 @@
 .fs .section {
   width: min(var(--sheet-max), calc(100% - var(--gut) * 2));
   margin-inline: auto;
-  padding-block: clamp(2rem, 5vw, 3.4rem);
+  padding-block: var(--d5);
   border-bottom: var(--hair) solid var(--rule);
 }
 .fs .section-heading h2,
 .fs .split-section h2,
 .fs .faq-strip h2,
 .fs .proof-band h2 { font-family: var(--letter); text-transform: uppercase; color: var(--ink); }
-.fs .split-section { display: grid; gap: clamp(1.2rem, 4vw, 3rem); }
+.fs .split-section { display: grid; gap: var(--d4); }
 @media (min-width: 860px) { .fs .split-section { grid-template-columns: 1fr 1fr; align-items: start; } }
 .fs .trust-grid { display: grid; gap: 0; }
 @media (min-width: 760px) { .fs .trust-grid { grid-template-columns: repeat(3, 1fr); } }
 .fs .trust-grid article {
-  padding: clamp(1.2rem, 3vw, 2rem);
+  padding: var(--d3);
   border: var(--hair) solid var(--rule);
   margin: -0.5px 0 0 -0.5px;
   background: var(--sheet);
 }
-.fs .trust-grid h3, .fs .trust-grid article h3 { font-family: var(--letter); text-transform: uppercase; color: var(--ink); margin-bottom: 0.5rem; }
+.fs .trust-grid h3, .fs .trust-grid article h3 { font-family: var(--letter); text-transform: uppercase; color: var(--ink); margin-bottom: var(--d1); }
 
 /* reveal entry fade is compatible with the world; keep it subtle. */
 .fs .reveal { opacity: 0; transform: translateY(10px); transition: opacity 0.6s var(--draw), transform 0.6s var(--draw); }
@@ -957,7 +972,7 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 0.5rem;
+  gap: var(--d1);
   min-height: 0;
   font-family: var(--letter);
   font-weight: var(--w-strong);
@@ -965,7 +980,7 @@
   letter-spacing: var(--tr-letter);
   text-transform: uppercase;
   line-height: 1;
-  padding: 0.9rem 1.4rem;
+  padding: var(--d2);
   border: var(--hair) solid var(--ink);
   border-radius: var(--radius);
   background: var(--sheet);
@@ -997,7 +1012,7 @@
 .fs textarea {
   width: 100%;
   min-height: 46px;
-  padding: 0.7rem 0.8rem;
+  padding: var(--d1) var(--d2);
   font-family: var(--spec);
   font-weight: var(--w-spec-med);
   color: var(--ink);
@@ -1007,7 +1022,7 @@
   box-shadow: none;
 }
 .fs textarea { min-height: 120px; resize: vertical; line-height: var(--lh-spec); }
-.fs select { padding-right: 1.8rem; cursor: pointer; }
+.fs select { padding-right: var(--d3); cursor: pointer; }
 .fs input::placeholder, .fs textarea::placeholder { color: var(--ink-muted); opacity: 0.6; }
 .fs input:focus,
 .fs select:focus,
@@ -1032,7 +1047,7 @@
   letter-spacing: var(--tr-letter);
   text-transform: uppercase;
   color: var(--ink-muted);
-  margin: 0.9rem 0 0.45rem;
+  margin: var(--d2) 0 var(--d1);
 }
 
 /* ── Status pills → title-block stamps ────────────────────────────────────── */
@@ -1040,7 +1055,7 @@
   display: inline-flex;
   align-items: center;
   align-self: flex-start;
-  padding: 0.28rem 0.6rem;
+  padding: var(--d1);
   font-family: var(--letter);
   font-weight: var(--w-strong);
   font-size: var(--t-micro);
@@ -1082,10 +1097,10 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.5rem;
-  padding: 0.9rem 0;
+  gap: var(--d1);
+  padding: var(--d2) 0;
   border-bottom: var(--hair) solid var(--ink);
-  margin-bottom: clamp(1.4rem, 3vw, 2.2rem);
+  margin-bottom: var(--d3);
 }
 .fs .filter-pill {
   font-family: var(--letter);
@@ -1093,7 +1108,7 @@
   font-size: var(--t-letter);
   letter-spacing: var(--tr-letter);
   text-transform: uppercase;
-  padding: 0.5rem 0.85rem;
+  padding: var(--d1) var(--d2);
   color: var(--ink-muted);
   background: var(--sheet);
   border: var(--hair) solid var(--rule-strong);
@@ -1103,10 +1118,10 @@
 }
 .fs .filter-pill:hover { color: var(--ink); border-color: var(--ink); }
 .fs .filter-pill.is-active { color: #fff; background: var(--blueline); border-color: var(--blueline); }
-.fs .filter-divider { width: var(--hair); align-self: stretch; background: var(--rule); margin: 0 0.3rem; }
+.fs .filter-divider { width: var(--hair); align-self: stretch; background: var(--rule); margin: 0 var(--d1); }
 .fs .filter-sort {
   min-height: 0;
-  padding: 0.45rem 1.8rem 0.45rem 0.6rem;
+  padding: var(--d1) var(--d3) var(--d1) var(--d1);
   font-family: var(--letter);
   font-size: var(--t-letter);
   letter-spacing: var(--tr-letter);
@@ -1123,15 +1138,19 @@
 }
 .fs .job-grid {
   display: grid;
-  gap: clamp(0.9rem, 2vw, 1.3rem);
-  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: var(--d2);
+  /* 260px gave four columns at sheet width, and a job blurb came out at 26ch —
+     four words a line. DESIGN.md's rule is that a column narrower than the
+     measure is the column being wrong, so the cards are three-up, on the same
+     cadence as the parties and the price plans. */
+  grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
 }
 .fs .job-card {
   position: relative;
   display: flex;
   flex-direction: column;
-  gap: 0.7rem;
-  padding: clamp(1.1rem, 2.4vw, 1.5rem);
+  gap: var(--d1);
+  padding: var(--d3);
   cursor: pointer;
   transition: border-color 0.18s var(--draw);
 }
@@ -1141,9 +1160,9 @@
 .fs .job-meta {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.4rem 0.7rem;
+  gap: var(--d1) var(--d1);
   margin-top: auto;
-  padding-top: 0.7rem;
+  padding-top: var(--d1);
   border-top: var(--hair) solid var(--rule);
   font-family: var(--letter);
   font-weight: var(--w-letter);
@@ -1159,7 +1178,7 @@
   font-size: var(--t-letter);
   letter-spacing: var(--tr-letter);
   text-transform: uppercase;
-  padding: 0.55rem 0.9rem;
+  padding: var(--d1) var(--d2);
   color: var(--blueline);
   background: transparent;
   border: var(--hair) solid var(--blueline);
@@ -1188,14 +1207,14 @@
   cursor: pointer;
 }
 .fs .detail-close:hover { background: var(--ink); color: var(--sheet); }
-.fs .detail-body { padding: clamp(1rem, 2.5vw, 1.5rem); display: flex; flex-direction: column; gap: 1.1rem; }
+.fs .detail-body { padding: var(--d3); display: flex; flex-direction: column; gap: var(--d2); }
 .fs .detail-job-desc { color: var(--ink-muted); }
 .fs .detail-meta-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0; border: var(--hair) solid var(--rule); }
 .fs .detail-meta-item {
   display: flex;
   flex-direction: column;
-  gap: 0.25rem;
-  padding: 0.7rem 0.8rem;
+  gap: var(--d1);
+  padding: var(--d1) var(--d2);
   border: var(--hair) solid var(--rule);
   margin: -0.5px 0 0 -0.5px;
 }
@@ -1208,10 +1227,10 @@
   color: var(--ink-muted);
 }
 .fs .detail-meta-item strong { font-family: var(--spec); font-weight: var(--w-letter); color: var(--ink); font-size: var(--t-small); }
-.fs .detail-divider { height: var(--hair); background: var(--ink); margin: 0.4rem 0; }
-.fs .bid-form-section h3 { font-family: var(--letter); text-transform: uppercase; color: var(--ink); margin-bottom: 0.8rem; }
-.fs .bid-form { display: flex; flex-direction: column; gap: 0.6rem; }
-.fs .bid-row { display: grid; grid-template-columns: 1fr 1fr; gap: 0.7rem; }
+.fs .detail-divider { height: var(--hair); background: var(--ink); margin: var(--d1) 0; }
+.fs .bid-form-section h3 { font-family: var(--letter); text-transform: uppercase; color: var(--ink); margin-bottom: var(--d2); }
+.fs .bid-form { display: flex; flex-direction: column; gap: var(--d1); }
+.fs .bid-row { display: grid; grid-template-columns: 1fr 1fr; gap: var(--d1); }
 .fs .bid-field { display: flex; flex-direction: column; }
 .fs .bid-field label {
   font-family: var(--letter);
@@ -1220,10 +1239,10 @@
   letter-spacing: var(--tr-letter);
   text-transform: uppercase;
   color: var(--ink-muted);
-  margin-bottom: 0.35rem;
+  margin-bottom: var(--d1);
 }
 .fs .bid-submitted-msg {
-  padding: 0.9rem;
+  padding: var(--d2);
   border: var(--hair) solid var(--blueline);
   background: var(--blueline-wash);
   color: var(--ink);
@@ -1251,14 +1270,14 @@
   width: min(var(--sheet-max), calc(100% - var(--gut) * 2));
   margin-inline: auto;
   display: grid;
-  gap: clamp(0.9rem, 2vw, 1.4rem);
-  padding-block: clamp(1.6rem, 4vw, 2.6rem);
+  gap: var(--d2);
+  padding-block: var(--d4);
 }
 @media (min-width: 960px) { .fs .studio-layout { grid-template-columns: 0.9fr 1.2fr 0.9fr; align-items: start; } }
 .fs .control-panel,
 .fs .model-panel,
-.fs .quote-panel { padding: clamp(1.1rem, 2.4vw, 1.6rem); display: flex; flex-direction: column; }
-.fs .panel-title { display: flex; flex-direction: column; gap: 0.2rem; margin-bottom: 1rem; padding-bottom: 0.7rem; border-bottom: var(--hair) solid var(--rule); }
+.fs .quote-panel { padding: var(--d3); display: flex; flex-direction: column; }
+.fs .panel-title { display: flex; flex-direction: column; gap: 0.2rem; margin-bottom: var(--d2); padding-bottom: var(--d1); border-bottom: var(--hair) solid var(--rule); }
 .fs .panel-title > span {
   font-family: var(--letter);
   font-weight: var(--w-letter);
@@ -1270,7 +1289,7 @@
 .fs .panel-title h2 { font-family: var(--letter); text-transform: uppercase; color: var(--ink); font-size: var(--t-h3); }
 
 /* Mode tabs / segmented control → sheet index tabs */
-.fs .mode-tabs { display: flex; gap: 0; border: var(--hair) solid var(--ink); border-radius: var(--radius); overflow: hidden; margin-bottom: 1rem; }
+.fs .mode-tabs { display: flex; gap: 0; border: var(--hair) solid var(--ink); border-radius: var(--radius); overflow: hidden; margin-bottom: var(--d2); }
 .fs .mode-tab {
   flex: 1;
   font-family: var(--letter);
@@ -1278,7 +1297,7 @@
   font-size: var(--t-letter);
   letter-spacing: var(--tr-letter);
   text-transform: uppercase;
-  padding: 0.7rem 0.5rem;
+  padding: var(--d1);
   color: var(--ink-muted);
   background: var(--sheet);
   border: none;
@@ -1292,8 +1311,8 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 0.5rem;
-  padding: clamp(1.4rem, 4vw, 2.2rem);
+  gap: var(--d1);
+  padding: var(--d3);
   text-align: center;
   border: var(--hair) dashed var(--rule-strong);
   border-radius: var(--radius);
@@ -1307,8 +1326,8 @@
 .fs #upload-label { font-family: var(--letter); font-weight: var(--w-letter); text-transform: uppercase; letter-spacing: var(--tr-letter); font-size: var(--t-callout); color: var(--ink); }
 .fs .upload-zone small { font-family: var(--letter); letter-spacing: var(--tr-letter); text-transform: uppercase; font-size: var(--t-micro); color: var(--ink-muted); }
 
-.fs .range-grid { display: grid; gap: 0.9rem; margin-top: 0.5rem; }
-.fs .range-grid label { display: grid; gap: 0.4rem; }
+.fs .range-grid { display: grid; gap: var(--d2); margin-top: var(--d1); }
+.fs .range-grid label { display: grid; gap: var(--d1); }
 .fs .range-grid label > span,
 .fs .compute-options label > span { font-family: var(--letter); font-weight: var(--w-letter); font-size: var(--t-letter); letter-spacing: var(--tr-letter); text-transform: uppercase; color: var(--ink-muted); }
 .fs .range-grid strong { font-family: var(--letter); font-variant-numeric: tabular-nums; color: var(--ink); font-size: var(--t-small); }
@@ -1325,7 +1344,7 @@
 .fs .viewer-badge {
   position: absolute;
   left: 0.6rem; top: 0.6rem;
-  padding: 0.3rem 0.6rem;
+  padding: var(--d1);
   font-family: var(--letter);
   font-weight: var(--w-letter);
   font-size: var(--t-micro);
@@ -1340,22 +1359,22 @@
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
   gap: 0;
-  margin-top: 1rem;
+  margin-top: var(--d2);
   border: var(--hair) solid var(--rule);
 }
-.fs .generator-strip > div { padding: 0.6rem 0.7rem; border: var(--hair) solid var(--rule); margin: -0.5px 0 0 -0.5px; }
+.fs .generator-strip > div { padding: var(--d1); border: var(--hair) solid var(--rule); margin: -0.5px 0 0 -0.5px; }
 .fs .generator-strip span { display: block; font-family: var(--letter); font-weight: var(--w-letter); font-size: var(--t-micro); letter-spacing: var(--tr-letter); text-transform: uppercase; color: var(--ink-muted); }
 .fs .generator-strip strong { font-family: var(--spec); font-size: var(--t-callout); color: var(--ink); }
 
-.fs .worker-panel { margin-top: 1rem; padding-top: 1rem; border-top: var(--hair) solid var(--rule); }
-.fs .compute-presets { display: flex; gap: 0.5rem; margin: 0.6rem 0; }
+.fs .worker-panel { margin-top: var(--d2); padding-top: var(--d2); border-top: var(--hair) solid var(--rule); }
+.fs .compute-presets { display: flex; gap: var(--d1); margin: var(--d1) 0; }
 .fs .preset-button {
   font-family: var(--letter);
   font-weight: var(--w-letter);
   font-size: var(--t-letter);
   letter-spacing: var(--tr-letter);
   text-transform: uppercase;
-  padding: 0.5rem 0.8rem;
+  padding: var(--d1) var(--d2);
   color: var(--ink-muted);
   background: var(--sheet);
   border: var(--hair) solid var(--rule-strong);
@@ -1363,11 +1382,11 @@
   cursor: pointer;
 }
 .fs .preset-button.is-selected { color: #fff; background: var(--blueline); border-color: var(--blueline); }
-.fs .compute-options { display: grid; grid-template-columns: 1fr 1fr; gap: 0.7rem; }
-.fs .preflight-panel { margin-top: 0.7rem; padding: 0.7rem; border: var(--hair) solid var(--rule); background: var(--sheet-2); font-size: var(--t-callout); }
-.fs .worker-actions { margin-top: 0.8rem; }
-.fs .model-links { margin-top: 0.7rem; display: flex; flex-wrap: wrap; gap: 0.5rem; }
-.fs .video-progress { margin-top: 0.8rem; }
+.fs .compute-options { display: grid; grid-template-columns: 1fr 1fr; gap: var(--d1); }
+.fs .preflight-panel { margin-top: var(--d1); padding: var(--d1); border: var(--hair) solid var(--rule); background: var(--sheet-2); font-size: var(--t-callout); }
+.fs .worker-actions { margin-top: var(--d2); }
+.fs .model-links { margin-top: var(--d1); display: flex; flex-wrap: wrap; gap: var(--d1); }
+.fs .video-progress { margin-top: var(--d2); }
 .fs .video-progress-track { height: 8px; background: var(--sheet-2); border: var(--hair) solid var(--rule-strong); border-radius: var(--radius); overflow: hidden; }
 /* scaleX rather than width: the fill is a solid colour, so scaling is visually
    identical and the transition composites instead of laying out. */
@@ -1384,13 +1403,13 @@
 }
 
 .fs .quote-total { font-family: var(--letter); font-weight: var(--w-display); font-size: var(--t-h2-sm); color: var(--ink); line-height: 1; }
-.fs .quote-panel .signal-label { margin-top: 0.3rem; }
-.fs .calc-rows { display: flex; flex-direction: column; margin: 1rem 0; border-top: var(--hair) solid var(--rule); }
+.fs .quote-panel .signal-label { margin-top: var(--d1); }
+.fs .calc-rows { display: flex; flex-direction: column; margin: var(--d2) 0; border-top: var(--hair) solid var(--rule); }
 .fs .calc-row {
   display: flex;
   justify-content: space-between;
-  gap: 1rem;
-  padding: 0.55rem 0;
+  gap: var(--d2);
+  padding: var(--d1) 0;
   border-bottom: var(--hair) solid var(--rule);
   font-family: var(--spec);
   font-size: var(--t-small);
@@ -1398,18 +1417,18 @@
 }
 .fs .calc-row span:last-child { font-family: var(--letter); font-variant-numeric: tabular-nums; color: var(--ink); font-weight: var(--w-letter); }
 .fs .calc-discount, .fs .calc-row .calc-discount { color: var(--blueline); }
-.fs .q-selects { margin-top: 0.5rem; }
-.fs .material-row { display: flex; gap: 0.5rem; margin: 1rem 0; }
+.fs .q-selects { margin-top: var(--d1); }
+.fs .material-row { display: flex; gap: var(--d1); margin: var(--d2) 0; }
 .fs .material {
   display: inline-flex;
   align-items: center;
-  gap: 0.4rem;
+  gap: var(--d1);
   font-family: var(--letter);
   font-weight: var(--w-letter);
   font-size: var(--t-letter);
   letter-spacing: var(--tr-letter);
   text-transform: uppercase;
-  padding: 0.55rem 0.8rem;
+  padding: var(--d1) var(--d2);
   color: var(--ink-muted);
   background: var(--sheet);
   border: var(--hair) solid var(--rule-strong);
@@ -1434,30 +1453,30 @@
   );
 }
 .fs .material .swatch-blue { background: var(--sheet); }
-.fs .quote-panel .button { width: 100%; margin-top: 0.5rem; }
-.fs .small-note { font-family: var(--letter); text-transform: uppercase; letter-spacing: var(--tr-letter); font-size: var(--t-letter); color: var(--ink-muted); margin-top: 0.7rem; }
+.fs .quote-panel .button { width: 100%; margin-top: var(--d1); }
+.fs .small-note { font-family: var(--letter); text-transform: uppercase; letter-spacing: var(--tr-letter); font-size: var(--t-letter); color: var(--ink-muted); margin-top: var(--d1); }
 .fs .small-note strong { color: var(--ink); }
 
 /* ============================================================================
    MAKERS
    ========================================================================== */
-.fs .maker-onboard { width: min(var(--sheet-max), calc(100% - var(--gut) * 2)); margin-inline: auto; padding-block: clamp(1.8rem, 4vw, 2.8rem); }
-.fs .onboard-header { margin-bottom: 1.6rem; }
+.fs .maker-onboard { width: min(var(--sheet-max), calc(100% - var(--gut) * 2)); margin-inline: auto; padding-block: var(--d4); }
+.fs .onboard-header { margin-bottom: var(--d3); }
 .fs .onboard-header h2, .fs .feed-header h2 { font-family: var(--letter); text-transform: uppercase; color: var(--ink); }
-.fs .maker-form { border: var(--hair) solid var(--ink); border-radius: var(--radius); padding: clamp(1.2rem, 3vw, 2rem); background: var(--sheet); display: flex; flex-direction: column; gap: 0.4rem; }
-.fs .form-error { padding: 0.7rem 0.9rem; border: var(--hair) solid var(--blueline); background: var(--blueline-wash); color: var(--ink); font-size: var(--t-callout); }
+.fs .maker-form { border: var(--hair) solid var(--ink); border-radius: var(--radius); padding: var(--d3); background: var(--sheet); display: flex; flex-direction: column; gap: var(--d1); }
+.fs .form-error { padding: var(--d1) var(--d2); border: var(--hair) solid var(--blueline); background: var(--blueline-wash); color: var(--ink); font-size: var(--t-callout); }
 .fs .mk-field { display: flex; flex-direction: column; }
-.fs .mk-fieldset { border: none; padding: 0; margin: 0.6rem 0; }
-.fs .mk-fieldset legend { padding: 0; margin-bottom: 0.6rem; }
-.fs .mk-type-grid { display: grid; gap: 0.6rem; }
+.fs .mk-fieldset { border: none; padding: 0; margin: var(--d1) 0; }
+.fs .mk-fieldset legend { padding: 0; margin-bottom: var(--d1); }
+.fs .mk-type-grid { display: grid; gap: var(--d1); }
 @media (min-width: 620px) { .fs .mk-type-grid { grid-template-columns: repeat(3, 1fr); } }
 .fs .mk-type-card { position: relative; cursor: pointer; }
 .fs .mk-type-card input[type="radio"] { position: absolute; opacity: 0; }
-.fs .mk-type-inner { display: block; height: 100%; padding: 0.9rem; border: var(--hair) solid var(--rule-strong); border-radius: var(--radius); background: var(--sheet); transition: border-color 0.18s var(--draw); }
+.fs .mk-type-inner { display: block; height: 100%; padding: var(--d2); border: var(--hair) solid var(--rule-strong); border-radius: var(--radius); background: var(--sheet); transition: border-color 0.18s var(--draw); }
 .fs .mk-type-card input:checked + .mk-type-inner { border-color: var(--blueline); box-shadow: inset 0 -3px 0 -1px var(--blueline); }
-.fs .mk-type-inner strong { display: block; font-family: var(--letter); text-transform: uppercase; letter-spacing: var(--tr-callout); color: var(--ink); margin-bottom: 0.3rem; }
+.fs .mk-type-inner strong { display: block; font-family: var(--letter); text-transform: uppercase; letter-spacing: var(--tr-callout); color: var(--ink); margin-bottom: var(--d1); }
 .fs .mk-type-inner span { font-family: var(--spec); font-size: var(--t-callout); color: var(--ink-muted); line-height: var(--lh-spec); }
-.fs .mk-check-grid { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.fs .mk-check-grid { display: flex; flex-wrap: wrap; gap: var(--d1); }
 .fs .mk-check { cursor: pointer; }
 .fs .mk-check input[type="checkbox"] { position: absolute; opacity: 0; }
 .fs .mk-check span {
@@ -1467,42 +1486,42 @@
   font-size: var(--t-letter);
   letter-spacing: var(--tr-letter);
   text-transform: uppercase;
-  padding: 0.5rem 0.85rem;
+  padding: var(--d1) var(--d2);
   color: var(--ink-muted);
   background: var(--sheet);
   border: var(--hair) solid var(--rule-strong);
   border-radius: var(--radius);
 }
 .fs .mk-check:has(input:checked) span { color: #fff; background: var(--blueline); border-color: var(--blueline); }
-.fs .mk-row { display: grid; gap: 0.9rem; }
+.fs .mk-row { display: grid; gap: var(--d2); }
 @media (min-width: 620px) { .fs .mk-row { grid-template-columns: 1fr 1fr; } }
 .fs .mk-rate-wrap { display: flex; align-items: center; border: var(--hair) solid var(--rule-strong); border-radius: var(--radius); overflow: hidden; }
 .fs .mk-rate-wrap:focus-within { border-color: var(--blueline); }
-.fs .mk-rate-prefix, .fs .mk-rate-suffix { padding: 0 0.6rem; font-family: var(--letter); color: var(--ink-muted); background: var(--sheet-2); align-self: stretch; display: flex; align-items: center; }
+.fs .mk-rate-prefix, .fs .mk-rate-suffix { padding: 0 var(--d1); font-family: var(--letter); color: var(--ink-muted); background: var(--sheet-2); align-self: stretch; display: flex; align-items: center; }
 .fs .mk-rate-wrap input { border: none; min-height: 44px; }
 .fs .mk-rate-wrap input:focus { outline: none; }
-.fs .mk-hint, .fs .calc-hint { font-family: var(--spec); font-size: var(--t-callout); color: var(--ink-muted); margin: 0.4rem 0 0; }
-.fs .mk-submit { margin-top: 1rem; align-self: flex-start; }
-.fs .feed-header { display: flex; justify-content: space-between; align-items: flex-end; gap: 1rem; flex-wrap: wrap; margin-bottom: 1.4rem; }
-.fs .maker-feed { display: grid; gap: clamp(0.9rem, 2vw, 1.3rem); grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); }
-.fs .maker-job-card { display: flex; flex-direction: column; gap: 0.7rem; padding: clamp(1.1rem, 2.4vw, 1.5rem); }
-.fs .maker-card-top { display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; }
+.fs .mk-hint, .fs .calc-hint { font-family: var(--spec); font-size: var(--t-callout); color: var(--ink-muted); margin: var(--d1) 0 0; }
+.fs .mk-submit { margin-top: var(--d2); align-self: flex-start; }
+.fs .feed-header { display: flex; justify-content: space-between; align-items: flex-end; gap: var(--d2); flex-wrap: wrap; margin-bottom: var(--d2); }
+.fs .maker-feed { display: grid; gap: var(--d2); grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); }
+.fs .maker-job-card { display: flex; flex-direction: column; gap: var(--d1); padding: var(--d3); }
+.fs .maker-card-top { display: flex; justify-content: space-between; align-items: center; gap: var(--d1); }
 .fs .maker-card-age { font-family: var(--letter); text-transform: uppercase; letter-spacing: var(--tr-letter); font-size: var(--t-micro); color: var(--ink-muted); }
 .fs .maker-card-title { font-family: var(--letter); text-transform: uppercase; color: var(--ink); font-size: var(--t-body); margin: 0; }
 .fs .maker-card-desc { color: var(--ink-muted); font-size: var(--t-small); margin: 0; }
-.fs .maker-card-chips { display: flex; flex-wrap: wrap; gap: 0.4rem 0.6rem; font-family: var(--letter); font-weight: var(--w-letter); font-size: var(--t-micro); letter-spacing: var(--tr-letter); text-transform: uppercase; color: var(--ink-muted); }
-.fs .maker-bid-row { display: flex; justify-content: space-between; align-items: center; gap: 0.8rem; margin-top: auto; padding-top: 0.8rem; border-top: var(--hair) solid var(--rule); }
+.fs .maker-card-chips { display: flex; flex-wrap: wrap; gap: var(--d1) var(--d1); font-family: var(--letter); font-weight: var(--w-letter); font-size: var(--t-micro); letter-spacing: var(--tr-letter); text-transform: uppercase; color: var(--ink-muted); }
+.fs .maker-bid-row { display: flex; justify-content: space-between; align-items: center; gap: var(--d2); margin-top: auto; padding-top: var(--d2); border-top: var(--hair) solid var(--rule); }
 .fs .maker-bid-label { display: block; font-family: var(--letter); font-size: var(--t-micro); letter-spacing: var(--tr-letter); text-transform: uppercase; color: var(--ink-muted); }
 .fs .maker-bid-range { font-family: var(--letter); font-weight: var(--w-display); color: var(--ink); }
 .fs .maker-bid-btn { flex-shrink: 0; }
 .fs .feed-empty, .fs .no-jobs-msg { color: var(--ink-muted); }
-.fs .proof-band { display: flex; justify-content: space-between; align-items: center; gap: 1.5rem; flex-wrap: wrap; }
+.fs .proof-band { display: flex; justify-content: space-between; align-items: center; gap: var(--d3); flex-wrap: wrap; }
 
 /* ============================================================================
    DASHBOARD (restyle in place, CSS-first)
    ========================================================================== */
-.fs .dashboard-section { width: min(var(--sheet-max), calc(100% - var(--gut) * 2)); margin-inline: auto; padding-block: clamp(1.8rem, 4vw, 2.8rem); }
-.fs .dash-tabs { display: flex; gap: 0; border: var(--hair) solid var(--ink); border-radius: var(--radius); overflow: hidden; margin-bottom: 1.4rem; }
+.fs .dashboard-section { width: min(var(--sheet-max), calc(100% - var(--gut) * 2)); margin-inline: auto; padding-block: var(--d4); }
+.fs .dash-tabs { display: flex; gap: 0; border: var(--hair) solid var(--ink); border-radius: var(--radius); overflow: hidden; margin-bottom: var(--d2); }
 .fs .dash-tab {
   flex: 1;
   font-family: var(--letter);
@@ -1510,7 +1529,7 @@
   font-size: var(--t-letter);
   letter-spacing: var(--tr-letter);
   text-transform: uppercase;
-  padding: 0.75rem 0.6rem;
+  padding: var(--d2) var(--d1);
   color: var(--ink-muted);
   background: var(--sheet);
   border: none;
@@ -1519,17 +1538,17 @@
 }
 .fs .dash-tab:last-child { border-right: none; }
 .fs .dash-tab.is-active { color: #fff; background: var(--blueline); }
-.fs .dash-tab-intro { margin-bottom: 1rem; color: var(--ink-muted); }
+.fs .dash-tab-intro { margin-bottom: var(--d2); color: var(--ink-muted); }
 .fs .dash-loading, .fs .dash-empty { font-family: var(--letter); text-transform: uppercase; letter-spacing: var(--tr-letter); font-size: var(--t-callout); color: var(--ink-muted); }
 .fs .dash-empty-link { color: var(--blueline); text-decoration: none; }
-.fs .dash-grid { display: grid; gap: clamp(0.9rem, 2vw, 1.3rem); grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); }
-.fs .dash-job-card { padding: clamp(1.1rem, 2.4vw, 1.5rem); }
-.fs .dash-job-header { display: flex; flex-direction: column; gap: 0.6rem; }
-.fs .dash-job-top { display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap; }
+.fs .dash-grid { display: grid; gap: var(--d2); grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); }
+.fs .dash-job-card { padding: var(--d3); }
+.fs .dash-job-header { display: flex; flex-direction: column; gap: var(--d1); }
+.fs .dash-job-top { display: flex; align-items: center; gap: var(--d1); flex-wrap: wrap; }
 .fs .dash-job-date { font-family: var(--letter); text-transform: uppercase; letter-spacing: var(--tr-letter); font-size: var(--t-micro); color: var(--ink-muted); margin-left: auto; }
 .fs .dash-job-title { font-family: var(--letter); text-transform: uppercase; color: var(--ink); font-size: var(--t-body); margin: 0; }
-.fs .dash-job-meta { display: flex; flex-wrap: wrap; gap: 0.4rem 0.7rem; font-family: var(--letter); font-weight: var(--w-letter); font-size: var(--t-letter); letter-spacing: var(--tr-letter); text-transform: uppercase; color: var(--ink-muted); }
-.fs .dash-chip { padding: 0.15rem 0.45rem; border: var(--hair) solid var(--rule-strong); border-radius: var(--radius); }
+.fs .dash-job-meta { display: flex; flex-wrap: wrap; gap: var(--d1) var(--d1); font-family: var(--letter); font-weight: var(--w-letter); font-size: var(--t-letter); letter-spacing: var(--tr-letter); text-transform: uppercase; color: var(--ink-muted); }
+.fs .dash-chip { padding: 0.15rem var(--d1); border: var(--hair) solid var(--rule-strong); border-radius: var(--radius); }
 .fs .dash-expand-btn {
   align-self: flex-start;
   font-family: var(--letter);
@@ -1537,7 +1556,7 @@
   font-size: var(--t-letter);
   letter-spacing: var(--tr-letter);
   text-transform: uppercase;
-  padding: 0.45rem 0.7rem;
+  padding: var(--d1);
   color: var(--ink);
   background: var(--sheet-2);
   border: var(--hair) solid var(--rule-strong);
@@ -1545,66 +1564,66 @@
   cursor: pointer;
 }
 .fs .dash-expand-arrow { color: var(--blueline); }
-.fs .dash-bids-panel { margin-top: 0.9rem; padding-top: 0.9rem; border-top: var(--hair) solid var(--rule); }
-.fs .dash-bids-header, .fs .dash-bid-row { display: grid; grid-template-columns: 1.4fr 0.7fr 0.5fr auto; gap: 0.6rem; align-items: center; }
-.fs .dash-bids-header { font-family: var(--letter); font-size: var(--t-micro); letter-spacing: var(--tr-letter); text-transform: uppercase; color: var(--ink-muted); padding-bottom: 0.4rem; border-bottom: var(--hair) solid var(--rule); }
-.fs .dash-bid-row { padding: 0.6rem 0; border-bottom: var(--hair) solid var(--rule); }
+.fs .dash-bids-panel { margin-top: var(--d2); padding-top: var(--d2); border-top: var(--hair) solid var(--rule); }
+.fs .dash-bids-header, .fs .dash-bid-row { display: grid; grid-template-columns: 1.4fr 0.7fr 0.5fr auto; gap: var(--d1); align-items: center; }
+.fs .dash-bids-header { font-family: var(--letter); font-size: var(--t-micro); letter-spacing: var(--tr-letter); text-transform: uppercase; color: var(--ink-muted); padding-bottom: var(--d1); border-bottom: var(--hair) solid var(--rule); }
+.fs .dash-bid-row { padding: var(--d1) 0; border-bottom: var(--hair) solid var(--rule); }
 .fs .dash-bid-maker { font-family: var(--letter); text-transform: uppercase; letter-spacing: var(--tr-callout); color: var(--ink); font-weight: var(--w-letter); }
 .fs .dash-bid-specialty { font-family: var(--letter); font-size: var(--t-micro); letter-spacing: var(--tr-letter); text-transform: uppercase; color: var(--ink-muted); display: block; }
 .fs .dash-bid-price { font-family: var(--letter); font-weight: var(--w-display); color: var(--ink); }
 .fs .dash-bid-days { font-family: var(--letter); color: var(--ink-muted); }
 .fs .dash-bid-note, .fs .dash-bid-note-display { grid-column: 1 / -1; font-family: var(--spec); font-size: var(--t-callout); color: var(--ink-muted); }
-.fs .dash-accept-btn { padding: 0.5rem 0.8rem; }
-.fs .dash-accepted-badge { font-family: var(--letter); font-weight: var(--w-strong); font-size: var(--t-micro); letter-spacing: var(--tr-letter); text-transform: uppercase; color: var(--blueline); border: var(--hair) solid var(--blueline); padding: 0.2rem 0.5rem; border-radius: var(--radius); }
+.fs .dash-accept-btn { padding: var(--d1) var(--d2); }
+.fs .dash-accepted-badge { font-family: var(--letter); font-weight: var(--w-strong); font-size: var(--t-micro); letter-spacing: var(--tr-letter); text-transform: uppercase; color: var(--blueline); border: var(--hair) solid var(--blueline); padding: 0.2rem var(--d1); border-radius: var(--radius); }
 .fs .dash-no-bids { font-family: var(--spec); color: var(--ink-muted); font-size: var(--t-callout); }
-.fs .dash-share-card { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; padding: 0.8rem; border: var(--hair) solid var(--blueline); background: var(--blueline-wash); border-radius: var(--radius); margin: 0.6rem 0; }
+.fs .dash-share-card { display: flex; flex-wrap: wrap; align-items: center; gap: var(--d1); padding: var(--d2); border: var(--hair) solid var(--blueline); background: var(--blueline-wash); border-radius: var(--radius); margin: var(--d1) 0; }
 .fs .dash-share-label { font-family: var(--letter); font-weight: var(--w-strong); text-transform: uppercase; letter-spacing: var(--tr-letter); font-size: var(--t-letter); color: var(--ink); }
 
 /* Accept modal — inherits .auth-modal styling below (dashboard.js sets both classes). */
-.fs .accept-title { font-family: var(--letter); text-transform: uppercase; color: var(--ink); margin: 0.3rem 0 0.8rem; }
-.fs .accept-details { border: var(--hair) solid var(--rule); margin: 0.8rem 0; }
-.fs .accept-row { display: flex; justify-content: space-between; gap: 1rem; padding: 0.5rem 0.7rem; border-bottom: var(--hair) solid var(--rule); font-family: var(--spec); font-size: var(--t-small); color: var(--ink-muted); }
+.fs .accept-title { font-family: var(--letter); text-transform: uppercase; color: var(--ink); margin: var(--d1) 0 var(--d2); }
+.fs .accept-details { border: var(--hair) solid var(--rule); margin: var(--d2) 0; }
+.fs .accept-row { display: flex; justify-content: space-between; gap: var(--d2); padding: var(--d1); border-bottom: var(--hair) solid var(--rule); font-family: var(--spec); font-size: var(--t-small); color: var(--ink-muted); }
 .fs .accept-row:last-child { border-bottom: none; }
 .fs .accept-row strong { color: var(--ink); font-family: var(--letter); }
 .fs .accept-note { flex-direction: column; }
 .fs .accept-info { font-family: var(--spec); font-size: var(--t-callout); color: var(--ink-muted); }
-.fs .accept-actions { display: flex; gap: 0.6rem; margin-top: 1rem; }
-.fs .accept-error { color: var(--blueline); font-size: var(--t-callout); margin-top: 0.6rem; }
+.fs .accept-actions { display: flex; gap: var(--d1); margin-top: var(--d2); }
+.fs .accept-error { color: var(--blueline); font-size: var(--t-callout); margin-top: var(--d1); }
 
 /* ============================================================================
    PRICING
    ========================================================================== */
-.fs .price-grid { display: grid; gap: 0; margin-block: clamp(1.4rem, 3vw, 2.2rem); }
+.fs .price-grid { display: grid; gap: 0; margin-block: var(--d3); }
 @media (min-width: 760px) { .fs .price-grid { grid-template-columns: repeat(3, 1fr); } }
-.fs .price-card { padding: clamp(1.3rem, 3vw, 2rem); margin: -0.5px 0 0 -0.5px; }
+.fs .price-card { padding: var(--d3); margin: -0.5px 0 0 -0.5px; }
 .fs .price-card.featured { border-color: var(--blueline); box-shadow: inset 0 -4px 0 -1px var(--blueline); }
-.fs .price-card h2 { font-family: var(--letter); font-weight: var(--w-display); color: var(--ink); font-size: var(--t-h2-sm); margin: 0.3rem 0; }
+.fs .price-card h2 { font-family: var(--letter); font-weight: var(--w-display); color: var(--ink); font-size: var(--t-h2-sm); margin: var(--d1) 0; }
 .fs .price-card p { color: var(--ink-muted); }
-.fs .calc-section { width: min(var(--sheet-max), calc(100% - var(--gut) * 2)); margin-inline: auto; padding-block: clamp(1.8rem, 4vw, 2.8rem); border-bottom: var(--hair) solid var(--rule); }
-.fs .calc-header { margin-bottom: 1.4rem; }
+.fs .calc-section { width: min(var(--sheet-max), calc(100% - var(--gut) * 2)); margin-inline: auto; padding-block: var(--d4); border-bottom: var(--hair) solid var(--rule); }
+.fs .calc-header { margin-bottom: var(--d2); }
 .fs .calc-header h2 { font-family: var(--letter); text-transform: uppercase; color: var(--ink); }
-.fs .calc-layout { display: grid; gap: clamp(1rem, 2.5vw, 1.6rem); }
+.fs .calc-layout { display: grid; gap: var(--d3); }
 @media (min-width: 860px) { .fs .calc-layout { grid-template-columns: 1fr 1fr; align-items: start; } }
-.fs .calc-inputs, .fs .calc-breakdown { padding: clamp(1.2rem, 3vw, 1.8rem); }
-.fs .calc-field { margin-bottom: 1rem; }
+.fs .calc-inputs, .fs .calc-breakdown { padding: var(--d3); }
+.fs .calc-field { margin-bottom: var(--d2); }
 .fs .calc-field-header { display: flex; justify-content: space-between; align-items: baseline; }
 .fs .calc-val { font-family: var(--letter); font-weight: var(--w-display); color: var(--blueline); font-variant-numeric: tabular-nums; }
 .fs .calc-slider { width: 100%; accent-color: var(--blueline); }
-.fs .calc-slider-ticks { display: flex; justify-content: space-between; font-family: var(--letter); font-size: var(--t-micro); letter-spacing: var(--tr-letter); text-transform: uppercase; color: var(--ink-muted); margin-top: 0.3rem; }
-.fs .calc-weight-line { font-family: var(--letter); font-weight: var(--w-letter); text-transform: uppercase; letter-spacing: var(--tr-letter); font-size: var(--t-letter); color: var(--ink-muted); padding-bottom: 0.7rem; border-bottom: var(--hair) solid var(--ink); margin-bottom: 0.5rem; }
-.fs .calc-total-row { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; padding-top: 0.8rem; margin-top: 0.5rem; border-top: var(--hair) solid var(--ink); font-family: var(--letter); text-transform: uppercase; letter-spacing: var(--tr-callout); color: var(--ink); }
+.fs .calc-slider-ticks { display: flex; justify-content: space-between; font-family: var(--letter); font-size: var(--t-micro); letter-spacing: var(--tr-letter); text-transform: uppercase; color: var(--ink-muted); margin-top: var(--d1); }
+.fs .calc-weight-line { font-family: var(--letter); font-weight: var(--w-letter); text-transform: uppercase; letter-spacing: var(--tr-letter); font-size: var(--t-letter); color: var(--ink-muted); padding-bottom: var(--d1); border-bottom: var(--hair) solid var(--ink); margin-bottom: var(--d1); }
+.fs .calc-total-row { display: flex; justify-content: space-between; align-items: baseline; gap: var(--d2); padding-top: var(--d2); margin-top: var(--d1); border-top: var(--hair) solid var(--ink); font-family: var(--letter); text-transform: uppercase; letter-spacing: var(--tr-callout); color: var(--ink); }
 .fs .calc-total-num { font-weight: var(--w-display); font-size: var(--t-h2-sm); font-variant-numeric: tabular-nums; }
-.fs .calc-disclaimer { font-family: var(--spec); font-size: var(--t-callout); color: var(--ink-muted); margin-top: 0.8rem; }
-.fs .faq-strip { width: min(var(--sheet-max), calc(100% - var(--gut) * 2)); margin-inline: auto; padding-block: clamp(1.8rem, 4vw, 2.8rem); }
-.fs .faq-strip-head { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; flex-wrap: wrap; margin-bottom: 1rem; }
+.fs .calc-disclaimer { font-family: var(--spec); font-size: var(--t-callout); color: var(--ink-muted); margin-top: var(--d2); }
+.fs .faq-strip { width: min(var(--sheet-max), calc(100% - var(--gut) * 2)); margin-inline: auto; padding-block: var(--d4); }
+.fs .faq-strip-head { display: flex; justify-content: space-between; align-items: baseline; gap: var(--d2); flex-wrap: wrap; margin-bottom: var(--d2); }
 .fs .faq-strip-all { font-family: var(--letter); font-weight: var(--w-strong); text-transform: uppercase; letter-spacing: var(--tr-letter); font-size: var(--t-letter); color: var(--blueline); text-decoration: none; }
 .fs .faq-list { border-top: var(--hair) solid var(--rule); }
 .fs .faq-item { border-bottom: var(--hair) solid var(--rule); }
-.fs .faq-item summary { list-style: none; cursor: pointer; padding: 1rem 0; font-family: var(--letter); font-weight: var(--w-strong); text-transform: uppercase; letter-spacing: var(--tr-heading); color: var(--ink); display: flex; justify-content: space-between; gap: 1rem; }
+.fs .faq-item summary { list-style: none; cursor: pointer; padding: var(--d2) 0; font-family: var(--letter); font-weight: var(--w-strong); text-transform: uppercase; letter-spacing: var(--tr-heading); color: var(--ink); display: flex; justify-content: space-between; gap: var(--d2); }
 .fs .faq-item summary::-webkit-details-marker { display: none; }
 .fs .faq-item summary::after { content: "+"; color: var(--ink-muted); }
 .fs .faq-item[open] summary::after { content: "\2013"; }
-.fs .faq-item p { padding: 0 0 1.1rem; color: var(--ink-muted); }
+.fs .faq-item p { padding: 0 0 var(--d2); color: var(--ink-muted); }
 
 /* ============================================================================
    AUTH MODAL — injected by auth.js; styled by ID/class so it inherits the sheet.
@@ -1621,7 +1640,7 @@
   width: min(420px, calc(100vw - 2rem));
   max-height: 90vh;
   overflow-y: auto;
-  padding: clamp(1.4rem, 4vw, 2rem);
+  padding: var(--d3);
   background: var(--sheet);
   border: var(--hair) solid var(--ink);
   border-radius: var(--radius);
@@ -1630,7 +1649,7 @@
 .fs .auth-modal.is-open { display: block; }
 .fs .auth-modal h2, .fs .auth-modal .signal-label { color: var(--ink); }
 .fs .auth-modal h2 { font-family: var(--letter); text-transform: uppercase; }
-.fs .auth-tabs { display: flex; gap: 0; border: var(--hair) solid var(--ink); border-radius: var(--radius); overflow: hidden; margin: 0.9rem 0; }
+.fs .auth-tabs { display: flex; gap: 0; border: var(--hair) solid var(--ink); border-radius: var(--radius); overflow: hidden; margin: var(--d2) 0; }
 .fs .auth-tab {
   flex: 1;
   font-family: var(--letter);
@@ -1638,7 +1657,7 @@
   font-size: var(--t-letter);
   letter-spacing: var(--tr-letter);
   text-transform: uppercase;
-  padding: 0.65rem 0.5rem;
+  padding: var(--d1);
   color: var(--ink-muted);
   background: var(--sheet);
   border: none;
@@ -1647,9 +1666,9 @@
 }
 .fs .auth-tab:last-child { border-right: none; }
 .fs .auth-tab.is-active { color: #fff; background: var(--blueline); }
-.fs .auth-form { display: flex; flex-direction: column; gap: 0.4rem; }
-.fs .auth-form label { font-family: var(--letter); font-weight: var(--w-letter); font-size: var(--t-letter); letter-spacing: var(--tr-letter); text-transform: uppercase; color: var(--ink-muted); margin: 0.6rem 0 0.35rem; display: block; }
-.fs .auth-submit, .fs #auth-submit { width: 100%; margin-top: 0.9rem; }
+.fs .auth-form { display: flex; flex-direction: column; gap: var(--d1); }
+.fs .auth-form label { font-family: var(--letter); font-weight: var(--w-letter); font-size: var(--t-letter); letter-spacing: var(--tr-letter); text-transform: uppercase; color: var(--ink-muted); margin: var(--d1) 0 var(--d1); display: block; }
+.fs .auth-submit, .fs #auth-submit { width: 100%; margin-top: var(--d2); }
 .fs .auth-link { background: none; border: none; padding: 0; color: var(--blueline); font: inherit; cursor: pointer; text-decoration: underline; }
 .fs .auth-error, .fs #auth-error { color: var(--blueline); font-size: var(--t-callout); }
 
@@ -1657,8 +1676,8 @@
 .fs .nav-user-chip {
   display: flex;
   align-items: center;
-  gap: 0.6rem;
-  padding: 0 clamp(0.7rem, 2vw, 1.2rem);
+  gap: var(--d1);
+  padding: 0 var(--d2);
   border-left: var(--hair) solid var(--ink);
 }
 .fs .nav-user-label { font-family: var(--letter); font-weight: var(--w-letter); font-size: var(--t-letter); letter-spacing: var(--tr-letter); text-transform: uppercase; color: var(--ink-muted); }
@@ -1838,3 +1857,143 @@
   letter-spacing: var(--tr-letter);
 }
 .fs .calc-total-row > span { letter-spacing: var(--tr-callout); }
+
+/* ════════════════════════════════════════════════════════════════════════════
+   ONE BORDER
+   A figure sheet is ruled to a single border, and everything drawn on it
+   registers to that border. Measured at 1440px this sheet had ELEVEN left
+   rails — 0, 26, 29, 90, 107, 117, 122, 136, 172, 290, 340 — because the
+   pages carried over from styles.css lay out on `--max: 1180px` with a 1rem
+   gutter (rail 130) while the sheet field is `--sheet-max: 1260px` with
+   `--gut` (rail 90), and several containers were clamped tighter still by a
+   `max-width: 760px / 860px` that quietly beat the `width` override already
+   written here. The rail is now one expression, used everywhere.
+   ═════════════════════════════════════════════════════════════════════════ */
+
+.fs { --rail: max(var(--gut), calc((100% - var(--sheet-max)) / 2)); }
+
+/* Bands that were laid out on the old container. `max-width: none` is the
+   operative declaration: the widths below were already correct and losing. */
+.fs .page-hero,
+.fs .create-hero,
+.fs .section,
+.fs .faq-hero,
+.fs .faq-body,
+.fs .maker-onboard,
+.fs .dashboard-section,
+.fs .faq-strip,
+.fs .calc-section {
+  width: min(var(--sheet-max), calc(100% - var(--gut) * 2));
+  max-width: none;
+  margin-inline: auto;
+  padding-inline: 0;
+}
+
+/* A hero's children inherited `margin-inline: auto`, so every h1 carrying a
+   measure cap in ch (14ch on the dashboard, 15ch on makers and about) was
+   centred in the field: the headline started at x=430 with 340px of blank
+   sheet to its left while its own eyebrow started at 172. A heading starts at
+   the border. */
+.fs .page-hero > *,
+.fs .create-hero > * { margin-inline: 0; }
+
+/* The maker registration form keeps a form's measure, but sits on the border
+   under its heading instead of floating centred in the field. */
+.fs .maker-form { max-width: 760px; }
+
+/* Title block, top and bottom. The rail has to be a percentage of the BODY,
+   so it is set on the band itself: a percentage inside a grid item resolves
+   against that item's own track, which for an `auto` track is circular and
+   silently falls back to the gutter (it put the brand at x=42, not 90). The
+   rules still run to the sheet edge; the lettering registers to the border,
+   the way a title block is ruled inside a drawing's frame. */
+.fs .site-header { padding-inline: var(--rail); }
+.fs .site-footer { padding-inline: var(--rail); grid-template-columns: auto 1fr; }
+.fs .brand { padding-left: 0; }
+.fs .nav-cta { padding-right: var(--d2); }
+
+/* makers.html drops a .proof-band inside a negative sheet that already
+   supplies the ground; the band's own 32px inset pushed its heading off the
+   rail, and its 80px bottom margin left a slab of empty black above the
+   footer. The sheet spaces the band. */
+.fs .fs-negative .proof-band { padding-inline: 0; margin-bottom: 0; }
+.fs .site-footer .footer-wordmark { margin-inline: 0 var(--d3); }
+.fs .fs-footer-links { justify-content: flex-end; }
+.fs .site-footer a:last-child { padding-right: 0; }
+
+/* The printed grid does not change with the viewport, so neither do the rungs.
+   The top three step down one rung at touch widths: 45px of horizontal inset
+   on a 390px screen is twelve percent of the sheet, and at 90px a single band
+   would take a third of the viewport's height. Every value is still a whole
+   number of modules. */
+@media (max-width: 860px) {
+  .fs { --d4: 30px; --d5: 45px; --d6: 60px; }
+}
+
+/* ── The tail ────────────────────────────────────────────────────────────────
+   Thirty-one values still reached the page from styles.css, on elements the
+   sheet had never restated. Most are em-based, so they also drifted with the
+   font-size of whatever they sat on: `.job-meta span` alone accounted for 324
+   of them at 6.72px and 8.64px. Named here, on the rung. */
+.fs .job-meta span            { padding: var(--d1) var(--d2); }
+.fs .job-meta,
+.fs .job-view-btn             { margin-top: var(--d2); }
+.fs .mk-field,
+.fs .calc-field,
+.fs .compute-options label,
+.fs .mk-type-inner,
+.fs .bid-field,
+.fs .auth-field,
+.fs .panel-title,
+.fs .detail-header-left       { gap: var(--d1); }
+.fs .mk-check                 { padding: var(--d1) var(--d2); gap: var(--d1); }
+.fs .mk-fieldset              { gap: var(--d2); }
+.fs .q-selects                { margin-bottom: var(--d2); gap: var(--d1); }
+.fs .compute-options          { margin-top: var(--d2); }
+.fs .worker-actions           { gap: var(--d2); }
+.fs .upload-zone small        { margin-top: var(--d1); }
+.fs .upload-glyph             { margin-bottom: var(--d2); }
+.fs .detail-meta-item span    { margin-bottom: var(--d1); }
+.fs .bid-form .button-primary { margin-top: var(--d2); }
+.fs .auth-close               { padding: var(--d1); }
+.fs .detail-close             { padding: var(--d1); }
+.fs .pb-toast,
+.fs .detail-header            { padding: var(--d2); }
+.fs .dash-loading             { padding: var(--d4) 0; }
+.fs .marketplace-section      { padding-block: var(--d4); }
+.fs .studio-layout            { margin-bottom: var(--d5); }
+.fs .proof-band               { padding-block: var(--d4); }
+.fs .calc-inputs              { gap: var(--d2); }
+.fs .fs-figno                 { margin-bottom: var(--d2); }
+.fs input, .fs select, .fs textarea { margin-block: 0; }
+.fs .upload-zone,
+.fs .compute-options,
+.fs .job-status,
+.fs .quote-total,
+.fs .fs-party .fs-figno       { margin-bottom: var(--d2); }
+.fs .marketplace-section,
+.fs .marketplace-section.fs-inner { padding-block: var(--d4); }
+.fs .proof-band.fs-inner      { padding-block: var(--d4); }
+
+/* The carried-over hero centred itself inside `min-height: 540px`. On a title
+   sheet that air is the composition; on a three-line dashboard or marketplace
+   header it was 250px of empty stock above and below the only sentence there.
+   The rungs space the band; the band is as tall as what it says. */
+.fs .page-hero { min-height: 0; align-content: start; }
+
+/* The filter rail's divider is a vertical rule between two groups of pills.
+   Once the pills wrap it lands at the head of a row, dividing nothing. */
+@media (max-width: 860px) {
+  .fs .filter-divider { display: none; }
+}
+
+/* Last six. Inline styles and a handful of un-restated rules from styles.css. */
+.fs .fs-band                  { padding-block: var(--d5); }
+.fs .signal-label             { margin-bottom: var(--d2); }
+.fs input, .fs select, .fs textarea { padding-inline: var(--d2); }
+.fs .calc-total-row           { padding-bottom: var(--d2); }
+.fs .detail-header            { gap: var(--d2); }
+.fs .bid-form .button-primary,
+.fs .detail-panel .button-primary { margin-top: var(--d2); }
+.fs h2                        { margin-bottom: var(--d2); }
+.fs .fs-figno                 { margin-bottom: var(--d2); }

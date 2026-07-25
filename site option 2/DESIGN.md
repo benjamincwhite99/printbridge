@@ -100,6 +100,50 @@ costume.
 
 ## Layout
 
+### One border
+
+A drawing is ruled to a border before anything is drawn on it, and **everything on the sheet
+registers to that border.** The rail is `.fs-inner`: `min(--sheet-max, 100% − 2 × --gut)`, which
+puts it at x=90 on a 1440px viewport and x=16 on a phone. Header, hero, body, hairline rules,
+negative bands and footer all sit on it — the header and footer are the sheet's top and bottom
+title blocks and are ruled inside the same frame, not floated free of it.
+
+Only two indents step off the rail, and both are whole modules, so they read as deliberate:
+the register column's blueline rule (+½ module) and the commission sheet's bordered field
+(+1½ modules). The single full-colour plate is the one full-bleed element.
+
+Pages carried over from `styles.css` lay out on a different container (`--max: 1180px`, 1rem
+gutter) and several were clamped tighter still by `max-width: 760px / 860px`, which quietly beat
+the `width` override written against them. If a band drifts off the rail, look for a `max-width`
+before anything else.
+
+### The division ladder
+
+`.fs main` prints a **30px drafting grid**. That grid is the module: every division of the sheet
+is a whole number of it, so the spacing system is literally drawn on the page. Six rungs, and
+99.6% of measured spacing lands on one. Author against the rung, never a number.
+
+| Token | Value | Role |
+|---|---|---|
+| `--d1` | 7.5px (¼) | a chip's inset, a badge |
+| `--d2` | 15px (½) | label to field, row rhythm |
+| `--d3` | 30px (1 module) | a card's inset, a tight gutter |
+| `--d4` | 45px (1½) | the division between cells of one field |
+| `--d5` | 60px (2) | a band inside a sheet |
+| `--d6` | 90px (3) | a sheet against its neighbour |
+
+The printed grid does not change with the viewport, so neither do the rungs — except that the
+top three step down one at ≤860px (`--d4` 30, `--d5` 45, `--d6` 60), since 45px of horizontal
+inset is twelve percent of a 390px sheet. Every value is still a whole number of modules.
+
+Grid gutters use the same rungs and nothing else: 0 where hairline rules divide the cells
+(the parties, the price plans, the title blocks), otherwise `--d2` through `--d5`.
+
+Card grids are three-up at sheet width (`minmax(340px, 1fr)`). At four-up a job blurb came out
+at 26ch — four words a line. **A column narrower than the measure is the column being wrong.**
+
+### Sheets
+
 The homepage is a sequence of full-composition **sheets** (`.fs-sheet` > `.fs-inner`), not a
 stack of equal cards. Each sheet is led by an `.fs-figno` eyebrow that names the step or party
 it documents ("Step 1", "Buyers", "Commission sheet") — a process label, not a running sheet
