@@ -1,0 +1,28 @@
+-- FotosCraft — Migration 011: correct migration 010's redundant index
+--
+-- 010 added a unique index on bids(job_id, bidder_id) claiming no such
+-- constraint existed. One did: migration 003 section 1 already ran
+--
+--     ALTER TABLE bids ADD UNIQUE (job_id, bidder_id);
+--
+-- commented "One bid per maker per job — prevents bid-flooding". It is live in
+-- production as bids_job_id_bidder_id_key, verified behaviourally: a second bid
+-- from the same maker on the same job returns 23505 naming that constraint.
+--
+-- So 010's headline was overstated. The bid webhook was NOT an unbounded email
+-- amplifier — it was already capped at one email per maker per job. What is
+-- still true, and is what the per-minute throttle in 010 addresses, is the
+-- cross-job case: one account could mail every open job as fast as it could
+-- POST. What neither 003 nor 010 bounds is the multi-account case, because
+-- signup auto-confirms and every limiter here keys on user_id. Emails are
+-- therefore bounded by (open jobs x accounts), which is cheap to grow by one
+-- signup. Fixing that properly means throttling on the notify-bid-placed side,
+-- per job rather than per user — deliberately not done here.
+--
+-- The lesson is the one migration 009 already wrote down about policy names,
+-- and it applies to constraint names too: grep the name across every migration
+-- before creating one. 010 also silently replaced 003's bids_price_positive
+-- (price > 0) with (price >= 1) by reusing the name. That one is left standing
+-- — it is strictly tighter and no legitimate bid sits between them.
+
+DROP INDEX IF EXISTS bids_one_per_maker_per_job;

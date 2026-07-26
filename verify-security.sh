@@ -323,10 +323,12 @@ print(json.loads(base64.urlsafe_b64decode(p+'='*(-len(p)%4)))['sub'])" "$tok2")
 
           echo
           echo "#16 a second bid on the same job must be refused"
-          # THIS is the amplifier. Before migration 010 this loop was unbounded:
-          # one account could mail the job owner as fast as it could POST,
-          # burning the Resend quota and the sender reputation that the paid
-          # "you got the job" mail depends on.
+          # Every bid mails the job owner, so this is the cap on how much mail
+          # one account can aim at one job. 003's bids_job_id_bidder_id_key is
+          # what usually catches it; 010's per-minute throttle is a BEFORE
+          # trigger so it fires first when both bids land in the same minute.
+          # Accept either — they are the same guarantee from two directions,
+          # and which one wins is a timing accident, not a security property.
           first=$(curl -s -o /dev/null -w '%{http_code}' -X POST "$URL/rest/v1/bids" "${AUTH2[@]}" \
             -d "{\"job_id\":\"$probe\",\"bidder_id\":\"$uid2\",\"price\":5,\"days_estimate\":1}")
           if [ "$first" != "201" ]; then
@@ -334,8 +336,8 @@ print(json.loads(base64.urlsafe_b64decode(p+'='*(-len(p)%4)))['sub'])" "$tok2")
           else
             resp=$(curl -s -X POST "$URL/rest/v1/bids" "${AUTH2[@]}" \
               -d "{\"job_id\":\"$probe\",\"bidder_id\":\"$uid2\",\"price\":6,\"days_estimate\":2}")
-            if echo "$resp" | grep -q 'bids_one_per_maker_per_job'; then
-              ok "second bid refused by the one-per-maker-per-job index"
+            if echo "$resp" | grep -q 'bids_job_id_bidder_id_key\|bids_one_per_maker_per_job'; then
+              ok "second bid refused by the one-per-maker-per-job constraint"
             elif echo "$resp" | grep -q 'one bid per minute'; then
               ok "second bid refused by the per-minute throttle"
             else
