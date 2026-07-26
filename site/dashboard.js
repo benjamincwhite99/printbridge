@@ -131,8 +131,10 @@ async function startCheckout(job, bid) {
   const { url } = await res.json();
   if (!url) throw new Error("No checkout URL returned");
 
-  // Lock the bid in DB before redirecting to Stripe
-  const { error: acceptErr } = await window.db.acceptBid(job.id, bid.id, bid.bidder_id);
+  // Reserve the bid before redirecting to Stripe. The job is only actually
+  // handed to the maker (status + accepted_maker_id) by the stripe-webhook
+  // after payment clears — abandoning checkout no longer hires anyone.
+  const { error: acceptErr } = await window.db.acceptBid(job.id, bid.id);
   if (acceptErr) throw new Error("Could not confirm bid — please try again.");
 
   // Notify the maker their bid was selected (fire-and-forget — don't block the redirect)
@@ -282,8 +284,11 @@ function buildMakerBidCard(bid) {
   const specialtyLabel = bid.specialty ? (specialtyMap[bid.specialty] || bid.specialty) : "";
 
   // Delivery action elements (only shown when this bid is the accepted one)
+  // Signed at click time rather than render time — the URL is short-lived and
+  // Storage RLS is what actually authorises it, so an unpaid reservation
+  // renders the button but can never mint a working link.
   const downloadBtn = isAccepted && job.file_url
-    ? `<a href="${safeUrl(job.file_url)}" class="button button-ghost dash-download-btn" target="_blank" rel="noreferrer noopener" style="margin-top:0.75rem;display:inline-block">Download print files</a>`
+    ? `<button class="button button-ghost dash-download-btn" style="margin-top:0.75rem">Download print files</button>`
     : "";
   const markDeliveredBtn = isAccepted && job.status === "in_progress"
     ? `<button class="button button-primary dash-mark-delivered-btn" style="margin-top:0.75rem">Mark as delivered</button>`
@@ -312,6 +317,15 @@ function buildMakerBidCard(bid) {
       ${downloadBtn}${markDeliveredBtn}${awaitingLabel}
     </div>
   `;
+
+  card.querySelector(".dash-download-btn")?.addEventListener("click", async (e) => {
+    const btn = e.currentTarget;
+    btn.disabled = true;
+    const url = await window.db.signedUrl(job.file_url);
+    btn.disabled = false;
+    if (!url) { showToast("Download not available yet"); return; }
+    window.open(url, "_blank", "noopener,noreferrer");
+  });
 
   if (isAccepted && job.status === "in_progress") {
     card.querySelector(".dash-mark-delivered-btn")?.addEventListener("click", async (e) => {

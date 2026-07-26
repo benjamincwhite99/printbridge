@@ -94,7 +94,9 @@ async function uploadResultFile(
     console.error(`[video-job-poller] storage upload failed for ${storagePath}:`, uploadErr.message);
     return null;
   }
-  return supa.storage.from("job-files").getPublicUrl(storagePath).data.publicUrl;
+  // Return the path, not a public URL — the bucket is private as of
+  // migration-006 and the browser signs these on demand (see db.js signedUrl).
+  return storagePath;
 }
 
 Deno.serve(async (req: Request) => {

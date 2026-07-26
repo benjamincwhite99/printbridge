@@ -21,6 +21,29 @@ function esc(str: string): string {
     .replace(/"/g, "&quot;");
 }
 
+const DOWNLOAD_TTL_SECONDS = 60 * 60 * 24 * 7; // 7 days for the maker to grab it
+
+// jobs.file_url holds a storage path now; older rows hold a full public URL
+// from when the bucket was public. Accept either.
+function toStoragePath(pathOrUrl: string): string {
+  const marker = "/storage/v1/object/public/job-files/";
+  const i = pathOrUrl.indexOf(marker);
+  return i === -1 ? pathOrUrl : decodeURIComponent(pathOrUrl.slice(i + marker.length));
+}
+
+// deno-lint-ignore no-explicit-any
+async function signedUrl(supa: any, pathOrUrl: string | null): Promise<string | null> {
+  if (!pathOrUrl) return null;
+  const { data, error } = await supa.storage
+    .from("job-files")
+    .createSignedUrl(toStoragePath(pathOrUrl), DOWNLOAD_TTL_SECONDS);
+  if (error) {
+    console.error("[stripe-webhook] createSignedUrl failed:", error.message);
+    return null;
+  }
+  return data?.signedUrl ?? null;
+}
+
 Deno.serve(async (req: Request) => {
   if (req.method !== "POST") return new Response("Method not allowed", { status: 405 });
 
@@ -43,6 +66,14 @@ Deno.serve(async (req: Request) => {
   }
 
   const session = event.data.object as Stripe.Checkout.Session;
+
+  // `completed` is not `paid` — async payment methods fire this event while
+  // the funds are still pending. Only "paid" hands the job over.
+  if (session.payment_status !== "paid") {
+    console.log(`[stripe-webhook] session ${session.id} completed but unpaid (${session.payment_status})`);
+    return new Response("ok", { status: 200 });
+  }
+
   const { jobId, bidId } = (session.metadata ?? {}) as { jobId?: string; bidId?: string };
 
   if (!jobId || !bidId) {
@@ -66,7 +97,47 @@ Deno.serve(async (req: Request) => {
     return new Response("Data not found", { status: 404 });
   }
 
-  // 3. Fetch maker email
+  // 3. Record the payment. Until this migration nothing in the DB
+  // distinguished a paid job from an abandoned checkout — the webhook only
+  // sent mail. This is also what moves the job to in_progress; the client
+  // used to do that optimistically before payment.
+  //
+  // Deliberately NOT guarded by the idempotency row below: writing the same
+  // values twice is harmless, whereas claiming idempotency first would mean a
+  // transient failure here is never retried and the payment is lost. The
+  // `is("paid_at", null)` keeps the original timestamp on a retry.
+  const { error: payErr } = await supa
+    .from("jobs")
+    .update({
+      paid_at: new Date().toISOString(),
+      stripe_session_id: session.id,
+      status: "in_progress",
+      accepted_bid_id: bidId,
+      accepted_maker_id: bid.bidder_id,
+      updated_at: new Date().toISOString(),
+    })
+    .eq("id", jobId)
+    .is("paid_at", null);
+  if (payErr) {
+    console.error("[stripe-webhook] Failed to record payment:", payErr.message);
+    return new Response("DB error", { status: 500 }); // 5xx → Stripe retries
+  }
+
+  // 4. Claim the event. This guards only the non-idempotent part — the email.
+  // A duplicate here means a retry after the payment was already recorded.
+  const { error: seenErr } = await supa
+    .from("processed_stripe_events")
+    .insert({ id: event.id });
+  if (seenErr) {
+    if (seenErr.code === "23505") {
+      console.log(`[stripe-webhook] event ${event.id} already emailed, skipping`);
+      return new Response("ok", { status: 200 });
+    }
+    console.error("[stripe-webhook] idempotency insert failed:", seenErr.message);
+    return new Response("DB error", { status: 500 });
+  }
+
+  // 5. Fetch maker email
   const { data: { user: maker } } = await supa.auth.admin.getUserById(bid.bidder_id);
   const makerEmail = maker?.email;
   if (!makerEmail) {
@@ -80,8 +151,10 @@ Deno.serve(async (req: Request) => {
     return new Response("Email config missing", { status: 500 });
   }
 
-  // 4. Send maker notification — file_url comes from DB, not from the caller
-  const fileUrl = job.file_url as string | null;
+  // 6. Send maker notification — file_url comes from DB, not from the caller.
+  // The bucket is private now, so mint a time-limited signed URL instead of
+  // emailing a permanent public link that anyone could forward or scrape.
+  const fileUrl = await signedUrl(supa, job.file_url as string | null);
   const html = `
     <div style="font-family: sans-serif; max-width: 520px; margin: 0 auto;">
       <h2 style="color: #059669;">You got the job!</h2>
@@ -92,7 +165,8 @@ Deno.serve(async (req: Request) => {
       <p>Price agreed: <strong>$${bid.price}</strong> &nbsp;·&nbsp; Timeline: <strong>${bid.days_estimate} days</strong></p>
       <p>Payment has been confirmed. Download the print file below, complete the work, and mark the job as delivered in your dashboard.</p>
       ${fileUrl
-        ? `<a href="${esc(fileUrl)}" style="display:inline-block;margin-top:0.5rem;padding:0.6rem 1.25rem;background:#0f172a;color:white;border-radius:6px;text-decoration:none;font-weight:700;">Download print files →</a>`
+        ? `<a href="${esc(fileUrl)}" style="display:inline-block;margin-top:0.5rem;padding:0.6rem 1.25rem;background:#0f172a;color:white;border-radius:6px;text-decoration:none;font-weight:700;">Download print files →</a>
+           <p style="font-size:0.8rem;color:#6b7280;">This download link expires in 7 days — your dashboard always has a fresh one.</p>`
         : `<p style="background:#fef9c3;padding:0.75rem 1rem;border-radius:4px;border-left:3px solid #eab308;">The buyer will send you the print files directly — check your dashboard for their contact details.</p>`
       }
       <a href="https://www.fotoscraft.com/dashboard.html" style="display:inline-block;margin-top:1rem;padding:0.6rem 1.25rem;background:#059669;color:white;border-radius:6px;text-decoration:none;font-weight:700;">View my dashboard →</a>

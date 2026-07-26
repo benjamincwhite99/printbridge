@@ -1,0 +1,35 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "side-tab",
+        "value": "*",
+        "files": [
+          "supabase/functions/stripe-webhook/index.ts"
+        ],
+        "createdAt": "2026-07-26T00:00:00.000Z",
+        "reason": "Transactional email HTML, not web UI. A left-border callout is a standard email convention because it renders reliably in clients that drop box-shadow and border-radius; the side-tab rule targets a web-card anti-pattern that does not transfer. Confirmed intentional by repo owner 2026-07-26."
+      },
+      {
+        "rule": "side-tab",
+        "value": "*",
+        "files": [
+          "supabase/functions/notify-bid-accepted/index.ts"
+        ],
+        "createdAt": "2026-07-26T00:00:00.000Z",
+        "reason": "Transactional email HTML, not web UI. See stripe-webhook entry. Confirmed intentional by repo owner 2026-07-26."
+      },
+      {
+        "rule": "side-tab",
+        "value": "*",
+        "files": [
+          "supabase/functions/notify-bid-placed/index.ts"
+        ],
+        "createdAt": "2026-07-26T00:00:00.000Z",
+        "reason": "Transactional email HTML, not web UI. See stripe-webhook entry. Confirmed intentional by repo owner 2026-07-26."
+      }
+    ]
+  }
+}

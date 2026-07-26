@@ -559,7 +559,9 @@ function initCreatePage() {
     }
     setVideoProgress(refs.videoProgressFill, 100);
 
-    currentStlUrl = job.stl_path || null;
+    // glb_path/stl_path hold private-bucket storage paths (migration-006),
+    // so both need signing before anything can fetch them.
+    currentStlUrl = job.stl_path ? await window.db.signedUrl(job.stl_path) : null;
     currentUploadedFile = null;
     if (refs.engineStatus) refs.engineStatus.textContent = "Video reconstruction worker";
     if (refs.meshStats) refs.meshStats.textContent = job.badge ? `Score ${job.score}/100 (${job.badge})` : "Model ready";
@@ -568,7 +570,8 @@ function initCreatePage() {
     refs.orderStatus.textContent = "Model generated";
     refs.orderName.textContent = "Video reconstruction";
 
-    await setGeneratedPreview(job.glb_path);
+    const glbUrl = await window.db.signedUrl(job.glb_path);
+    if (glbUrl) await setGeneratedPreview(glbUrl);
     if (refs.videoModelLinks) refs.videoModelLinks.textContent = "Model loaded from your finished reconstruction — preview above.";
   }
 

@@ -29,6 +29,36 @@ function jsonError(status: number, error: string) {
   });
 }
 
+// The only result files the worker serves. Anything else is a traversal probe.
+const WORKER_FILES = new Set([
+  "preview/model.glb",
+  "exports/model.stl",
+  "preview/turntable.png",
+]);
+
+// deno-lint-ignore no-explicit-any
+async function ownsJob(supa: any, jobId: string, userId: string): Promise<boolean> {
+  const { data } = await supa
+    .from("video_jobs")
+    .select("id")
+    .eq("id", jobId)
+    .eq("user_id", userId)
+    .maybeSingle();
+  return !!data;
+}
+
+// One call per user per action per minute. The PK on request_log does the
+// work — a duplicate insert means they already called this minute.
+// deno-lint-ignore no-explicit-any
+async function underRateLimit(supa: any, userId: string, action: string): Promise<boolean> {
+  const minute = new Date(Math.floor(Date.now() / 60000) * 60000).toISOString();
+  const { error } = await supa.from("request_log").insert({ user_id: userId, action, minute });
+  if (!error) return true;
+  if (error.code === "23505") return false; // unique violation → already called
+  console.error("[video-worker-proxy] rate limit check failed:", error.message);
+  return true; // fail open: a logging outage must not block real work
+}
+
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: CORS });
 
@@ -62,18 +92,31 @@ Deno.serve(async (req: Request) => {
       workerPath = "/api/upload";
       break;
     case "start":
+      // Starting a job books GPU time — one per user per minute.
+      if (!(await underRateLimit(supa, user.id, "start"))) {
+        return jsonError(429, "Too many reconstructions started — try again in a minute");
+      }
       workerPath = "/api/jobs";
       break;
     case "status":
       if (!job) return jsonError(400, "Missing job");
+      // Verifying the token proves *a* user, not *this* job's user. Without
+      // this check any account could read anyone else's job by guessing ids.
+      if (!(await ownsJob(supa, job, user.id))) return jsonError(404, "Not found");
       workerPath = `/api/jobs/${encodeURIComponent(job)}`;
       workerMethod = "GET";
       break;
-    case "file":
+    case "file": {
       if (!job || !relpath) return jsonError(400, "Missing job or path");
+      if (!(await ownsJob(supa, job, user.id))) return jsonError(404, "Not found");
+      // `relpath` used to be interpolated raw while `job` was encoded, so
+      // ?path=../../../../etc/passwd walked straight out of the job dir.
+      // These three are the only files the worker ever exposes.
+      if (!WORKER_FILES.has(relpath)) return jsonError(400, "Invalid path");
       workerPath = `/api/jobs/${encodeURIComponent(job)}/file/${relpath}`;
       workerMethod = "GET";
       break;
+    }
     default:
       return jsonError(400, "Unknown action");
   }

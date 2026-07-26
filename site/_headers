@@ -1,0 +1,28 @@
+# Cloudflare Pages security headers (audit finding #8).
+# Live responses previously carried only x-content-type-options and
+# referrer-policy — no CSP, no HSTS, no frame protection.
+#
+# Origins below are the ones the site actually uses, verified against the
+# markup rather than assumed:
+#   cdn.jsdelivr.net        supabase-js UMD bundle
+#   fonts.googleapis.com    stylesheet
+#   fonts.gstatic.com       font files
+#   *.i.posthog.com         analytics (script from us-assets, API to us)
+#   upzezsbapkcdpaezrmox    Supabase REST/auth/storage
+# Stripe is deliberately absent: checkout is a top-level redirect to
+# checkout.stripe.com, not an embedded Stripe.js iframe.
+#
+# CSP caveat: 'unsafe-inline' in script-src is required because the pages
+# carry inline <script> blocks (the PostHog snippet among them). That reduces
+# the CSP to "no unapproved script origins" rather than "no injected script".
+# Moving those blocks to files, or hashing them, is the follow-up that makes
+# this a real XSS backstop.
+
+/*
+  Strict-Transport-Security: max-age=31536000; includeSubDomains
+  X-Frame-Options: DENY
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: geolocation=(), microphone=(), camera=()
+  Cross-Origin-Opener-Policy: same-origin
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://us-assets.i.posthog.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https://upzezsbapkcdpaezrmox.supabase.co; connect-src 'self' https://upzezsbapkcdpaezrmox.supabase.co https://us.i.posthog.com https://us-assets.i.posthog.com; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'

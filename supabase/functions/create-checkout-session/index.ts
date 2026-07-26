@@ -18,6 +18,19 @@ const CORS = {
 // Hardcoded — never trust the Origin header for redirect URLs
 const SUCCESS_URL = "https://www.fotoscraft.com/dashboard.html";
 
+// Each call creates a real Stripe session; cap it per user per minute.
+// deno-lint-ignore no-explicit-any
+async function underRateLimit(supa: any, userId: string): Promise<boolean> {
+  const minute = new Date(Math.floor(Date.now() / 60000) * 60000).toISOString();
+  const { error } = await supa
+    .from("request_log")
+    .insert({ user_id: userId, action: "create-checkout-session", minute });
+  if (!error) return true;
+  if (error.code === "23505") return false;
+  console.error("[create-checkout-session] rate limit check failed:", error.message);
+  return true; // fail open — never block a real purchase on a logging outage
+}
+
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: CORS });
   if (req.method !== "POST") return new Response("Method not allowed", { status: 405, headers: CORS });
@@ -40,6 +53,12 @@ Deno.serve(async (req: Request) => {
   if (authErr || !user) {
     return new Response(JSON.stringify({ error: "Unauthorized" }), {
       status: 401, headers: { ...CORS, "Content-Type": "application/json" },
+    });
+  }
+
+  if (!(await underRateLimit(supa, user.id))) {
+    return new Response(JSON.stringify({ error: "Too many requests" }), {
+      status: 429, headers: { ...CORS, "Content-Type": "application/json" },
     });
   }
 

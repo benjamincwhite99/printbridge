@@ -66,7 +66,10 @@ const db = {
       const all = [..._localJobs(), ...SEED_JOBS.filter((s) => !_localJobs().find((j) => j.id === s.id))];
       return { data: _applyFilters(all, { status, material, sort }), error: null };
     }
-    let query = _client.from("jobs").select("*");
+    // public_jobs (migration-006) is the browse-safe projection of `jobs` —
+    // no file_url, no owner_id. The base table is no longer world-readable,
+    // so the logged-out marketplace grid has to come from the view.
+    let query = _client.from("public_jobs").select("*");
     if (status && status !== "all")     query = query.eq("status", status);
     if (material && material !== "all") query = query.contains("materials", [material]);
     if (sort === "price_asc")           query = query.order("price_min", { ascending: true, nullsFirst: false });
@@ -161,11 +164,15 @@ const db = {
     return result;
   },
 
-  async acceptBid(jobId, bidId, bidderId) {
+  // Reserves the bid so a second tab can't accept a different one. It does
+  // NOT hand the job over — status and accepted_maker_id are set by the
+  // stripe-webhook only once payment actually clears. Setting them here meant
+  // an abandoned checkout still hired the maker and unlocked the files.
+  async acceptBid(jobId, bidId) {
     if (!_client) return { error: { message: "DB not configured" } };
     const result = await _client
       .from("jobs")
-      .update({ status: "in_progress", accepted_bid_id: bidId, accepted_maker_id: bidderId })
+      .update({ accepted_bid_id: bidId })
       .eq("id", jobId)
       .is("accepted_bid_id", null)   // prevent double-accept if two tabs race
       .select()
@@ -189,12 +196,27 @@ const db = {
     return result;
   },
 
+  // Returns the storage *path*, not a URL — the job-files bucket is private
+  // as of migration-006. Call signedUrl() below to turn it into something
+  // fetchable; Storage RLS decides whether the caller is allowed one.
   async uploadJobFile(userId, jobId, file, filename) {
     if (!_client) return null;
     const path = `${userId}/${jobId}/${filename}`;
     const { error } = await _client.storage.from("job-files").upload(path, file, { upsert: true });
     if (error) { console.warn("[db] uploadJobFile:", error.message); return null; }
-    return _client.storage.from("job-files").getPublicUrl(path).data.publicUrl;
+    return path;
+  },
+
+  // Mint a short-lived URL for a stored file. Accepts either a bare path or a
+  // legacy full public URL from before the bucket was locked down.
+  async signedUrl(pathOrUrl, expiresIn = 3600) {
+    if (!_client || !pathOrUrl) return null;
+    const marker = "/storage/v1/object/public/job-files/";
+    const i = String(pathOrUrl).indexOf(marker);
+    const path = i === -1 ? String(pathOrUrl) : decodeURIComponent(String(pathOrUrl).slice(i + marker.length));
+    const { data, error } = await _client.storage.from("job-files").createSignedUrl(path, expiresIn);
+    if (error) { console.warn("[db] signedUrl:", error.message); return null; }
+    return data?.signedUrl ?? null;
   },
 
   async getMyVideoJobs(userId) {

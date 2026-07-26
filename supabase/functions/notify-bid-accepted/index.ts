@@ -18,6 +18,21 @@ function esc(str: string): string {
     .replace(/"/g, "&quot;");
 }
 
+// One send per user per minute. Owning a job used to be enough to loop this
+// endpoint and spam the maker off our Resend domain, burning quota and
+// sender reputation. The PK on request_log is the lock.
+// deno-lint-ignore no-explicit-any
+async function underRateLimit(supa: any, userId: string): Promise<boolean> {
+  const minute = new Date(Math.floor(Date.now() / 60000) * 60000).toISOString();
+  const { error } = await supa
+    .from("request_log")
+    .insert({ user_id: userId, action: "notify-bid-accepted", minute });
+  if (!error) return true;
+  if (error.code === "23505") return false;
+  console.error("[notify-bid-accepted] rate limit check failed:", error.message);
+  return true; // fail open — a logging outage must not block real notifications
+}
+
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: CORS });
   if (req.method !== "POST") return new Response("Method not allowed", { status: 405, headers: CORS });
@@ -39,6 +54,12 @@ Deno.serve(async (req: Request) => {
   if (authErr || !user) {
     return new Response(JSON.stringify({ error: "Unauthorized" }), {
       status: 401, headers: { ...CORS, "Content-Type": "application/json" },
+    });
+  }
+
+  if (!(await underRateLimit(supa, user.id))) {
+    return new Response(JSON.stringify({ error: "Too many requests" }), {
+      status: 429, headers: { ...CORS, "Content-Type": "application/json" },
     });
   }
 

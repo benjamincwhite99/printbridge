@@ -59,7 +59,11 @@ SELECT cron.schedule(
     url := 'https://upzezsbapkcdpaezrmox.supabase.co/functions/v1/video-job-poller',
     headers := jsonb_build_object(
       'Content-Type', 'application/json',
-      'x-poller-secret', '61ed360ad38d634bd17d4afe1d6583683031c85304d81ccd'
+      -- SECURITY: never paste the real secret here. The value that used to
+      -- live on this line was committed in 894cd72 and is burned — it must be
+      -- rotated, not reused. Substitute the new secret when running this
+      -- statement in the SQL editor and do not save it back into the file.
+      'x-poller-secret', '<POLLER_SECRET_VALUE>'
     ),
     body := '{}'::jsonb
   );

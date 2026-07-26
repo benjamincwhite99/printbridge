@@ -7,3 +7,5 @@
 .DS_Store
 node_modules/
 supabase/.temp/
+# Local Cloudflare state — caches the account id and project name.
+site/.wrangler/
