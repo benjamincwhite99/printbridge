@@ -136,11 +136,30 @@ esac
 echo
 echo "#8c the hashed import map must still match create.html"
 want=$(python3 -c "import re,hashlib,base64,pathlib;b=re.search(r'<script type=\"importmap\">(.*?)</script>',pathlib.Path('site/create.html').read_text(),re.S).group(1);print('sha256-'+base64.b64encode(hashlib.sha256(b.encode()).digest()).decode())")
-if echo "$csp" | grep -qF "$want"; then
+# NOT $csp — $hdrs is lowercased for the header-name checks above, and base64
+# is case-significant. This check spent one run failing on its own tr.
+csp_raw=$(curl -sI "$SITE/" | grep -i '^content-security-policy:')
+if echo "$csp_raw" | grep -qF "$want"; then
   ok "import map hash matches ($want)"
 else
   bad "create.html's import map does not match the CSP hash — the three.js viewer is blocked. Expected $want"
 fi
+
+echo
+echo "#8d origins the JS loads at runtime must be in the CSP"
+# The CSP origin list has now been built twice by grepping the HTML, and both
+# times it missed app.js:4, which injects the PostHog <script> at runtime — so
+# the header looked right and analytics was silently blocked. Read the origins
+# out of the JS instead of the markup.
+csp_raw="${csp_raw:-$(curl -sI "$SITE/" | grep -i '^content-security-policy:')}"
+miss=0
+for o in $(grep -ohE '\.src *= *"https://[a-z0-9.-]+' site/*.js | grep -oE 'https://[a-z0-9.-]+' | sort -u); do
+  echo "$csp_raw" | grep -qF "$o" || { bad "$o is loaded as a script by site/*.js but is absent from the CSP"; miss=1; }
+done
+for o in $(grep -ohE 'api_host: *"https://[a-z0-9.-]+' site/*.js | grep -oE 'https://[a-z0-9.-]+' | sort -u); do
+  echo "$csp_raw" | grep -qF "$o" || { bad "$o is an API host in site/*.js but is absent from connect-src"; miss=1; }
+done
+[ "$miss" = 0 ] && ok "every runtime-injected origin is allowed"
 
 # ── Authenticated probes (2026-07-26 second audit) ───────────────────────────
 # These need a real account: the exploits all required auth.uid() to be set.
