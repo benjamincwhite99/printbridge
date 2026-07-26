@@ -59,7 +59,10 @@ const auth = (() => {
       if (chip) {
         chip.hidden = false;
         const label = chip.querySelector(".nav-user-label");
-        if (label) label.textContent = user.email.split("@")[0];
+        if (label) {
+          label.textContent = user.email.split("@")[0];
+          label.title = user.email;
+        }
       }
     } else {
       btn.hidden = false;
@@ -264,7 +267,9 @@ const auth = (() => {
     chip.id = "nav-user-chip";
     chip.className = "nav-user-chip";
     chip.hidden = true;
-    chip.innerHTML = `<span class="nav-user-label"></span><a href="dashboard.html" class="nav-account">My account</a><button class="nav-signout" id="nav-signout">Sign out</button>`;
+    // The name IS the account link — a separate "My account" cell restated it
+    // and cost 118px of the title block, which is what squeezed the name.
+    chip.innerHTML = `<a href="dashboard.html" class="nav-account nav-user-label"></a><button class="nav-signout" id="nav-signout">Sign out</button>`;
     // Insert before .nav-cta
     const cta = header.querySelector(".nav-cta");
     header.insertBefore(chip, cta || null);

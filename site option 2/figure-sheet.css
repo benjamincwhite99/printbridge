@@ -825,7 +825,12 @@
 .fs .site-footer a:hover { color: var(--blueline); }
 
 /* ── Mobile ───────────────────────────────────────────────────────────────── */
-@media (max-width: 860px) {
+
+/* The header collapses at 980, not 860. styles.css switches to the hamburger
+   and its fixed drop-down index at max-width:980, so between 861 and 980 the
+   sheet was still drawing a five-track desktop bar underneath an open phone
+   menu. The bar's breakpoint moves to meet the one that was already there. */
+@media (max-width: 980px) {
   .fs .nav-toggle { display: flex; align-items: center; }
   .fs .site-header {
     grid-template-columns: 1fr auto auto;
@@ -833,6 +838,7 @@
   }
   .fs .brand { grid-area: brand; }
   .fs .nav-auth { grid-area: auth; }
+  .fs .nav-user-chip { grid-area: auth; }
   .fs .nav-toggle { grid-area: toggle; }
   .fs .nav-cta { display: none; }
   .fs .nav-links {
@@ -850,6 +856,9 @@
     border-bottom: var(--hair) solid var(--rule);
     padding: var(--d2) var(--gut);
   }
+}
+
+@media (max-width: 860px) {
   .fs .fs-plate-caption { position: static; max-width: none; border-right: none; }
   /* Portrait crop keeps the printer and the finished part in frame. */
   .fs .fs-plate-figure img { max-height: none; aspect-ratio: 4 / 3; object-position: 64% center; }
@@ -1929,7 +1938,7 @@
    further up this file, and an unscoped `grid-template-columns` here beats it
    on source order: five tracks against three named areas put SIGN IN straight
    on top of the wordmark. */
-@media (min-width: 861px) {
+@media (min-width: 981px) {
   /* rail | brand | index (+ the block's blank notes cell) | auth | action */
   .fs .site-header { grid-template-columns: var(--rail) max-content 1fr max-content max-content; }
   .fs .site-header > .brand { grid-column: 2; padding-left: 0; }
@@ -2033,9 +2042,89 @@
    the rule after ABOUT hanging in the middle of it. A title block's cells
    divide the whole block; they do not stop halfway. Each link takes an equal
    share of the slack, so the ruling reaches the actions. */
-@media (min-width: 861px) {
+@media (min-width: 981px) {
   .fs .nav-links a { flex: 1 1 auto; justify-content: center; }
 }
+
+
+/* ── Title block, cut to height ──────────────────────────────────────────────
+   The bar ran 72px on 11.5px lettering, because every cell padded itself a
+   half-module top and bottom and then the row stretched to the tallest. An
+   index cell came out 98x72 around one short word, and the block read as
+   furniture sitting on the sheet rather than as the sheet's own title block —
+   which is ruled tight to its fields.
+
+   The bar is now one number: the wordmark plus a half-module of clearance
+   above and below it. Cells stretch to that and centre their lettering in it
+   instead of setting the height themselves.
+
+   ponytail: one height token and a padding-block reset, not a header rewrite. */
+.fs .site-header { min-height: var(--bar); }
+.fs { --bar: 52px; }
+.fs .brand-logo { height: 22px; }
+
+@media (min-width: 981px) {
+  .fs .nav-links a,
+  .fs .nav-auth,
+  .fs .nav-cta,
+  .fs .nav-user-chip { padding-block: 0; }
+}
+
+/* The signed-in chip. styles.css:2451 capped the username at 120px and
+   ellipsised it at the ninth character — the one field in the whole block that
+   names the person reading it, and the one the cap was hiding. The name is now
+   the account link itself; a separate MY ACCOUNT cell was 118px of the bar
+   restating where the name already goes. Chip drops 320px -> ~190px, and the
+   name fits. */
+.fs .nav-user-label { max-width: none; }
+.fs .nav-user-chip { gap: var(--d3); }
+@media (min-width: 981px) {
+  .fs .nav-user-chip { padding-inline: var(--d3); }
+}
+
+/* Under 1180 the block cannot hold six index cells, the identity and a
+   full-bleed action at once — the index needs 486px at its tightest and got
+   352, so PRICING and ABOUT ran under the chip. The action is the cell that
+   goes: CREATE in the index is the same destination, and every page opens on
+   its own primary action. Above 1180 everything is back. */
+@media (max-width: 1179px) {
+  .fs .nav-cta { display: none; }
+}
+
+/* On the phone bar the chip shares one row with the wordmark and MENU, so it
+   takes the half-module. styles.css:1333 hid the name outright below 720 —
+   which now removes the only account link there, not a decoration. It stays,
+   with a cap, and the full address is on the element's title. */
+@media (max-width: 980px) {
+  .fs .nav-user-chip { gap: var(--d2); padding-inline: var(--d2); min-width: 0; }
+  .fs .nav-user-label {
+    display: block;
+    max-width: none;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+
+/* On a 390px bar the name genuinely cannot fit whole beside SIGN OUT and MENU.
+   Rather than pick a cap and hope, the chip takes the row's slack and the name
+   ellipsises to exactly what is left — no magic number to re-tune when the
+   wordmark or the lettering changes. */
+@media (max-width: 560px) {
+  .fs .site-header { grid-template-columns: auto minmax(0, 1fr) auto; }
+  .fs .nav-user-chip { justify-content: flex-end; }
+}
+
+/* Everything that clears the bar was measured against the old 72px one: the
+   drop-down index opened 22px below the rule it hangs from, and the three
+   sticky panels parked 21-40px under a bar that is no longer there. They read
+   the bar's height now, so the next time it moves they move with it. */
+.fs .nav-links { top: var(--bar); }
+.fs .control-panel,
+.fs .quote-panel,
+.fs .calc-breakdown,
+.fs .fs-plate-stack { top: calc(var(--bar) + var(--d2)); }
 
 /* ── Groups that stopped reading as groups ───────────────────────────────────
    A range input is 44px tall so it can be tapped, but the track it draws is
