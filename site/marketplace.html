@@ -15,8 +15,8 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;700&family=Barlow+Semi+Condensed:wght@600;700;800&display=swap">
-    <link rel="stylesheet" href="styles.css?v=14">
-    <link rel="stylesheet" href="figure-sheet.css?v=16">
+    <link rel="stylesheet" href="styles.css?v=15">
+    <link rel="stylesheet" href="figure-sheet.css?v=18">
   </head>
   <body data-page="marketplace" class="fs">
     <header class="site-header">
@@ -130,8 +130,11 @@
             <form class="bid-form" novalidate>
               <div class="bid-row">
                 <div class="bid-field">
-                  <label for="bid-name">Your name / studio</label>
-                  <input type="text" id="bid-name" placeholder="Studio name" required>
+                  <label for="bid-name">Bidding as</label>
+                  <!-- Read-only on purpose: the name on a bid is the maker's
+                       profile name, not a per-bid text box. The DB overwrites
+                       whatever is sent here anyway (migration 008). -->
+                  <input type="text" id="bid-name" readonly>
                 </div>
                 <div class="bid-field">
                   <label for="bid-price">Your bid ($)</label>
@@ -162,6 +165,11 @@
           <div class="bid-submitted-msg" hidden>
             Your bid has been submitted. The buyer will review and may reach out directly.
           </div>
+          <div class="bid-gate-msg" hidden>
+            Buyers see your studio name on every bid, so set up your maker profile first.
+            It takes a minute and you only do it once.
+            <a href="makers.html" class="button button-primary bid-gate-cta">Set up maker profile →</a>
+          </div>
         </div>
       </div>
     </aside>
@@ -174,7 +182,7 @@
     <script src="db.js?v=4"></script>
     <script src="auth.js?v=5"></script>
     <script src="app.js?v=17"></script>
-    <script type="module" src="marketplace.js?v=2"></script>
+    <script type="module" src="marketplace.js?v=3"></script>
     <script src="figure-sheet.js?v=1" defer></script>
   <script type="application/ld+json">
   {

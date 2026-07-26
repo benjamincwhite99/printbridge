@@ -13,20 +13,36 @@ async function loadProfile() {
   const user = window.auth?.getUser();
   const { data } = await (window.db || { getMakerProfile: async () => ({ data: null }) })
     .getMakerProfile(user?.id || null);
-  if (data) return data;
+  // The column is rate_per_hour; everything downstream reads profile.rate.
+  // Without this the DB round-trip silently reset every maker to $40/hr.
+  if (data) return { ...data, rate: data.rate_per_hour ?? data.rate ?? 40 };
   // local fallback
   try { return JSON.parse(localStorage.getItem("pb_maker") || "null"); } catch { return null; }
 }
 
 async function saveProfile(p) {
   const user = window.auth?.getUser();
-  const row = { ...p, id: user?.id || undefined };
+  // Send only real columns. This used to spread the whole form object, which
+  // carried a `rate` key that maker_profiles does not have — so every single
+  // upsert failed with PGRST204 and the table stayed empty in production while
+  // profiles lived only in localStorage. That is why bids had to ask makers to
+  // type their own name. Anything added to the form needs a column here.
+  const row = {
+    id: user?.id || undefined,
+    name: p.name,
+    type: p.type,
+    materials: p.materials,
+    region: p.region,
+    rate_per_hour: p.rate_per_hour ?? p.rate ?? 40,
+  };
   const { error } = await (window.db || { upsertMakerProfile: async () => ({ error: null }) })
     .upsertMakerProfile(row);
   if (error) {
     console.warn("[makers] saveProfile:", error.message);
     if (typeof showToast === "function") showToast("Couldn't save profile to cloud — please try again.");
+    return false;
   }
+  return true;
 }
 
 function loadJobs() {
@@ -211,16 +227,32 @@ function handleFormSubmit(e) {
   const region = document.getElementById("mk-region").value;
   const rate = parseInt(document.getElementById("mk-rate").value, 10) || 40;
 
+  const err = document.getElementById("form-error");
+  const failWith = (msg) => { if (err) { err.textContent = msg; err.hidden = false; } };
+
   if (!name || !type || !materials.length) {
-    const err = document.getElementById("form-error");
-    if (err) { err.textContent = "Please fill in your name, maker type, and at least one material."; err.hidden = false; }
+    failWith("Please fill in your name, maker type, and at least one material.");
+    return;
+  }
+  // Matches the maker_profiles_name_len constraint. Failing here beats a
+  // Postgres check violation, and beats a bid insert that inherits the name
+  // and then trips the bids constraint instead.
+  if (name.length > 60) {
+    failWith("Keep the name to 60 characters or fewer.");
     return;
   }
 
-  const profile = { name, type, materials, region, rate_per_hour: rate, rate, created_at: new Date().toISOString() };
+  const profile = { name, type, materials, region, rate_per_hour: rate, rate };
 
   const doSave = async () => {
-    await saveProfile(profile);
+    // This name is what buyers see on every bid, so a failed save must not
+    // look like a success — the maker would go bid and be turned away by the
+    // trigger with no idea why.
+    if (!(await saveProfile(profile))) {
+      failWith("Couldn't save your profile — you won't be able to bid until it saves. Please try again.");
+      return;
+    }
+    if (err) err.hidden = true;
     showFeed(profile);
   };
 

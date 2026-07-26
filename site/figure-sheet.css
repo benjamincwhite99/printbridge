@@ -1257,7 +1257,8 @@
   color: var(--ink-muted);
   margin-bottom: var(--d1);
 }
-.fs .bid-submitted-msg {
+.fs .bid-submitted-msg,
+.fs .bid-gate-msg {
   padding: var(--d2);
   border: var(--hair) solid var(--blueline);
   background: var(--blueline-wash);
@@ -1265,6 +1266,7 @@
   font-family: var(--spec);
   font-size: var(--t-small);
 }
+.fs .bid-gate-cta { margin-top: var(--d2); }
 
 /* Toast — a small title-block stamp. */
 .fs .pb-toast {

@@ -177,9 +177,46 @@ function populateDetail(job) {
   panel.querySelector(".detail-printability").textContent = job.printability || "Pending";
   panel.querySelector(".detail-posted").textContent = daysAgo(job.created_at);
 
-  panel.querySelector(".bid-submitted-msg").hidden = true;
-  panel.querySelector(".bid-form-wrap").hidden = false;
   panel.querySelector(".bid-form").reset();
+  applyBidState("form");
+}
+
+// ── Bidding gate ──────────────────────────────────────────
+//
+// The maker's profile name is the identity on the bid, so bidding needs a
+// profile. This is the friendly half of the gate — migration 008's trigger is
+// the enforcing half, because bids go straight to PostgREST and anything the
+// browser decides is only a suggestion.
+
+let makerProfile = null;   // the signed-in user's maker_profiles row, or null
+
+async function refreshMakerProfile() {
+  const user = window.auth?.getUser();
+  // Only a real DB row counts. db.getMakerProfile falls back to localStorage
+  // when given no user id, and a stale local profile would show the bid form
+  // to someone the trigger is about to turn away.
+  const { data } = user && window.db?.isCloud
+    ? await window.db.getMakerProfile(user.id)
+    : { data: null };
+  makerProfile = data?.name ? data : null;
+  return makerProfile;
+}
+
+// "form" | "gate" | "submitted" — exactly one of the three panels is visible.
+function applyBidState(state) {
+  const panel = document.getElementById("job-detail");
+  if (!panel) return;
+  const user = window.auth?.getUser();
+  if (state === "form" && user && !makerProfile) state = "gate";
+
+  panel.querySelector(".bid-form-wrap").hidden    = state !== "form";
+  panel.querySelector(".bid-gate-msg").hidden     = state !== "gate";
+  panel.querySelector(".bid-submitted-msg").hidden = state !== "submitted";
+
+  const nameField = document.getElementById("bid-name");
+  if (nameField) {
+    nameField.value = makerProfile?.name || (user ? "" : "Sign in to bid");
+  }
 }
 
 async function submitBid(e) {
@@ -188,17 +225,25 @@ async function submitBid(e) {
   if (!job) return;
 
   const doSubmit = async () => {
-    const name      = document.getElementById("bid-name").value.trim() || "Anonymous";
+    // Re-read rather than trust the cached copy: they may have just signed in,
+    // or set the profile up in another tab off the gate's CTA.
+    if (!(await refreshMakerProfile())) {
+      applyBidState("gate");
+      showToast("Set up your maker profile first");
+      return;
+    }
+
     const price     = parseFloat(document.getElementById("bid-price").value) || 0;
     const days      = parseInt(document.getElementById("bid-days").value, 10) || 1;
     const specialty = document.getElementById("bid-specialty").value;
     const note      = document.getElementById("bid-note").value.trim();
     const user      = window.auth?.getUser();
 
+    // No bidder_name: it is derived from maker_profiles by a trigger
+    // (migration 008) and anything sent here is discarded.
     const bid = {
       job_id:       currentJobId,
       bidder_id:    user?.id || null,
-      bidder_name:  name,
       price,
       days_estimate: days,
       specialty,
@@ -206,7 +251,14 @@ async function submitBid(e) {
     };
 
     const { error } = await (window.db || { insertBid: async () => ({ error: null }) }).insertBid(bid);
-    if (error) { showToast("Error submitting bid — try again"); return; }
+    if (error) {
+      // The trigger's message is the useful one when it fires.
+      showToast(/maker profile/i.test(error.message || "")
+        ? "Set up your maker profile first"
+        : "Error submitting bid — try again");
+      if (/maker profile/i.test(error.message || "")) applyBidState("gate");
+      return;
+    }
 
     window.posthog?.capture("bid_placed", { job_id: currentJobId });
 
@@ -216,8 +268,7 @@ async function submitBid(e) {
     job.bids = newCount;
 
     const panel = document.getElementById("job-detail");
-    panel.querySelector(".bid-submitted-msg").hidden = false;
-    panel.querySelector(".bid-form-wrap").hidden = true;
+    applyBidState("submitted");
     panel.querySelector(".detail-bids").textContent = `${newCount} bid${newCount !== 1 ? "s" : ""}`;
 
     showToast("Bid submitted");
@@ -264,6 +315,15 @@ function initFilterBar() {
 document.addEventListener("DOMContentLoaded", async () => {
   await loadJobs();
   initFilterBar();
+
+  // Signing in, or coming back from makers.html in another tab, has to flip
+  // the gate — otherwise the panel keeps showing "Sign in to bid" to someone
+  // who is now signed in with a profile.
+  window.auth?.onAuthChange(async () => {
+    await refreshMakerProfile();
+    if (currentJobId) applyBidState("form");
+  });
+  await refreshMakerProfile();
 
   document.getElementById("detail-close").addEventListener("click", closeDetail);
   document.getElementById("detail-overlay").addEventListener("click", closeDetail);

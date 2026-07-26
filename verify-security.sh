@@ -117,6 +117,35 @@ code=$(curl -s -o /dev/null -w '%{http_code}' "$URL/rest/v1/bids?select=price&li
                     || bad "bids no longer public (http $code) — this was intentional, something over-tightened it"
 
 echo
+echo "#14 every bid's name must match its bidder's maker profile"
+# migration 008 derives bids.bidder_name from maker_profiles with a trigger, so
+# a mismatch means the trigger is gone and makers are naming themselves again.
+# Both tables are anon-readable, so this needs no account. Same caveat as #4:
+# inconclusive while bids is empty.
+python3 - "$URL" "$KEY" <<'PY'
+import json, sys, urllib.request
+url, key = sys.argv[1], sys.argv[2]
+def get(path):
+    r = urllib.request.Request(f"{url}/rest/v1/{path}", headers={"apikey": key, "Authorization": f"Bearer {key}"})
+    return json.load(urllib.request.urlopen(r))
+bids = get("bids?select=id,bidder_id,bidder_name")
+names = {p["id"]: p["name"] for p in get("maker_profiles?select=id,name")}
+bad = [b for b in bids if b["bidder_id"] in names and b["bidder_name"] != names[b["bidder_id"]]]
+orphan = [b for b in bids if b["bidder_id"] not in names]
+if bad:
+    print(f"  \033[31mFAIL\033[0m  {len(bad)} bid(s) carry a name their profile does not: {bad[:2]}")
+    sys.exit(1)
+if not bids:
+    print("  \033[32mPASS\033[0m  no bids yet (inconclusive until one exists)")
+elif orphan:
+    # Pre-008 bids kept their typed name; the backfill had nothing to use.
+    print(f"  \033[32mPASS\033[0m  {len(bids)-len(orphan)} bid(s) match their profile, {len(orphan)} pre-008 orphan(s)")
+else:
+    print(f"  \033[32mPASS\033[0m  all {len(bids)} bid(s) match their profile name")
+PY
+[ $? -eq 0 ] && pass=$((pass+1)) || fail=$((fail+1))
+
+echo
 echo "#8  security headers"
 hdrs=$(curl -sI "$SITE/" | tr 'A-Z' 'a-z')
 for h in strict-transport-security content-security-policy x-frame-options x-content-type-options; do
@@ -224,6 +253,22 @@ print(json.loads(base64.urlsafe_b64decode(p+'='*(-len(p)%4)))['sub'])" "$tok")
         ok "trigger blocked the self-declared payment"
       else
         bad "buyer self-hired without paying — makers can be made to work for free: $(echo "$resp" | head -c 160)"
+      fi
+      echo
+      echo "#15 a buyer must not be able to bid on their own job"
+      # migration-003 added this and migration-004 silently dropped it by
+      # recreating the same policy name with a weaker check; it went unnoticed
+      # for three migrations because nothing ever tried to self-bid. Reuses
+      # #12's probe job, so it leaves nothing behind of its own.
+      curl -s -o /dev/null -X POST "$URL/rest/v1/maker_profiles" "${AUTH[@]}" \
+        -H "Prefer: resolution=merge-duplicates" \
+        -d "{\"id\":\"$uid\",\"name\":\"probe studio\",\"type\":\"studio\",\"materials\":[\"PLA\"],\"region\":\"North America\",\"rate_per_hour\":40}"
+      resp=$(curl -s -X POST "$URL/rest/v1/bids" "${AUTH[@]}" \
+        -d "{\"job_id\":\"$probe\",\"bidder_id\":\"$uid\",\"price\":5,\"days_estimate\":1}")
+      if echo "$resp" | grep -q '"code":"42501"\|row-level security'; then
+        ok "self-bid rejected by RLS"
+      else
+        bad "buyer shill-bid their own job — bids_count and the price anchor are both forgeable: $(echo "$resp" | head -c 160)"
       fi
       echo "      clean up with:  delete from jobs where id = '$probe';"
     fi

@@ -1722,13 +1722,19 @@ input[type="range"] {
   resize: vertical;
 }
 
-.bid-submitted-msg {
+.bid-submitted-msg,
+.bid-gate-msg {
   border: 1px solid color-mix(in oklch, var(--color-accent) 36%, var(--color-border));
   border-radius: var(--radius);
   padding: 1rem 1.15rem;
   background: var(--color-accent-soft);
   color: var(--color-accent-2);
   font-weight: 760;
+}
+
+.bid-gate-cta {
+  display: inline-block;
+  margin-top: 0.85rem;
 }
 
 /* ── Toast ─────────────────────────────────────────────── */
