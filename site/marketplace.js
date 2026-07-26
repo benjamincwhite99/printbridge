@@ -253,10 +253,19 @@ async function submitBid(e) {
     const { error } = await (window.db || { insertBid: async () => ({ error: null }) }).insertBid(bid);
     if (error) {
       // The trigger's message is the useful one when it fires.
-      showToast(/maker profile/i.test(error.message || "")
-        ? "Set up your maker profile first"
-        : "Error submitting bid — try again");
-      if (/maker profile/i.test(error.message || "")) applyBidState("gate");
+      const msg = error.message || "";
+      if (/maker profile/i.test(msg)) {
+        showToast("Set up your maker profile first");
+        applyBidState("gate");
+        return;
+      }
+      // Migration 010: one bid per maker per job, one bid per minute overall.
+      // Both surface as raw Postgres errors, which say nothing useful.
+      showToast(
+        /bids_one_per_maker_per_job|duplicate key/i.test(msg) ? "You've already bid on this job"
+        : /one bid per minute/i.test(msg)                     ? "One bid per minute — try again shortly"
+        : "Error submitting bid — try again"
+      );
       return;
     }
 

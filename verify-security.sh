@@ -271,6 +271,80 @@ print(json.loads(base64.urlsafe_b64decode(p+'='*(-len(p)%4)))['sub'])" "$tok")
         bad "buyer shill-bid their own job — bids_count and the price anchor are both forgeable: $(echo "$resp" | head -c 160)"
       fi
       echo "      clean up with:  delete from jobs where id = '$probe';"
+
+      # ── #16 #17 #18: migration 010, the bid amplifier ──────────────────────
+      # Every INSERT into bids fires a DB webhook that mails the job owner, and
+      # nothing capped that. These need a SECOND account: the bidder cannot be
+      # the job owner (009 blocks self-bids), so $probe above is the target and
+      # FC_TEST_EMAIL2 is the attacker.
+      if [ -z "${FC_TEST_EMAIL2:-}" ] || [ -z "${FC_TEST_PASSWORD2:-}" ]; then
+        echo
+        printf '  \033[33mSKIP\033[0m  #16 #17 #18 need FC_TEST_EMAIL2 + FC_TEST_PASSWORD2 (a second throwaway account)\n'
+      else
+        tok2=$(curl -s -X POST "$URL/auth/v1/token?grant_type=password" \
+          -H "apikey: $KEY" -H "Content-Type: application/json" \
+          -d "{\"email\":\"$FC_TEST_EMAIL2\",\"password\":\"$FC_TEST_PASSWORD2\"}" \
+          | python3 -c 'import sys,json;print(json.load(sys.stdin).get("access_token",""))')
+        if [ -z "$tok2" ]; then
+          echo; bad "could not sign in as $FC_TEST_EMAIL2 — bid-throttle checks did not run"
+        else
+          uid2=$(python3 -c "
+import base64,json,sys
+p=sys.argv[1].split('.')[1]
+print(json.loads(base64.urlsafe_b64decode(p+'='*(-len(p)%4)))['sub'])" "$tok2")
+          AUTH2=(-H "apikey: $KEY" -H "Authorization: Bearer $tok2" -H "Content-Type: application/json")
+          curl -s -o /dev/null -X POST "$URL/rest/v1/maker_profiles" "${AUTH2[@]}" \
+            -H "Prefer: resolution=merge-duplicates" \
+            -d "{\"id\":\"$uid2\",\"name\":\"probe bidder\",\"type\":\"print_shop\",\"materials\":[\"PLA\"],\"region\":\"North America\",\"rate_per_hour\":40}"
+
+          echo
+          echo "#17 an unbounded note must not ride the email out"
+          # A rejected INSERT rolls the whole statement back, including the
+          # throttle's request_log row — so these two failures cost no slot and
+          # #16 below still gets its clean first bid.
+          longnote=$(python3 -c 'print("A"*600)')
+          resp=$(curl -s -X POST "$URL/rest/v1/bids" "${AUTH2[@]}" \
+            -d "{\"job_id\":\"$probe\",\"bidder_id\":\"$uid2\",\"price\":5,\"days_estimate\":1,\"note\":\"$longnote\"}")
+          if echo "$resp" | grep -q 'bids_note_len'; then
+            ok "600-char note rejected by bids_note_len"
+          else
+            bad "unbounded note accepted — it lands in the buyer's inbox and every dashboard render: $(echo "$resp" | head -c 160)"
+          fi
+
+          echo
+          echo "#18 a bid below Stripe's floor must not be storable"
+          resp=$(curl -s -X POST "$URL/rest/v1/bids" "${AUTH2[@]}" \
+            -d "{\"job_id\":\"$probe\",\"bidder_id\":\"$uid2\",\"price\":0.25,\"days_estimate\":1}")
+          if echo "$resp" | grep -q 'bids_price_positive'; then
+            ok "sub-\$1 bid rejected by bids_price_positive"
+          else
+            bad "bid below the Stripe minimum stored — renders as a real offer that can never check out: $(echo "$resp" | head -c 160)"
+          fi
+
+          echo
+          echo "#16 a second bid on the same job must be refused"
+          # THIS is the amplifier. Before migration 010 this loop was unbounded:
+          # one account could mail the job owner as fast as it could POST,
+          # burning the Resend quota and the sender reputation that the paid
+          # "you got the job" mail depends on.
+          first=$(curl -s -o /dev/null -w '%{http_code}' -X POST "$URL/rest/v1/bids" "${AUTH2[@]}" \
+            -d "{\"job_id\":\"$probe\",\"bidder_id\":\"$uid2\",\"price\":5,\"days_estimate\":1}")
+          if [ "$first" != "201" ]; then
+            bad "the FIRST bid was refused (http $first) — 010 is over-tight, real makers cannot bid"
+          else
+            resp=$(curl -s -X POST "$URL/rest/v1/bids" "${AUTH2[@]}" \
+              -d "{\"job_id\":\"$probe\",\"bidder_id\":\"$uid2\",\"price\":6,\"days_estimate\":2}")
+            if echo "$resp" | grep -q 'bids_one_per_maker_per_job'; then
+              ok "second bid refused by the one-per-maker-per-job index"
+            elif echo "$resp" | grep -q 'one bid per minute'; then
+              ok "second bid refused by the per-minute throttle"
+            else
+              bad "SECOND BID ACCEPTED — the bid webhook is still an unbounded email amplifier: $(echo "$resp" | head -c 160)"
+            fi
+          fi
+          echo "      clean up with:  delete from bids where job_id = '$probe';"
+        fi
+      fi
     fi
   fi
 fi
