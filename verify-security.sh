@@ -46,12 +46,25 @@ if [ -n "$u" ]; then
     -d "{\"prefix\":\"$u/$j/\",\"limit\":1}" | grep -o '"name":"[^"]*"' | head -1 | cut -d'"' -f4)
   [ -n "$real" ] && real="$u/$j/$real"
 fi
-if [ -z "$real" ]; then
-  printf '  \033[36mSKIP\033[0m  no object reachable to probe (expected once #1 passes)\n'
+# Always probe the path the 2026-07-26 audit confirmed exposed, even when the
+# listing is closed. Without this the check SKIPped itself into a green run
+# while a 17MB model.glb was still served from Cloudflare's edge cache.
+KNOWN_EXPOSED="5db3a7a2-244c-4bc5-b8ea-120c4dced940/job-20260706-234640/model.glb"
+[ -n "$real" ] || real="$KNOWN_EXPOSED"
+
+code=$(curl -s -o /dev/null -w '%{http_code}' "$URL/storage/v1/object/public/job-files/$real")
+if [ "$code" = "200" ]; then
+  cache=$(curl -sI "$URL/storage/v1/object/public/job-files/$real" \
+    | grep -i '^cf-cache-status:' | tr -d '\r' | awk '{print $2}')
+  origin=$(curl -s -o /dev/null -w '%{http_code}' \
+    "$URL/storage/v1/object/public/job-files/$real?cb=$$-$RANDOM")
+  if [ "$origin" != "200" ]; then
+    bad "origin is locked (http $origin) but a CACHED copy still serves (cf-cache-status=${cache:-?}). Stale edge copy — re-upload the object to purge, or wait out max-age."
+  else
+    bad "object still public at origin: $real (http 200)"
+  fi
 else
-  code=$(curl -s -o /dev/null -w '%{http_code}' "$URL/storage/v1/object/public/job-files/$real")
-  [ "$code" = "200" ] && bad "real object still public: $real (http 200)" \
-                      || ok "real object not publicly fetchable (http $code)"
+  ok "known-exposed object not publicly fetchable (http $code)"
 fi
 
 echo
