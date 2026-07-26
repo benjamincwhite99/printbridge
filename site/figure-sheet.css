@@ -1359,6 +1359,15 @@
 .fs .range-grid label > span,
 .fs .compute-options label > span { font-family: var(--letter); font-weight: var(--w-letter); font-size: var(--t-letter); letter-spacing: var(--tr-letter); text-transform: uppercase; color: var(--ink-muted); }
 .fs .range-grid strong { font-family: var(--letter); font-variant-numeric: tabular-nums; color: var(--ink); font-size: var(--t-small); }
+.fs .range-grid .qty-input {
+  width: 4rem;
+  min-height: 0;
+  padding: 2px var(--d1);
+  text-align: center;
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+}
+.fs .qty-input:focus-visible { outline: 2px solid var(--blueline); outline-offset: 1px; }
 
 .fs .viewer-shell {
   position: relative;

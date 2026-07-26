@@ -403,13 +403,16 @@ function initCreatePage() {
     updateQuote();
   }
 
-  function updateQuote() {
-    const qty = Number(refs.quantityRange.value);
+  function updateQuote(qtyOverride) {
+    const qty = qtyOverride ?? Number(refs.quantityRange.value);
     const material = refs.materialSelect?.value || "PLA";
     const cleanup = refs.cleanupSelect?.value || "basic";
     const region = refs.regionSelect?.value || "north-america";
 
-    refs.quantityValue.textContent = qty;
+    // Slider clamps itself to its own max; the typed number is the real value
+    // and can run past it — the slider is just the quick-pick for small runs.
+    refs.quantityRange.value = qty;
+    refs.quantityValue.value = qty;
 
     const r = computeQuote({ sizeIn: SIZE_IN, qty, materialKey: material, cleanup, region });
 
@@ -609,10 +612,14 @@ function initCreatePage() {
     }
   });
 
-  refs.quantityRange.addEventListener("input", updateQuote);
-  refs.materialSelect?.addEventListener("change", updateQuote);
-  refs.cleanupSelect?.addEventListener("change", updateQuote);
-  refs.regionSelect?.addEventListener("change", updateQuote);
+  refs.quantityRange.addEventListener("input", () => updateQuote());
+  refs.quantityValue.addEventListener("input", () => {
+    const raw = Math.round(Number(refs.quantityValue.value));
+    updateQuote(Number.isFinite(raw) && raw >= 1 ? raw : 1);
+  });
+  refs.materialSelect?.addEventListener("change", () => updateQuote());
+  refs.cleanupSelect?.addEventListener("change", () => updateQuote());
+  refs.regionSelect?.addEventListener("change", () => updateQuote());
 
   refs.runVideoButton?.addEventListener("click", runVideoWorkerGeneration);
 
@@ -699,7 +706,7 @@ function initCreatePage() {
     const status     = isApproved ? "ready_to_print" : "needs_cleanup";
 
     const brief    = refs.ideaText.value.trim();
-    const qty      = Number(refs.quantityRange.value);
+    const qty      = Number(refs.quantityValue.value);
     // The select's own option text is the maker-facing label — no second map to drift.
     const matLabel = refs.materialSelect?.selectedOptions[0]?.textContent || "PLA";
     const budget   = parseInt(refs.quoteTotal.textContent, 10) || null;
