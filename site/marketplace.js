@@ -53,12 +53,22 @@ function jobCard(job) {
 
   const sc = STATUS_CLASS[job.status] || "";
   const sl = STATUS_LABEL[job.status] || job.status;
-  const rawDesc = job.description || "";
+  // Rows written before titles were derived from the brief's first clause carry
+  // title === description.slice(0, 65) + "...", so the card printed the same
+  // sentence twice. Drop the part the title already said.
+  const title = job.title || "";
+  let rawDesc = job.description || "";
+  const overlap = title.replace(/\.\.\.$/, "").trim();
+  // Old rows end mid-word with an ellipsis; show the first clause of that.
+  const displayTitle = overlap.split(/[.,;]/)[0].trim() || overlap;
+  if (overlap && rawDesc.startsWith(overlap)) {
+    rawDesc = rawDesc.slice(overlap.length).replace(/^[\s,;.]+/, "");
+  }
   const desc = rawDesc.length > 100 ? rawDesc.slice(0, 100) + "..." : rawDesc;
 
   el.innerHTML = `
     <div class="job-status${sc ? " " + sc : ""}">${sl}</div>
-    <h3 class="job-card-title">${safeText(job.title)}</h3>
+    <h3 class="job-card-title">${safeText(displayTitle)}</h3>
     <p>${safeText(desc)}</p>
     <div class="job-meta">
       <span>${priceLabel(job)}</span>

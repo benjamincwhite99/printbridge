@@ -1,4 +1,20 @@
 <!doctype html>
+<!--
+  DIRECTION CONTRACT — FotosCraft home (seed fcedc301, direction 3 of 6, staging: two-speed argument)
+
+  THESIS: This is a patent specification, not a landing page. The language invented to describe an
+  object precisely enough for a stranger to build it is the product's literal job. Refuses the
+  four-feature-card marketplace page and the neon-mesh AI page alike.
+  OWN-WORLD: Ink line on cool sheet stock, 30px drafting grid, FIG. numbering, lead lines ending in
+  blueline reference numerals, hairline title blocks, square corners, photostat-negative bands.
+  Barlow Semi Condensed lettering throughout, no serif, no mono. One hue: blueline #1d4ed8.
+  STORY: A visitor learns a video is enough, sees the four stages happen to one subject, meets the
+  three parties, then hits the only photograph on the page — the part as delivered — and commissions.
+  FIRST VIEWPORT: Title block across the top. Left: the abstract, H1 at 5.4rem, blueline primary
+  action. Right: FIG. 1, a 14-camera capture ring around the faceted subject, dimensioned 148 mm.
+  FORM: Patent draftsmanship, ranked 3 of my grounded list, dealt staging "two-speed parallax
+  argument" committed as the sticky register pair on Sheet 2. Seed key fcedc301.
+-->
 <html lang="en">
   <head>
     <meta charset="utf-8">
@@ -19,12 +35,15 @@
     <link rel="icon" href="/favicon.svg" type="image/svg+xml">
     <link rel="icon" href="/favicon-32.png" sizes="32x32" type="image/png">
     <link rel="icon" href="/favicon-16.png" sizes="16x16" type="image/png">
-    <link rel="stylesheet" href="styles.css?v=10">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;700&family=Barlow+Semi+Condensed:wght@600;700;800&display=swap">
+    <link rel="stylesheet" href="styles.css?v=13">
+    <link rel="stylesheet" href="figure-sheet.css?v=13">
   </head>
-  <body data-page="home">
+  <body data-page="home" class="fs">
     <header class="site-header">
-      <a class="brand" href="index.html" aria-label="FotosCraft home"><img src="assets/logo-horizontal.svg" alt="FotosCraft" height="32" class="brand-logo"></a>
-      <button class="nav-toggle" type="button" aria-label="Toggle navigation" aria-expanded="false">Menu</button>
+      <a class="brand" href="index.html" aria-label="FotosCraft home"><img src="assets/logo-horizontal.svg" alt="FotosCraft" width="121" height="26" class="brand-logo"></a>
       <nav class="nav-links" aria-label="Primary">
         <a data-nav="home" href="index.html">Home</a>
         <a data-nav="create" href="create.html">Create</a>
@@ -33,190 +52,447 @@
         <a data-nav="pricing" href="pricing.html">Pricing</a>
         <a data-nav="about" href="about.html">About</a>
       </nav>
-      <button class="nav-auth" id="nav-auth-btn">Sign in</button><a class="nav-cta" href="create.html">Start a commission</a>
+      <button class="nav-auth" id="nav-auth-btn">Sign in</button>
+      <a class="nav-cta" href="create.html">Start a commission</a>
+      <button class="nav-toggle" type="button" aria-label="Toggle navigation" aria-expanded="false">Menu</button>
     </header>
 
     <main>
-      <section class="hero hero-home">
-        <canvas class="motion-canvas" data-scene="network" aria-hidden="true"></canvas>
-        <div class="hero-grid">
-          <div class="hero-copy-block">
-            <p class="signal-label reveal">Custom 3D printing</p>
-            <h1 class="reveal" style="--reveal-delay: 0.05s">Bridging the gap from video to print.</h1>
-            <p class="lead reveal" style="--reveal-delay: 0.1s">Upload a video or describe what you need. We match you with makers who draft, print, and ship it — no technical knowledge required.</p>
-            <div class="hero-actions reveal" style="--reveal-delay: 0.15s">
-              <a class="button button-primary" href="create.html">Start a commission</a>
-              <a class="button button-ghost" href="marketplace.html">See network</a>
+      <!-- ══ SHEET 1 — TITLE SHEET ══════════════════════════════════════════ -->
+      <section class="fs-sheet fs-title-sheet">
+        <div class="fs-inner">
+          <div class="fs-title-grid">
+            <div class="fs-abstract">
+              <h1>Turn a video<br>of anything<br>into a thing<br>you can hold.</h1>
+              <p class="fs-lead">Take a short video of it on your phone. That's the only thing we need from you. Real makers turn it into a 3D print and send it to your door. No apps, no 3D software, nothing to learn.</p>
+              <ol class="fs-steps">
+                <li><span>1</span><em>You film a video</em></li>
+                <li><span>2</span><em>You approve the model</em></li>
+                <li><span>3</span><em>It ships to you</em></li>
+              </ol>
+              <div class="fs-actions">
+                <a class="fs-btn fs-btn--primary" href="create.html">Start with a video</a>
+                <a class="fs-btn fs-btn--ghost" href="marketplace.html">See how it works</a>
+              </div>
+              <p class="fs-note">Free to start &middot; you approve the model before anything prints</p>
             </div>
+
+            <figure class="fs-figure fs-hero-plate draws" id="fig-1">
+              <div class="fs-hero-plate-art">
+              <svg viewBox="-330 -200 660 400" role="img" aria-labelledby="fig1-title">
+                <title id="fig1-title">Fourteen camera positions in a ring around the subject being filmed</title>
+
+                <!-- capture ring: the path the camera travels -->
+                <ellipse class="fig-hair" cx="0" cy="26" rx="250" ry="96"/>
+                <!-- turntable / ground -->
+                <ellipse class="fig-hair" cx="0" cy="92" rx="76" ry="24"/>
+
+                <!-- camera frustums on the ring (12 o'clock, directly behind, omitted) -->
+                <g class="fig-line">
+                  <polygon points="112.84,-55.02 104.11,-65.97 83.17,-56.94 99.37,-36.61"/>
+                  <polygon points="197.51,-27.16 193.41,-40.55 170.62,-39.84 178.23,-14.98"/>
+                  <polygon points="244.34,11.61 243.12,-2.34 220.68,-6.39 222.95,19.51"/>
+                  <polygon points="243.12,54.34 244.34,40.39 222.95,32.49 220.68,58.39"/>
+                  <polygon points="193.41,92.55 197.51,79.16 178.23,66.98 170.62,91.84"/>
+                  <polygon points="104.11,117.97 112.84,107.02 99.37,88.61 83.17,108.94"/>
+                  <polygon points="-7,122 7,122 13,100 -13,100"/>
+                  <polygon points="-112.84,107.02 -104.11,117.97 -83.17,108.94 -99.37,88.61"/>
+                  <polygon points="-197.51,79.16 -193.41,92.55 -170.62,91.84 -178.23,66.98"/>
+                  <polygon points="-244.34,40.39 -243.12,54.34 -220.68,58.39 -222.95,32.49"/>
+                  <polygon points="-243.12,-2.34 -244.34,11.61 -222.95,19.51 -220.68,-6.39"/>
+                  <polygon points="-193.41,-40.55 -197.51,-27.16 -178.23,-14.98 -170.62,-39.84"/>
+                  <polygon points="-104.11,-65.97 -112.84,-55.02 -99.37,-36.61 -83.17,-56.94"/>
+                </g>
+
+                <!-- the subject: a potted plant -->
+                <g transform="scale(0.95)">
+                  <path class="fig-line" d="M0,14 Q15,-37 0,-88 Q-15,-37 0,14 Z"/>
+                  <path class="fig-line" d="M0,14 Q35.5,-13.1 48,-56 Q12.5,-28.9 0,14 Z"/>
+                  <path class="fig-line" d="M0,14 Q-35.5,-13.1 -48,-56 Q-12.5,-28.9 0,14 Z"/>
+                  <path class="fig-line" d="M0,14 Q34.7,11.7 58,-14 Q23.3,-11.7 0,14 Z"/>
+                  <path class="fig-line" d="M0,14 Q-34.7,11.7 -58,-14 Q-23.3,-11.7 0,14 Z"/>
+                  <path class="fig-hair" d="M0,12 L0,-84"/>
+                  <path class="fig-hair" d="M0,12 L44,-52"/>
+                  <path class="fig-hair" d="M0,12 L-44,-52"/>
+                  <path class="fig-hair" d="M0,12 L52,-13"/>
+                  <path class="fig-hair" d="M0,12 L-52,-13"/>
+                  <path class="fig-line" d="M-46,16 H46 L42,28 H-42 Z"/>
+                  <path class="fig-line" d="M-42,28 L-34,84 H34 L42,28"/>
+                  <path class="fig-hair" d="M-40,29 Q0,34 40,29"/>
+                </g>
+
+              </svg>
+              </div>
+              <figcaption class="fs-figcap">
+                <span>One slow walk around it with your phone is all it takes. You pick the final size, and makers handle everything else.</span>
+              </figcaption>
+            </figure>
           </div>
-          <figure class="hero-media reveal" style="--reveal-delay: 0.1s" aria-label="Reference video becoming a printed object">
-            <img src="assets/hero-print-studio.png" alt="3D printer producing a small sculpture from a reference video and model preview" width="1672" height="941" loading="eager" fetchpriority="high">
-            <figcaption>
-              <span>Video</span>
-              <span>Mesh review</span>
-              <span>Maker quote</span>
-              <span>Ship</span>
-            </figcaption>
-          </figure>
         </div>
       </section>
 
-      <!-- ═══ MORPH — pinned + scroll-scrubbed on desktop, plain in-view scrub on mobile (see home-motion.js) ═══ -->
-      <section data-fc="morph" style="position:relative; background:var(--color-surface);">
-        <div data-morph-stage="" style="min-height:100vh; display:flex; align-items:stretch;">
-          <div class="fc-morph-grid" style="width:min(var(--max-width), calc(100% - 2rem)); margin:0 auto; display:grid; gap:clamp(1.5rem,4vw,3rem); align-items:center; padding: 3rem 0;">
+      <!-- ══ SHEET 2 — THE REGISTER PAIR ════════════════════════════════════ -->
+      <section class="fs-sheet fs-register" id="register">
+        <div class="fs-inner">
+          <div class="fs-register-grid">
+            <div class="fs-plate-stack" id="plate-stack" aria-hidden="true">
+              <!-- FIG. 2A — the frames -->
+              <!-- Step 1 — a video of the object, on a phone -->
+              <div class="fs-state is-live" data-state="0">
+                <svg viewBox="-160 -160 320 320" role="img" aria-label="A phone playing a video of the object">
+                  <rect class="fig-line" x="-74" y="-134" width="148" height="268" rx="18"/>
+                  <rect class="fig-hair" x="-60" y="-112" width="120" height="204"/>
+                  <line class="fig-hair" x1="-9" y1="-123" x2="9" y2="-123"/>
+                  <g transform="translate(0,-4) scale(0.58)">
+                    <path class="fig-line" d="M0,14 Q15,-37 0,-88 Q-15,-37 0,14 Z"/>
+                    <path class="fig-line" d="M0,14 Q35.5,-13.1 48,-56 Q12.5,-28.9 0,14 Z"/>
+                    <path class="fig-line" d="M0,14 Q-35.5,-13.1 -48,-56 Q-12.5,-28.9 0,14 Z"/>
+                    <path class="fig-line" d="M0,14 Q34.7,11.7 58,-14 Q23.3,-11.7 0,14 Z"/>
+                    <path class="fig-line" d="M0,14 Q-34.7,11.7 -58,-14 Q-23.3,-11.7 0,14 Z"/>
+                    <path class="fig-hair" d="M0,12 L0,-84"/>
+                    <path class="fig-hair" d="M0,12 L44,-52"/>
+                    <path class="fig-hair" d="M0,12 L-44,-52"/>
+                    <path class="fig-hair" d="M0,12 L52,-13"/>
+                    <path class="fig-hair" d="M0,12 L-52,-13"/>
+                    <path class="fig-line" d="M-46,16 H46 L42,28 H-42 Z"/>
+                    <path class="fig-line" d="M-42,28 L-34,84 H34 L42,28"/>
+                    <path class="fig-hair" d="M-40,29 Q0,34 40,29"/>
+                  </g>
+                  <circle class="fig-dot" cx="-47" cy="-97" r="4"/>
+                  <text class="fig-label" x="-38" y="-93">REC</text>
+                  <path class="fig-line" d="M-50,82 l11,-6 v12 z"/>
+                  <line class="fig-hair" x1="-32" y1="82" x2="50" y2="82"/>
+                  <circle class="fig-dot" cx="-12" cy="82" r="4"/>
+                </svg>
+              </div>
+
+              <!-- Step 2 — the 3D model, on a turntable, selected -->
+              <div class="fs-state" data-state="1">
+                <svg viewBox="-160 -160 320 320" role="img" aria-label="A 3D model of the object">
+                  <ellipse class="fig-hair" cx="0" cy="120" rx="98" ry="22"/>
+                  <g class="fig-hair">
+                    <path d="M-88,-122 h18 M-88,-122 v18"/>
+                    <path d="M88,-122 h-18 M88,-122 v18"/>
+                    <path d="M-88,128 h18 M-88,128 v-18"/>
+                    <path d="M88,128 h-18 M88,128 v-18"/>
+                  </g>
+                  <g transform="translate(0,6) scale(1.12)">
+                    <!-- low-poly mesh: each leaf is a faceted quad, the pot a facetted frustum -->
+                    <g class="fig-line">
+                      <polygon points="0,14 -15,-37 0,-88 15,-37"/>
+                      <polygon points="0,14 12.5,-28.9 48,-56 35.5,-13.1"/>
+                      <polygon points="0,14 -12.5,-28.9 -48,-56 -35.5,-13.1"/>
+                      <polygon points="0,14 23.3,-11.7 58,-14 34.7,11.7"/>
+                      <polygon points="0,14 -23.3,-11.7 -58,-14 -34.7,11.7"/>
+                    </g>
+                    <g class="fig-face">
+                      <path d="M0,14 L0,-88 M-15,-37 L15,-37"/>
+                      <path d="M0,14 L48,-56 M12.5,-28.9 L35.5,-13.1"/>
+                      <path d="M0,14 L-48,-56 M-12.5,-28.9 L-35.5,-13.1"/>
+                      <path d="M0,14 L58,-14 M23.3,-11.7 L34.7,11.7"/>
+                      <path d="M0,14 L-58,-14 M-23.3,-11.7 L-34.7,11.7"/>
+                    </g>
+                    <ellipse class="fig-line" cx="0" cy="16" rx="46" ry="9"/>
+                    <path class="fig-line" d="M-46,16 L-34,84 M46,16 L34,84 M-34,84 A34 6 0 0 0 34,84"/>
+                    <g class="fig-face"><path d="M-16,20 L-13,83 M16,20 L13,83"/></g>
+                    <ellipse class="fig-hair" cx="0" cy="84" rx="34" ry="6"/>
+                    <g class="fig-dot">
+                      <circle cx="0" cy="-88" r="3.2"/><circle cx="48" cy="-56" r="3.2"/><circle cx="-48" cy="-56" r="3.2"/>
+                      <circle cx="58" cy="-14" r="3.2"/><circle cx="-58" cy="-14" r="3.2"/>
+                      <circle cx="35.5" cy="-13.1" r="3.2"/><circle cx="-35.5" cy="-13.1" r="3.2"/>
+                      <circle cx="-46" cy="16" r="3.2"/><circle cx="46" cy="16" r="3.2"/>
+                      <circle cx="-34" cy="84" r="3.2"/><circle cx="34" cy="84" r="3.2"/>
+                    </g>
+                  </g>
+                </svg>
+              </div>
+
+              <!-- Step 3 — the model open in an editor, reviewed and approved -->
+              <div class="fs-state" data-state="2">
+                <svg viewBox="-160 -160 320 320" role="img" aria-label="The 3D model open in an editor, reviewed and approved by a maker">
+                  <!-- editor window + title bar -->
+                  <rect class="fig-line" x="-140" y="-118" width="280" height="236" rx="4"/>
+                  <line class="fig-line" x1="-140" y1="-92" x2="140" y2="-92"/>
+                  <g class="fig-hair"><circle cx="-126" cy="-105" r="3.4"/><circle cx="-113" cy="-105" r="3.4"/><circle cx="-100" cy="-105" r="3.4"/></g>
+                  <!-- left tool rail -->
+                  <line class="fig-line" x1="-104" y1="-92" x2="-104" y2="118"/>
+                  <g class="fig-hair">
+                    <rect x="-130" y="-80" width="16" height="16"/>
+                    <rect x="-130" y="-58" width="16" height="16"/>
+                    <rect x="-130" y="-36" width="16" height="16"/>
+                    <rect x="-130" y="-14" width="16" height="16"/>
+                  </g>
+                  <!-- right properties panel -->
+                  <line class="fig-line" x1="94" y1="-92" x2="94" y2="118"/>
+                  <g class="fig-hair">
+                    <path d="M104,-74 H132 M104,-62 H124 M104,-40 H132 M104,-28 H118 M104,-6 H132 M104,6 H126 M104,28 H132 M104,40 H120"/>
+                  </g>
+                  <!-- the same low-poly model, open in the viewport -->
+                  <g transform="translate(-6,26) scale(0.72)">
+                    <g class="fig-line">
+                      <polygon points="0,14 -15,-37 0,-88 15,-37"/>
+                      <polygon points="0,14 12.5,-28.9 48,-56 35.5,-13.1"/>
+                      <polygon points="0,14 -12.5,-28.9 -48,-56 -35.5,-13.1"/>
+                      <polygon points="0,14 23.3,-11.7 58,-14 34.7,11.7"/>
+                      <polygon points="0,14 -23.3,-11.7 -58,-14 -34.7,11.7"/>
+                    </g>
+                    <g class="fig-face">
+                      <path d="M0,14 L0,-88 M-15,-37 L15,-37"/>
+                      <path d="M0,14 L48,-56 M12.5,-28.9 L35.5,-13.1"/>
+                      <path d="M0,14 L-48,-56 M-12.5,-28.9 L-35.5,-13.1"/>
+                      <path d="M0,14 L58,-14 M23.3,-11.7 L34.7,11.7"/>
+                      <path d="M0,14 L-58,-14 M-23.3,-11.7 L-34.7,11.7"/>
+                    </g>
+                    <ellipse class="fig-line" cx="0" cy="16" rx="46" ry="9"/>
+                    <path class="fig-line" d="M-46,16 L-34,84 M46,16 L34,84 M-34,84 A34 6 0 0 0 34,84"/>
+                    <g class="fig-face"><path d="M-16,20 L-13,83 M16,20 L13,83"/></g>
+                    <ellipse class="fig-hair" cx="0" cy="84" rx="34" ry="6"/>
+                    <g class="fig-dot">
+                      <circle cx="0" cy="-88" r="4"/><circle cx="48" cy="-56" r="4"/><circle cx="-48" cy="-56" r="4"/>
+                      <circle cx="58" cy="-14" r="4"/><circle cx="-58" cy="-14" r="4"/>
+                      <circle cx="35.5" cy="-13.1" r="4"/><circle cx="-35.5" cy="-13.1" r="4"/>
+                      <circle cx="-46" cy="16" r="4"/><circle cx="46" cy="16" r="4"/>
+                      <circle cx="-34" cy="84" r="4"/><circle cx="34" cy="84" r="4"/>
+                    </g>
+                  </g>
+                  <!-- viewport axis gizmo -->
+                  <g class="fig-line"><path d="M-88,104 h20 M-88,104 v-20 M-88,104 l-12,8"/></g>
+                  <!-- approved by the maker -->
+                  <circle class="fig-dot" cx="120" cy="-105" r="11"/>
+                  <path d="M114,-105 l4,5 l9,-11" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+              </div>
+
+              <!-- Step 4 — the object mid-print, ~55% done, print head laying the current layer -->
+              <div class="fs-state" data-state="3">
+                <svg viewBox="-160 -160 320 320" role="img" aria-label="The object being 3D printed, about half complete, with the print head laying the current layer">
+                  <defs>
+                    <clipPath id="s4-printed"><rect x="-90" y="-8" width="180" height="130"/></clipPath>
+                    <clipPath id="s4-shape">
+                      <path d="M0,14 Q15,-37 0,-88 Q-15,-37 0,14 Z"/>
+                      <path d="M0,14 Q35.5,-13.1 48,-56 Q12.5,-28.9 0,14 Z"/>
+                      <path d="M0,14 Q-35.5,-13.1 -48,-56 Q-12.5,-28.9 0,14 Z"/>
+                      <path d="M0,14 Q34.7,11.7 58,-14 Q23.3,-11.7 0,14 Z"/>
+                      <path d="M0,14 Q-34.7,11.7 -58,-14 Q-23.3,-11.7 0,14 Z"/>
+                      <path d="M-46,16 H46 L42,28 H-42 Z"/>
+                      <path d="M-42,28 L-34,84 H34 L42,28 Z"/>
+                    </clipPath>
+                  </defs>
+                  <!-- printer frame + build plate -->
+                  <path class="fig-line" d="M-132,118 V-140 H132 V118"/>
+                  <rect class="fig-line" x="-106" y="104" width="212" height="14"/>
+                  <line class="fig-hair" x1="-120" y1="130" x2="120" y2="130"/>
+
+                  <g transform="translate(0,22) scale(0.86)">
+                    <!-- what it will become: the unprinted top, ghosted -->
+                    <g class="fig-hair fig-ghost">
+                      <path d="M0,14 Q15,-37 0,-88 Q-15,-37 0,14 Z"/>
+                      <path d="M0,14 Q35.5,-13.1 48,-56 Q12.5,-28.9 0,14 Z"/>
+                      <path d="M0,14 Q-35.5,-13.1 -48,-56 Q-12.5,-28.9 0,14 Z"/>
+                      <path d="M0,14 Q34.7,11.7 58,-14 Q23.3,-11.7 0,14 Z"/>
+                      <path d="M0,14 Q-34.7,11.7 -58,-14 Q-23.3,-11.7 0,14 Z"/>
+                    </g>
+                    <!-- printed so far: solid, clipped below the current layer -->
+                    <g clip-path="url(#s4-printed)">
+                      <g class="fig-solid">
+                        <path class="fig-line" d="M0,14 Q15,-37 0,-88 Q-15,-37 0,14 Z"/>
+                        <path class="fig-line" d="M0,14 Q35.5,-13.1 48,-56 Q12.5,-28.9 0,14 Z"/>
+                        <path class="fig-line" d="M0,14 Q-35.5,-13.1 -48,-56 Q-12.5,-28.9 0,14 Z"/>
+                        <path class="fig-line" d="M0,14 Q34.7,11.7 58,-14 Q23.3,-11.7 0,14 Z"/>
+                        <path class="fig-line" d="M0,14 Q-34.7,11.7 -58,-14 Q-23.3,-11.7 0,14 Z"/>
+                        <path class="fig-line" d="M-46,16 H46 L42,28 H-42 Z"/>
+                        <path class="fig-line" d="M-42,28 L-34,84 H34 L42,28"/>
+                      </g>
+                      <!-- deposited layers, kept inside the object silhouette -->
+                      <g clip-path="url(#s4-shape)" class="fig-layer">
+                        <path d="M-70,-2 H70 M-70,8 H70 M-70,18 H70 M-70,28 H70 M-70,38 H70 M-70,48 H70 M-70,58 H70 M-70,68 H70 M-70,78 H70"/>
+                      </g>
+                    </g>
+                    <!-- the layer being laid right now -->
+                    <path class="fig-print-front" d="M-56,-8 H56"/>
+                  </g>
+
+                  <!-- filament feeding down into the print head -->
+                  <line class="fig-hair" x1="0" y1="-138" x2="0" y2="-36"/>
+                  <!-- gantry the head rides on -->
+                  <line class="fig-hair" x1="-132" y1="-3" x2="132" y2="-3"/>
+                  <rect class="fig-line" x="-128" y="-9" width="14" height="12"/>
+                  <rect class="fig-line" x="114" y="-9" width="14" height="12"/>
+                  <!-- print head: carriage + hotend, floating just above the print with a
+                       solid fill so the ghosted top does not show through it -->
+                  <rect class="fig-line" style="fill: var(--sheet)" x="-24" y="-36" width="48" height="20"/>
+                  <path class="fig-line" style="fill: var(--sheet)" d="M-9,-16 h18 l-5,13 h-8 z"/>
+                  <text class="fig-label" x="-120" y="-120">PRINTING &middot; 55%</text>
+                </svg>
+              </div>
+
+              <div class="fs-state-tag letter"><b id="state-fig">Step 1</b><span id="state-name">Your video</span></div>
+            </div>
+
+            <div class="fs-spec" id="spec-column">
+              <article class="fs-spec-step is-locked" data-step="0">
+                <span class="fs-figno">Step 1</span>
+                <h3>You film a quick video.</h3>
+                <p>Walk once around it with your phone: a pet, a keepsake, a part that broke, a favorite toy, anything. Any steady video works. No special equipment, no app to download, no settings to figure out.</p>
+              </article>
+              <article class="fs-spec-step" data-step="1">
+                <span class="fs-figno">Step 2</span>
+                <h3>We build the 3D model.</h3>
+                <p>Behind the scenes, your video is turned into a true 3D model of the object. Every angle you filmed helps shape it. This is the part people usually pay a designer for, and you don't touch any of it.</p>
+              </article>
+              <article class="fs-spec-step" data-step="2">
+                <span class="fs-figno">Step 3</span>
+                <h3>A real maker checks it over.</h3>
+                <p>A skilled modeler goes through the model and makes sure it will actually print well. That's easy to miss and expensive to get wrong. You see the finished model and approve it before anything is made.</p>
+              </article>
+              <article class="fs-spec-step" data-step="3">
+                <span class="fs-figno">Step 4</span>
+                <h3>It's printed and shipped to you.</h3>
+                <p>A trusted print shop makes it in the size and material you picked, then ships it to your door. Payment only releases once you confirm it arrived, so you're covered the whole way through.</p>
+              </article>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ══ SHEET 3 — PHOTOSTAT NEGATIVE ═══════════════════════════════════ -->
+      <section class="fs-sheet fs-negative">
+        <div class="fs-inner">
+          <div class="fs-heading-block">
+            <h2>Real people handle the hard parts.</h2>
+            <p>You don't deal with a factory, and you don't need to learn anything technical. Skilled modelers and trusted print shops do the parts that take experience. You just start with a video and approve the result.</p>
+          </div>
+          <div class="fs-parties">
+            <article class="fs-party">
+              <span class="fs-figno">Buyers</span>
+              <svg viewBox="0 0 170 130" role="img" aria-label="A phone with a video, and a shipped parcel with a label">
+                <g class="fig-line">
+                  <rect x="18" y="14" width="52" height="96" rx="3"/>
+                  <rect x="24" y="24" width="40" height="70"/>
+                  <path d="M38,48 l16,10 -16,10 z"/>
+                  <path d="M82,62 h24 M100,57 l7,5 -7,5"/>
+                  <rect x="114" y="44" width="50" height="48"/>
+                  <path d="M114,60 H164 M139,44 V60 M139,60 V92"/>
+                  <rect x="120" y="70" width="17" height="13"/>
+                </g>
+                <g class="fig-face"><path d="M123,74 H134 M123,78 H131"/></g>
+              </svg>
+              <h3>Share a video. Track it to your door.</h3>
+              <p>Get a quote, approve the model, and follow the job from first draft to delivery.</p>
+            </article>
+            <article class="fs-party">
+              <span class="fs-figno">Modelers</span>
+              <svg viewBox="0 0 170 130" role="img" aria-label="A mesh patch with editable vertices">
+                <g class="fig-line">
+                  <path d="M25,34 L65,24 L105,30 L145,22"/>
+                  <path d="M22,70 L62,60 L102,66 L142,58"/>
+                  <path d="M28,104 L68,96 L108,102 L148,94"/>
+                  <path d="M25,34 L22,70 L28,104 M65,24 L62,60 L68,96 M105,30 L102,66 L108,102 M145,22 L142,58 L148,94"/>
+                </g>
+                <g class="fig-face">
+                  <path d="M25,34 L62,60 M65,24 L102,66 M105,30 L142,58 M22,70 L68,96 M62,60 L108,102 M102,66 L148,94"/>
+                </g>
+                <g class="fig-dot">
+                  <circle cx="25" cy="34" r="3"/><circle cx="65" cy="24" r="3"/><circle cx="105" cy="30" r="3"/><circle cx="145" cy="22" r="3"/>
+                  <circle cx="22" cy="70" r="3"/><circle cx="62" cy="60" r="3"/><circle cx="102" cy="66" r="3"/><circle cx="142" cy="58" r="3"/>
+                  <circle cx="28" cy="104" r="3"/><circle cx="68" cy="96" r="3"/><circle cx="108" cy="102" r="3"/><circle cx="148" cy="94" r="3"/>
+                </g>
+              </svg>
+              <h3>Earn on the drafts you clean up.</h3>
+              <p>Take the jobs that match your skills and availability. The draft is already there; you make it correct.</p>
+            </article>
+            <article class="fs-party">
+              <span class="fs-figno">Print shops</span>
+              <svg viewBox="0 0 170 130" role="img" aria-label="A 3D printer with a carriage and nozzle over a printed part on the bed">
+                <g class="fig-line">
+                  <path d="M20,112 V20 H150 V112"/>
+                  <rect x="12" y="112" width="146" height="9"/>
+                  <path d="M20,46 H150"/>
+                  <rect x="67" y="38" width="36" height="15"/>
+                  <path d="M80,53 h10 l-3,9 h-4 z"/>
+                  <path d="M34,104 H136"/>
+                  <path d="M74,104 L78,84 H92 L96,104"/>
+                </g>
+                <g class="fig-face"><path d="M76,98 H94 M77,92 H93 M78,88 H92"/></g>
+              </svg>
+              <h3>Take jobs that are already print-ready.</h3>
+              <p>Files arrive checked, with the buyer's budget, timeline, material, and shipping details attached.</p>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <!-- ══ SHEET 4 — PLATE I. The only photograph on the page. ════════════ -->
+      <section class="fs-sheet fs-plate-sheet">
+        <figure class="fs-plate-figure">
+          <img src="assets/hero-print-studio.webp" alt="A phone showing a video of a French bulldog beside a tablet showing its 3D mesh, and the finished coral print on a printer's build plate" width="1672" height="941" loading="lazy" decoding="async">
+          <figcaption class="fs-plate-caption">
+            <h2>This is what shows up at your door.</h2>
+            <p>Everything above is a drawing. This is the real thing: your video on the left, the 3D model in the middle, the finished print you actually receive.</p>
+          </figcaption>
+        </figure>
+      </section>
+
+      <!-- ══ SHEET 5 — CLAIMS ═══════════════════════════════════════════════ -->
+      <section class="fs-sheet fs-claims-sheet">
+        <div class="fs-inner">
+          <div class="fs-claims-grid">
             <div>
-              <h2 style="margin-bottom:1rem;">A flat video, built into a real object — one layer at a time.</h2>
-              <p style="color:var(--color-muted); font-weight:520; max-width:44ch; margin-bottom:1.8rem;">Keep scrolling. The video resolves into a mesh, a maker quotes the job, and it prints from the base up — exactly how it happens on FotosCraft.</p>
-              <ol style="list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:0.55rem;">
-                <li data-cap="0" style="display:flex; align-items:center; gap:0.75rem; padding:0.6rem 0.85rem; border-radius:var(--radius); border:1px solid transparent; transition:all 0.3s var(--ease);"><b style="width:26px; height:26px; border-radius:7px; display:grid; place-items:center; background:var(--color-surface-2); color:var(--color-subtle); font-size:0.8rem; flex-shrink:0;">1</b><span style="font-weight:750; font-size:0.98rem;">Start with a video</span></li>
-                <li data-cap="1" style="display:flex; align-items:center; gap:0.75rem; padding:0.6rem 0.85rem; border-radius:var(--radius); border:1px solid transparent; transition:all 0.3s var(--ease);"><b style="width:26px; height:26px; border-radius:7px; display:grid; place-items:center; background:var(--color-surface-2); color:var(--color-subtle); font-size:0.8rem; flex-shrink:0;">2</b><span style="font-weight:750; font-size:0.98rem;">AI drafts a 3D mesh</span></li>
-                <li data-cap="2" style="display:flex; align-items:center; gap:0.75rem; padding:0.6rem 0.85rem; border-radius:var(--radius); border:1px solid transparent; transition:all 0.3s var(--ease);"><b style="width:26px; height:26px; border-radius:7px; display:grid; place-items:center; background:var(--color-surface-2); color:var(--color-subtle); font-size:0.8rem; flex-shrink:0;">3</b><span style="font-weight:750; font-size:0.98rem;">A maker quotes &amp; prints it</span></li>
-                <li data-cap="3" style="display:flex; align-items:center; gap:0.75rem; padding:0.6rem 0.85rem; border-radius:var(--radius); border:1px solid transparent; transition:all 0.3s var(--ease);"><b style="width:26px; height:26px; border-radius:7px; display:grid; place-items:center; background:var(--color-surface-2); color:var(--color-subtle); font-size:0.8rem; flex-shrink:0;">4</b><span style="font-weight:750; font-size:0.98rem;">Shipped to your door</span></li>
+              <h2>Questions people ask before their first one.</h2>
+              <a class="fs-faq-link" href="faq.html">See all questions &rarr;</a>
+            </div>
+            <div>
+              <ol class="fs-claims">
+                <li><details class="fs-claim">
+                  <summary>Do I need to know anything about 3D files or software?</summary>
+                  <p>No. You upload a video or describe what you want — that's it. Makers handle all the technical parts: converting it to a printable file, checking it for issues, and running the actual print.</p>
+                </details></li>
+                <li><details class="fs-claim">
+                  <summary>What if the model from my video doesn't look right?</summary>
+                  <p>You preview the 3D model before it goes to any maker. If it's not right, re-run with a better video or upload your own file. Makers can also quote for cleanup as part of their bid — it's often a 15-minute fix.</p>
+                </details></li>
+                <li><details class="fs-claim">
+                  <summary>What if I'm not happy with the finished print?</summary>
+                  <p>Don't confirm delivery until you're satisfied. The confirmation button releases payment — so you always have leverage. Contact us before clicking it and we'll help resolve it.</p>
+                </details></li>
               </ol>
             </div>
-            <div style="position:relative; aspect-ratio:1/1; width:100%; max-width:560px; margin:0 auto; border:1px solid var(--color-border); border-radius:var(--radius-lg); background:linear-gradient(180deg, var(--color-background), var(--color-surface-2)); box-shadow:var(--shadow-md); overflow:hidden;">
-              <canvas data-morph-canvas="" style="position:absolute; inset:0; width:100%; height:100%;"></canvas>
-              <div data-quote-card="" style="position:absolute; right:1rem; bottom:1rem; width:min(220px,60%); background:var(--color-surface); border:1px solid var(--color-border); border-radius:var(--radius); box-shadow:var(--shadow-md); padding:0.85rem 0.95rem; opacity:0; transform:translateY(16px); pointer-events:none;">
-                <div style="font-size:0.68rem; font-weight:850; letter-spacing:0.03em; text-transform:uppercase; color:var(--color-accent-2); margin-bottom:0.5rem;">Maker quote</div>
-                <div style="display:flex; justify-content:space-between; font-size:0.8rem; font-weight:600; color:var(--color-muted); margin-bottom:0.25rem;"><span>PLA · 120mm</span><span style="color:var(--color-foreground); font-weight:750;">$14</span></div>
-                <div style="display:flex; justify-content:space-between; font-size:0.8rem; font-weight:600; color:var(--color-muted); margin-bottom:0.25rem;"><span>Cleanup + print</span><span style="color:var(--color-foreground); font-weight:750;">$22</span></div>
-                <div style="display:flex; justify-content:space-between; font-size:0.8rem; font-weight:600; color:var(--color-muted); padding-top:0.4rem; border-top:1px solid var(--color-border);"><span>Ships in</span><span style="color:var(--color-foreground); font-weight:750;">4 days</span></div>
-              </div>
-            </div>
-          </div>
-        </div>
-        <div data-morph-progress="" style="position:absolute; left:0; bottom:0; height:3px; width:0%; background:var(--color-accent); z-index:5;"></div>
-      </section>
-
-      <section class="section" style="max-width:none;">
-        <div style="width:min(var(--max-width), calc(100% - 2rem)); margin:0 auto;">
-          <div class="fc-thesis-grid" style="display:grid; gap:clamp(1.5rem,5vw,4rem); align-items:start;">
-            <div>
-              <h2 class="reveal" style="max-width:20ch;">You have an idea. We handle everything between that and a finished object at your door.</h2>
-            </div>
-            <div class="reveal" style="--reveal-delay: 0.1s">
-              <p style="color:var(--color-muted); font-weight:520; margin-bottom:1rem;">Most people who want something 3D printed don't know where to start — you need a model file, someone to check it prints correctly, a printer that can handle it, and then someone to actually ship it. FotosCraft handles all of that in one place.</p>
-              <p style="color:var(--color-muted); font-weight:520; margin:0;">We use AI to turn your video or description into a first draft, then real makers take it the rest of the way — refining the model, printing it, and getting it to you.</p>
-            </div>
           </div>
         </div>
       </section>
 
-      <!-- ═══ PIPELINE — dark, pinned + stacked build on desktop, plain reveal on mobile (see home-motion.js) ═══ -->
-      <section data-fc="pipeline" style="position:relative; background:var(--color-ink);">
-        <div data-pipe-stage="" style="min-height:100vh; display:flex; align-items:center; color:#fff;">
-          <div style="width:min(var(--max-width), calc(100% - 2rem)); margin:0 auto; padding:4rem 0;">
-            <div style="display:flex; align-items:flex-end; justify-content:space-between; gap:1rem; flex-wrap:wrap; margin-bottom:2.2rem;">
-              <div>
-                <h2 style="color:#fff; max-width:16ch; margin:0;">Four steps from video to finished object.</h2>
-              </div>
-              <div data-pipe-count="" style="font-size:clamp(3rem,7vw,5.5rem); font-weight:860; letter-spacing:-0.05em; line-height:0.8; color:rgba(255,255,255,0.14);">01</div>
+      <!-- ══ COMMISSION — full-width call to action, closing the sheet ════════ -->
+      <section class="fs-sheet fs-commission-sheet">
+        <div class="fs-inner">
+          <div class="fs-closing">
+            <div class="fs-closing-copy">
+              <span class="fs-figno">Commission sheet</span>
+              <h2>About 60 seconds to submit the first one.</h2>
+              <p>Upload a video or describe what you want. We'll draft the model and put it in front of makers who can build it.</p>
             </div>
-            <div class="fc-pipe-grid" style="display:grid; gap:1rem; align-items:stretch;">
-              <article data-pipe-step="" style="opacity:0.16; transform:translateY(40px); background:rgba(255,255,255,0.04); border:1px solid rgba(255,255,255,0.1); border-radius:var(--radius); padding:1.4rem 1.3rem; display:flex; flex-direction:column; gap:0.5rem; min-height:230px;">
-                <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:0.4rem;"><span style="width:34px; height:34px; border-radius:9px; display:grid; place-items:center; background:var(--color-accent); color:#fff; font-weight:850;">1</span><span data-pipe-bar="" style="flex:1; height:3px; margin-left:0.8rem; background:rgba(255,255,255,0.12); border-radius:2px; overflow:hidden; position:relative;"></span></div>
-                <h3 style="color:#fff; margin:0.2rem 0 0;">Start with a video.</h3>
-                <p style="color:rgba(255,255,255,0.62); font-weight:500; font-size:0.92rem; margin:0;">Record a video or upload one. Tell us the size, material, and what it's for — that's all we need.</p>
-              </article>
-              <article data-pipe-step="" style="opacity:0.16; transform:translateY(40px); background:rgba(255,255,255,0.04); border:1px solid rgba(255,255,255,0.1); border-radius:var(--radius); padding:1.4rem 1.3rem; display:flex; flex-direction:column; gap:0.5rem; min-height:230px;">
-                <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:0.4rem;"><span style="width:34px; height:34px; border-radius:9px; display:grid; place-items:center; background:var(--color-accent); color:#fff; font-weight:850;">2</span><span data-pipe-bar="" style="flex:1; height:3px; margin-left:0.8rem; background:rgba(255,255,255,0.12); border-radius:2px; overflow:hidden; position:relative;"></span></div>
-                <h3 style="color:#fff; margin:0.2rem 0 0;">We generate a 3D model draft.</h3>
-                <p style="color:rgba(255,255,255,0.62); font-weight:500; font-size:0.92rem; margin:0;">Our system creates a first-draft 3D model from your input. You can preview it before anything goes to a maker.</p>
-              </article>
-              <article data-pipe-step="" style="opacity:0.16; transform:translateY(40px); background:rgba(255,255,255,0.04); border:1px solid rgba(255,255,255,0.1); border-radius:var(--radius); padding:1.4rem 1.3rem; display:flex; flex-direction:column; gap:0.5rem; min-height:230px;">
-                <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:0.4rem;"><span style="width:34px; height:34px; border-radius:9px; display:grid; place-items:center; background:var(--color-accent); color:#fff; font-weight:850;">3</span><span data-pipe-bar="" style="flex:1; height:3px; margin-left:0.8rem; background:rgba(255,255,255,0.12); border-radius:2px; overflow:hidden; position:relative;"></span></div>
-                <h3 style="color:#fff; margin:0.2rem 0 0;">A real modeler cleans it up.</h3>
-                <p style="color:rgba(255,255,255,0.62); font-weight:500; font-size:0.92rem; margin:0;">Professional modelers review the draft, fix any issues, and make sure the file is ready to print correctly.</p>
-              </article>
-              <article data-pipe-step="" style="opacity:0.16; transform:translateY(40px); background:rgba(255,255,255,0.04); border:1px solid rgba(255,255,255,0.1); border-radius:var(--radius); padding:1.4rem 1.3rem; display:flex; flex-direction:column; gap:0.5rem; min-height:230px;">
-                <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:0.4rem;"><span style="width:34px; height:34px; border-radius:9px; display:grid; place-items:center; background:var(--color-accent); color:#fff; font-weight:850;">4</span><span data-pipe-bar="" style="flex:1; height:3px; margin-left:0.8rem; background:rgba(255,255,255,0.12); border-radius:2px; overflow:hidden; position:relative;"></span></div>
-                <h3 style="color:#fff; margin:0.2rem 0 0;">A print shop makes and ships it.</h3>
-                <p style="color:rgba(255,255,255,0.62); font-weight:500; font-size:0.92rem; margin:0;">A verified print shop takes the final file, prints it in the material you chose, and ships it straight to you.</p>
-              </article>
-            </div>
+            <a class="fs-btn fs-btn--primary" href="create.html">Start a commission</a>
           </div>
-        </div>
-      </section>
-
-      <section class="section" style="position:relative; background:var(--color-surface-2); max-width:none;">
-        <div style="width:min(var(--max-width), calc(100% - 2rem)); margin:0 auto; padding: clamp(3.4rem,6vw,5rem) 0;">
-          <div style="margin:0 auto 2.2rem; text-align:center;">
-            <h2 class="reveal" style="max-width:18ch; margin:0 auto;">One marketplace, three sides that need each other.</h2>
-          </div>
-          <div class="fc-persona-grid" style="display:grid; gap:1.5rem; justify-content:center;">
-            <article class="reveal" style="background:var(--color-surface); border:1px solid var(--color-border); border-radius:var(--radius-lg); box-shadow:var(--shadow-sm); padding:clamp(1.6rem,3vw,2.6rem); display:flex; flex-direction:column;">
-              <span style="font-size:0.8rem; font-weight:850; letter-spacing:0.04em; text-transform:uppercase; color:var(--color-accent-2);">Buyers</span>
-              <div style="flex:1; min-height:2rem;"></div>
-              <h3 style="font-size:clamp(1.6rem,2.6vw,2.3rem); letter-spacing:-0.03em; margin:0 0 0.8rem;">Share a video. Track it to your door.</h3>
-              <p style="color:var(--color-muted); font-weight:520; margin:0;">Share a video or describe what you want. Get a quote and track your order from first draft to front door.</p>
-            </article>
-            <article class="reveal" style="--reveal-delay: 0.08s; background:var(--color-surface); border:1px solid var(--color-border); border-radius:var(--radius-lg); box-shadow:var(--shadow-sm); padding:clamp(1.6rem,3vw,2.6rem); display:flex; flex-direction:column;">
-              <span style="font-size:0.8rem; font-weight:850; letter-spacing:0.04em; text-transform:uppercase; color:var(--color-accent-2);">Modelers</span>
-              <div style="flex:1; min-height:2rem;"></div>
-              <h3 style="font-size:clamp(1.6rem,2.6vw,2.3rem); letter-spacing:-0.03em; margin:0 0 0.8rem;">Earn on the drafts you clean up.</h3>
-              <p style="color:var(--color-muted); font-weight:520; margin:0;">Earn money turning AI drafts into print-ready files. Pick jobs that match your skills and availability.</p>
-            </article>
-            <article class="reveal" style="--reveal-delay: 0.16s; background:var(--color-surface); border:1px solid var(--color-border); border-radius:var(--radius-lg); box-shadow:var(--shadow-sm); padding:clamp(1.6rem,3vw,2.6rem); display:flex; flex-direction:column;">
-              <span style="font-size:0.8rem; font-weight:850; letter-spacing:0.04em; text-transform:uppercase; color:var(--color-accent-2);">Print shops</span>
-              <div style="flex:1; min-height:2rem;"></div>
-              <h3 style="font-size:clamp(1.6rem,2.6vw,2.3rem); letter-spacing:-0.03em; margin:0 0 0.8rem;">Get jobs that are ready to print.</h3>
-              <p style="color:var(--color-muted); font-weight:520; margin:0;">Receive jobs that are already designed and ready to print, with the buyer's budget, timeline, and shipping details attached.</p>
-            </article>
-          </div>
-        </div>
-      </section>
-
-      <section class="section faq-strip reveal">
-        <div class="faq-strip-head">
-          <h2>Common questions</h2>
-          <a href="faq.html" class="faq-strip-all">See all FAQs →</a>
-        </div>
-        <div class="faq-list">
-          <details class="faq-item">
-            <summary>Do I need to know anything about 3D files or software?</summary>
-            <p>No. You upload a video or describe what you want — that's it. Makers handle all the technical parts: converting it to a printable file, checking it for issues, and running the actual print.</p>
-          </details>
-          <details class="faq-item">
-            <summary>What if the AI model from my video doesn't look right?</summary>
-            <p>You preview the 3D model before it goes to any maker. If it's not right, re-run with a better video or upload your own file. Makers can also quote for cleanup as part of their bid — it's often a 15-minute fix.</p>
-          </details>
-          <details class="faq-item">
-            <summary>What if I'm not happy with the finished print?</summary>
-            <p>Don't confirm delivery until you're satisfied. The confirmation button releases payment — so you always have leverage. Contact us before clicking it and we'll help resolve it.</p>
-          </details>
-        </div>
-      </section>
-
-      <section class="section" data-fc="cta">
-        <div class="reveal" style="position:relative; overflow:hidden; background:var(--color-ink); color:#fff; border-radius:var(--radius-lg); box-shadow:var(--shadow-lg); padding:clamp(2.2rem,5vw,3.6rem) clamp(1.6rem,4vw,3rem); display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:1.6rem;">
-          <div data-cta-layers="" style="position:absolute; inset:0; opacity:0.5; pointer-events:none;"></div>
-          <div style="position:relative; max-width:34ch;">
-            <h2 style="color:#fff; margin:0 0 0.6rem;">Takes about 60 seconds to submit your first commission.</h2>
-            <p style="color:rgba(255,255,255,0.7); font-weight:500; margin:0;">Upload a video or describe what you want — we'll draft a 3D model and match you with makers who can build it.</p>
-          </div>
-          <a class="button button-light" href="create.html" style="position:relative;">Start a commission</a>
         </div>
       </section>
     </main>
 
     <footer class="site-footer">
-      <img src="assets/logo-wordmark.svg" alt="FotosCraft" height="18" class="footer-wordmark">
-      <a href="create.html">Create</a>
-      <a href="makers.html">For makers</a>
-      <a href="pricing.html">Pricing</a>
-      <a href="faq.html">FAQ</a>
+      <img src="assets/logo-wordmark.svg" alt="FotosCraft" width="81" height="16" class="footer-wordmark">
+      <div class="fs-footer-links">
+        <a href="create.html">Create</a>
+        <a href="makers.html">For makers</a>
+        <a href="pricing.html">Pricing</a>
+        <a href="faq.html">FAQ</a>
+        <a href="about.html">About</a>
+      </div>
     </footer>
 
     <script src="config.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
     <script src="db.js?v=4"></script>
-    <script src="auth.js?v=2"></script>
-    <script src="app.js?v=13"></script>
-    <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/gsap.min.js" defer></script>
-    <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/ScrollTrigger.min.js" defer></script>
-    <script src="https://cdn.jsdelivr.net/npm/lenis@1.1.14/dist/lenis.min.js" defer></script>
-    <script src="home-motion.js?v=1" defer></script>
+    <script src="auth.js?v=5"></script>
+    <script src="app.js?v=14"></script>
+    <script src="figure-sheet.js?v=1" defer></script>
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",

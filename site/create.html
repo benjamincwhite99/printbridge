@@ -12,16 +12,26 @@
     <link rel="icon" href="/favicon.svg" type="image/svg+xml">
     <link rel="icon" href="/favicon-32.png" sizes="32x32" type="image/png">
     <link rel="icon" href="/favicon-16.png" sizes="16x16" type="image/png">
-    <link rel="stylesheet" href="styles.css?v=11">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;700&family=Barlow+Semi+Condensed:wght@600;700;800&display=swap">
+    <link rel="stylesheet" href="styles.css?v=13">
+    <link rel="stylesheet" href="figure-sheet.css?v=13">
   </head>
-  <body data-page="create">
+  <body data-page="create" class="fs">
     <header class="site-header">
-      <a class="brand" href="index.html" aria-label="FotosCraft home"><img src="assets/logo-horizontal.svg" alt="FotosCraft" height="32" class="brand-logo"></a>
-      <button class="nav-toggle" type="button" aria-label="Toggle navigation" aria-expanded="false">Menu</button>
+      <a class="brand" href="index.html" aria-label="FotosCraft home"><img src="assets/logo-horizontal.svg" alt="FotosCraft" width="121" height="26" class="brand-logo"></a>
       <nav class="nav-links" aria-label="Primary">
-        <a data-nav="home" href="index.html">Home</a><a data-nav="create" href="create.html">Create</a><a data-nav="marketplace" href="marketplace.html">Marketplace</a><a data-nav="makers" href="makers.html">Makers</a><a data-nav="pricing" href="pricing.html">Pricing</a><a data-nav="about" href="about.html">About</a>
+        <a data-nav="home" href="index.html">Home</a>
+        <a data-nav="create" href="create.html">Create</a>
+        <a data-nav="marketplace" href="marketplace.html">Marketplace</a>
+        <a data-nav="makers" href="makers.html">Makers</a>
+        <a data-nav="pricing" href="pricing.html">Pricing</a>
+        <a data-nav="about" href="about.html">About</a>
       </nav>
-      <button class="nav-auth" id="nav-auth-btn">Sign in</button><a class="nav-cta" href="create.html">Start a commission</a>
+      <button class="nav-auth" id="nav-auth-btn">Sign in</button>
+      <a class="nav-cta" href="create.html">Start a commission</a>
+      <button class="nav-toggle" type="button" aria-label="Toggle navigation" aria-expanded="false">Menu</button>
     </header>
 
     <main>
@@ -114,7 +124,7 @@
               <button class="button button-primary" type="button" id="run-video-button">Start reconstruction</button>
             </div>
             <div class="video-progress" id="video-progress" hidden>
-              <div class="video-progress-track"><div class="video-progress-fill" id="video-progress-fill"></div></div>
+              <div class="video-progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-labelledby="video-progress-label"><div class="video-progress-fill" id="video-progress-fill"></div></div>
               <p class="small-note"><strong id="video-progress-label">Starting…</strong></p>
             </div>
             <div class="model-links" id="video-model-links" aria-live="polite"></div>
@@ -165,7 +175,16 @@
       </section>
     </main>
 
-    <footer class="site-footer"><img src="assets/logo-wordmark.svg" alt="FotosCraft" height="18" class="footer-wordmark"><a href="marketplace.html">Marketplace</a><a href="makers.html">For makers</a><a href="pricing.html">Pricing</a><a href="faq.html">FAQ</a></footer>
+    <footer class="site-footer">
+      <img src="assets/logo-wordmark.svg" alt="FotosCraft" width="81" height="16" class="footer-wordmark">
+      <div class="fs-footer-links">
+        <a href="create.html">Create</a>
+        <a href="makers.html">For makers</a>
+        <a href="pricing.html">Pricing</a>
+        <a href="faq.html">FAQ</a>
+        <a href="about.html">About</a>
+      </div>
+    </footer>
     <script type="importmap">
       {
         "imports": {
@@ -176,7 +195,8 @@
     <script src="config.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
     <script src="db.js?v=4"></script>
-    <script src="auth.js?v=2"></script>
-    <script src="app.js?v=13"></script>
+    <script src="auth.js?v=5"></script>
+    <script src="app.js?v=14"></script>
+    <script src="figure-sheet.js?v=1" defer></script>
   </body>
 </html>

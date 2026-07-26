@@ -12,138 +12,170 @@
     <link rel="icon" href="/favicon.svg" type="image/svg+xml">
     <link rel="icon" href="/favicon-32.png" sizes="32x32" type="image/png">
     <link rel="icon" href="/favicon-16.png" sizes="16x16" type="image/png">
-    <link rel="stylesheet" href="styles.css?v=10">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;700&family=Barlow+Semi+Condensed:wght@600;700;800&display=swap">
+    <link rel="stylesheet" href="styles.css?v=13">
+    <link rel="stylesheet" href="figure-sheet.css?v=13">
   </head>
-  <body data-page="makers">
+  <body data-page="makers" class="fs">
     <header class="site-header">
-      <a class="brand" href="index.html" aria-label="FotosCraft home"><img src="assets/logo-horizontal.svg" alt="FotosCraft" height="32" class="brand-logo"></a>
-      <button class="nav-toggle" type="button" aria-label="Toggle navigation" aria-expanded="false">Menu</button>
+      <a class="brand" href="index.html" aria-label="FotosCraft home"><img src="assets/logo-horizontal.svg" alt="FotosCraft" width="121" height="26" class="brand-logo"></a>
       <nav class="nav-links" aria-label="Primary">
-        <a data-nav="home" href="index.html">Home</a><a data-nav="create" href="create.html">Create</a><a data-nav="marketplace" href="marketplace.html">Marketplace</a><a data-nav="makers" href="makers.html">Makers</a><a data-nav="pricing" href="pricing.html">Pricing</a><a data-nav="about" href="about.html">About</a>
+        <a data-nav="home" href="index.html">Home</a>
+        <a data-nav="create" href="create.html">Create</a>
+        <a data-nav="marketplace" href="marketplace.html">Marketplace</a>
+        <a data-nav="makers" href="makers.html">Makers</a>
+        <a data-nav="pricing" href="pricing.html">Pricing</a>
+        <a data-nav="about" href="about.html">About</a>
       </nav>
-      <button class="nav-auth" id="nav-auth-btn">Sign in</button><a class="nav-cta" href="create.html">Start a commission</a>
+      <button class="nav-auth" id="nav-auth-btn">Sign in</button>
+      <a class="nav-cta" href="create.html">Start a commission</a>
+      <button class="nav-toggle" type="button" aria-label="Toggle navigation" aria-expanded="false">Menu</button>
     </header>
 
     <main>
+      <!-- ══ SHEET 1 — TITLE ════════════════════════════════════════════════ -->
       <section class="page-hero maker-hero">
         <canvas class="motion-canvas" data-scene="printer" aria-hidden="true"></canvas>
-        <p class="signal-label">For makers</p>
-        <h1>Get paid for your printer that sits idle.</h1>
+        <p class="signal-label">For makers &middot; the shop floor</p>
+        <h1>Get paid for the printer that sits idle.</h1>
         <p class="lead">Whether you clean up 3D models or run a print shop, FotosCraft connects you with buyers who need exactly what you offer — no cold outreach, no chasing clients.</p>
       </section>
 
-      <!-- Onboarding / job feed -->
-      <section class="section maker-onboard" id="maker-onboard">
+      <!-- ══ SHEET 2 — ONBOARDING / FEED ════════════════════════════════════ -->
+      <section class="fs-sheet">
+        <div class="maker-onboard" id="maker-onboard">
 
-        <!-- View 1: Registration form -->
-        <div id="view-register">
-          <div class="onboard-header reveal">
-            <p class="signal-label">Get started</p>
-            <h2>Tell us what you do.</h2>
-            <p class="lead">Takes 60 seconds. We'll use it to show you jobs that actually match your skills and give you a suggested starting price for each one.</p>
-          </div>
-
-          <form class="maker-form reveal" style="--reveal-delay: 0.1s" id="maker-form" novalidate>
-            <p id="form-error" class="form-error" hidden></p>
-
-            <div class="mk-field">
-              <label for="mk-name">Studio or maker name</label>
-              <input type="text" id="mk-name" placeholder="e.g. Layer & Line Studio" required>
+          <!-- View 1: Registration form -->
+          <div id="view-register">
+            <div class="onboard-header reveal">
+              <span class="fs-figno" style="color:var(--blueline)">Get started</span>
+              <h2>Tell us what you do.</h2>
+              <p class="lead">Takes 60 seconds. We'll use it to show you jobs that actually match your skills and give you a suggested starting price for each one.</p>
             </div>
 
-            <fieldset class="mk-fieldset">
-              <legend>What kind of maker are you?</legend>
-              <div class="mk-type-grid">
-                <label class="mk-type-card">
-                  <input type="radio" name="mk-type" value="modeler">
-                  <span class="mk-type-inner">
-                    <strong>Model provider</strong>
-                    <span>Cleanup, sculpt, CAD repair, support prep — before manufacturing starts</span>
-                  </span>
-                </label>
-                <label class="mk-type-card">
-                  <input type="radio" name="mk-type" value="print_shop">
-                  <span class="mk-type-inner">
-                    <strong>Print shop</strong>
-                    <span>FDM, resin, SLS production — bid on print-ready jobs matched to your machines</span>
-                  </span>
-                </label>
-                <label class="mk-type-card">
-                  <input type="radio" name="mk-type" value="studio">
-                  <span class="mk-type-inner">
-                    <strong>Hybrid studio</strong>
-                    <span>Model repair through packaging and delivery — own the full job for higher margin</span>
-                  </span>
-                </label>
-              </div>
-            </fieldset>
+            <form class="maker-form reveal" style="--reveal-delay: 0.1s" id="maker-form" novalidate>
+              <p id="form-error" class="form-error" hidden></p>
 
-            <fieldset class="mk-fieldset">
-              <legend>Materials you work with</legend>
-              <div class="mk-check-grid">
-                <label class="mk-check"><input type="checkbox" name="mk-material" value="PLA"><span>PLA</span></label>
-                <label class="mk-check"><input type="checkbox" name="mk-material" value="PETG"><span>PETG</span></label>
-                <label class="mk-check"><input type="checkbox" name="mk-material" value="Resin"><span>Resin (MSLA/SLA)</span></label>
-                <label class="mk-check"><input type="checkbox" name="mk-material" value="Nylon"><span>Nylon (FDM)</span></label>
-                <label class="mk-check"><input type="checkbox" name="mk-material" value="NylonSLS"><span>Nylon (SLS)</span></label>
+              <div class="mk-field">
+                <label for="mk-name">Studio or maker name</label>
+                <input type="text" id="mk-name" placeholder="e.g. Layer &amp; Line Studio" required>
               </div>
-            </fieldset>
 
-            <div class="mk-row">
-              <div class="mk-field">
-                <label for="mk-region">Shipping from</label>
-                <select id="mk-region">
-                  <option value="North America">North America</option>
-                  <option value="Europe">Europe</option>
-                  <option value="Australia">Australia</option>
-                  <option value="Rest of world">Rest of world</option>
-                </select>
-              </div>
-              <div class="mk-field">
-                <label for="mk-rate">Your hourly rate (USD)</label>
-                <div class="mk-rate-wrap">
-                  <span class="mk-rate-prefix">$</span>
-                  <input type="number" id="mk-rate" min="10" max="300" value="40" placeholder="40">
-                  <span class="mk-rate-suffix">/hr</span>
+              <fieldset class="mk-fieldset">
+                <legend>What kind of maker are you?</legend>
+                <div class="mk-type-grid">
+                  <label class="mk-type-card">
+                    <input type="radio" name="mk-type" value="modeler">
+                    <span class="mk-type-inner">
+                      <strong>Model provider</strong>
+                      <span>Cleanup, sculpt, CAD repair, support prep — before manufacturing starts</span>
+                    </span>
+                  </label>
+                  <label class="mk-type-card">
+                    <input type="radio" name="mk-type" value="print_shop">
+                    <span class="mk-type-inner">
+                      <strong>Print shop</strong>
+                      <span>FDM, resin, SLS production — bid on print-ready jobs matched to your machines</span>
+                    </span>
+                  </label>
+                  <label class="mk-type-card">
+                    <input type="radio" name="mk-type" value="studio">
+                    <span class="mk-type-inner">
+                      <strong>Hybrid studio</strong>
+                      <span>Model repair through packaging and delivery — own the full job for higher margin</span>
+                    </span>
+                  </label>
                 </div>
-                <p class="mk-hint">Used to calculate bid suggestions. US average is $37–55/hr.</p>
+              </fieldset>
+
+              <fieldset class="mk-fieldset">
+                <legend>Materials you work with</legend>
+                <div class="mk-check-grid">
+                  <label class="mk-check"><input type="checkbox" name="mk-material" value="PLA"><span>PLA</span></label>
+                  <label class="mk-check"><input type="checkbox" name="mk-material" value="PETG"><span>PETG</span></label>
+                  <label class="mk-check"><input type="checkbox" name="mk-material" value="Resin"><span>Resin (MSLA/SLA)</span></label>
+                  <label class="mk-check"><input type="checkbox" name="mk-material" value="Nylon"><span>Nylon (FDM)</span></label>
+                  <label class="mk-check"><input type="checkbox" name="mk-material" value="NylonSLS"><span>Nylon (SLS)</span></label>
+                </div>
+              </fieldset>
+
+              <div class="mk-row">
+                <div class="mk-field">
+                  <label for="mk-region">Shipping from</label>
+                  <select id="mk-region">
+                    <option value="North America">North America</option>
+                    <option value="Europe">Europe</option>
+                    <option value="Australia">Australia</option>
+                    <option value="Rest of world">Rest of world</option>
+                  </select>
+                </div>
+                <div class="mk-field">
+                  <label for="mk-rate">Your hourly rate (USD)</label>
+                  <div class="mk-rate-wrap">
+                    <span class="mk-rate-prefix">$</span>
+                    <input type="number" id="mk-rate" min="10" max="300" value="40" placeholder="40">
+                    <span class="mk-rate-suffix">/hr</span>
+                  </div>
+                  <p class="mk-hint">Used to calculate bid suggestions. US average is $37–55/hr.</p>
+                </div>
               </div>
-            </div>
 
-            <button type="submit" class="button button-primary mk-submit">Find my matched jobs</button>
-          </form>
-        </div>
-
-        <!-- View 2: Matched job feed -->
-        <div id="view-feed" hidden>
-          <div class="feed-header reveal">
-            <div>
-              <p class="signal-label">Matched jobs</p>
-              <h2 id="feed-greeting"></h2>
-              <p id="feed-summary" class="lead"></p>
-            </div>
-            <button id="btn-edit-profile" class="button button-ghost">Edit profile</button>
+              <button type="submit" class="button button-primary mk-submit">Find my matched jobs</button>
+            </form>
           </div>
 
-          <div class="maker-feed" id="maker-feed" role="list"></div>
-          <p id="feed-empty" class="feed-empty" hidden>No matching jobs right now — check back soon or edit your profile to broaden your materials.</p>
-        </div>
+          <!-- View 2: Matched job feed -->
+          <div id="view-feed" hidden>
+            <div class="feed-header reveal">
+              <div>
+                <span class="fs-figno" style="color:var(--blueline)">Matched jobs</span>
+                <h2 id="feed-greeting"></h2>
+                <p id="feed-summary" class="lead"></p>
+              </div>
+              <button id="btn-edit-profile" class="button button-ghost">Edit profile</button>
+            </div>
 
+            <div class="maker-feed" id="maker-feed" role="list"></div>
+            <p id="feed-empty" class="feed-empty" hidden>No matching jobs right now — check back soon or edit your profile to broaden your materials.</p>
+          </div>
+
+        </div>
       </section>
 
-      <section class="section proof-band reveal">
-        <div><h2>Your machine time is valuable. We bring the jobs to fill it.</h2><p>Every commission on FotosCraft comes from a real buyer with a real brief — no vague inquiries, no unpaid back-and-forth.</p></div>
-        <a class="button button-light" href="marketplace.html">View full marketplace</a>
+      <!-- ══ SHEET 3 — PROOF BAND (negative) ════════════════════════════════ -->
+      <section class="fs-sheet fs-negative">
+        <div class="fs-inner">
+          <div class="proof-band">
+            <div>
+              <h2>Your machine time is valuable. We bring the jobs to fill it.</h2>
+              <p>Every commission on FotosCraft comes from a real buyer with a real brief — no vague inquiries, no unpaid back-and-forth.</p>
+            </div>
+            <a class="button button-light" href="marketplace.html">View full marketplace</a>
+          </div>
+        </div>
       </section>
     </main>
 
-    <footer class="site-footer"><img src="assets/logo-wordmark.svg" alt="FotosCraft" height="18" class="footer-wordmark"><a href="create.html">Create</a><a href="makers.html">For makers</a><a href="pricing.html">Pricing</a><a href="faq.html">FAQ</a></footer>
+    <footer class="site-footer">
+      <img src="assets/logo-wordmark.svg" alt="FotosCraft" width="81" height="16" class="footer-wordmark">
+      <div class="fs-footer-links">
+        <a href="create.html">Create</a>
+        <a href="makers.html">For makers</a>
+        <a href="pricing.html">Pricing</a>
+        <a href="faq.html">FAQ</a>
+        <a href="about.html">About</a>
+      </div>
+    </footer>
+
     <script src="config.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
     <script src="db.js?v=4"></script>
-    <script src="auth.js?v=2"></script>
-    <script src="app.js?v=13"></script>
+    <script src="auth.js?v=5"></script>
+    <script src="app.js?v=14"></script>
     <script src="makers.js?v=2"></script>
+    <script src="figure-sheet.js?v=1" defer></script>
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",

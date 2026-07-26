@@ -1,7 +1,0 @@
-User-agent: *
-Allow: /
-
-Disallow: /dashboard.html
-Disallow: /create.html
-
-Sitemap: https://fotoscraft.com/sitemap.xml

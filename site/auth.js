@@ -59,7 +59,10 @@ const auth = (() => {
       if (chip) {
         chip.hidden = false;
         const label = chip.querySelector(".nav-user-label");
-        if (label) label.textContent = user.email.split("@")[0];
+        if (label) {
+          label.textContent = user.email.split("@")[0];
+          label.title = user.email;
+        }
       }
     } else {
       btn.hidden = false;
@@ -82,12 +85,14 @@ const auth = (() => {
     modal.className = "auth-modal";
     modal.setAttribute("role", "dialog");
     modal.setAttribute("aria-modal", "true");
-    modal.setAttribute("aria-label", "Sign in or create account");
+    // Name the dialog with its own visible heading rather than a separate
+    // aria-label, so what a screen reader announces is what is on screen.
+    modal.setAttribute("aria-labelledby", "auth-modal-title");
 
     modal.innerHTML = `
       <button class="auth-close" id="auth-close" aria-label="Close">&#x2715;</button>
       <p class="signal-label" style="margin-bottom:0.5rem">Account</p>
-      <h2 style="margin:0 0 1.5rem;font-size:1.3rem;">Sign in to FotosCraft</h2>
+      <h2 id="auth-modal-title" style="margin:0 0 1.5rem;">Sign in to FotosCraft</h2>
 
       <div class="auth-tabs" role="tablist">
         <button class="auth-tab is-active" data-tab="signin" role="tab" aria-selected="true">Sign in</button>
@@ -176,7 +181,22 @@ const auth = (() => {
     });
 
     document.getElementById("auth-close").addEventListener("click", closeModal);
-    document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeModal(); });
+
+    // Escape closes; Tab cycles inside the dialog. Without the cycle, Tab walked
+    // straight out of the modal into the page behind the scrim after three stops
+    // and there was no way back except shift-tabbing the whole document.
+    modal.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") { closeModal(); return; }
+      if (e.key !== "Tab") return;
+      const stops = [...modal.querySelectorAll(
+        'a[href], button:not([disabled]), input:not([disabled]), select, textarea, [tabindex]:not([tabindex="-1"])'
+      )].filter((el) => el.offsetParent !== null);
+      if (!stops.length) return;
+      const first = stops[0];
+      const last  = stops[stops.length - 1];
+      if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+      else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+    });
   }
 
   function _showError(msg) {
@@ -200,11 +220,15 @@ const auth = (() => {
     if (ok)  { ok.hidden  = true; ok.textContent  = ""; }
   }
 
+  let _opener = null;
+
   function openModal() {
     _ensureModal();
+    _opener = document.activeElement;
     document.getElementById("auth-overlay").classList.add("is-open");
     document.getElementById("auth-modal").classList.add("is-open");
     document.body.style.overflow = "hidden";
+    _setPageInert(true);
     document.getElementById("auth-email")?.focus();
   }
 
@@ -214,6 +238,22 @@ const auth = (() => {
     if (overlay) overlay.classList.remove("is-open");
     if (modal)   modal.classList.remove("is-open");
     document.body.style.overflow = "";
+    _setPageInert(false);
+    // Return focus where it came from, so closing does not dump the caret at
+    // the top of the document.
+    if (_opener?.isConnected) _opener.focus();
+    _opener = null;
+  }
+
+  // The overlay and modal are appended to <body>, so everything else that is a
+  // direct child of <body> is "the page behind". inert takes it out of both the
+  // tab order and the accessibility tree in one attribute.
+  function _setPageInert(on) {
+    for (const el of document.body.children) {
+      if (el.id === "auth-overlay" || el.id === "auth-modal") continue;
+      if (on) el.setAttribute("inert", "");
+      else el.removeAttribute("inert");
+    }
   }
 
   // ── Init ──────────────────────────────────────────────────────────────────
@@ -227,7 +267,9 @@ const auth = (() => {
     chip.id = "nav-user-chip";
     chip.className = "nav-user-chip";
     chip.hidden = true;
-    chip.innerHTML = `<span class="nav-user-label"></span><a href="dashboard.html" class="nav-account">My account</a><button class="nav-signout" id="nav-signout">Sign out</button>`;
+    // The name IS the account link — a separate "My account" cell restated it
+    // and cost 118px of the title block, which is what squeezed the name.
+    chip.innerHTML = `<a href="dashboard.html" class="nav-account nav-user-label"></a><button class="nav-signout" id="nav-signout">Sign out</button>`;
     // Insert before .nav-cta
     const cta = header.querySelector(".nav-cta");
     header.insertBefore(chip, cta || null);
