@@ -7,7 +7,6 @@
 #   cdn.jsdelivr.net             supabase-js UMD bundle
 #   fonts.googleapis.com         stylesheet
 #   fonts.gstatic.com            font files
-#   *.i.posthog.com              analytics (script from us-assets, API to us)
 #   upzezsbapkcdpaezrmox         Supabase REST/auth/storage
 #   static.cloudflareinsights.com  Cloudflare Web Analytics beacon — injected by
 #     Pages itself, so it appears nowhere in the markup and grepping the source
@@ -15,18 +14,32 @@
 #     blocked the beacon, since an explicit script-src does not fall back to
 #     default-src.
 #
+# PostHog origins are gone: the snippet is no longer in any page and the
+# window.posthog?.capture() calls left in the JS are all optional-chained
+# no-ops. If analytics comes back, re-add us-assets.i.posthog.com to script-src
+# and us.i.posthog.com to connect-src.
+#
 # Testing CSP: resource-timing is NOT a reliable signal. encodedBodySize is 0
-# for any cross-origin resource without Timing-Allow-Origin — PostHog reports 0
-# while working fine. To actually test, listen for `securitypolicyviolation`
-# and inject a probe script, with a known-bad origin as the control.
+# for any cross-origin resource without Timing-Allow-Origin. To actually test,
+# listen for `securitypolicyviolation` and inject a probe script, with a
+# known-bad origin as the control.
 # Stripe is deliberately absent: checkout is a top-level redirect to
 # checkout.stripe.com, not an embedded Stripe.js iframe.
 #
-# CSP caveat: 'unsafe-inline' in script-src is required because the pages
-# carry inline <script> blocks (the PostHog snippet among them). That reduces
-# the CSP to "no unapproved script origins" rather than "no injected script".
-# Moving those blocks to files, or hashing them, is the follow-up that makes
-# this a real XSS backstop.
+# 'unsafe-inline' is GONE from script-src as of 2026-07-26. The PostHog snippet
+# that forced it is no longer in the markup, which left exactly one inline
+# executable block site-wide: the import map in create.html (import maps ARE
+# subject to script-src; <script type="application/ld+json"> is not, it never
+# executes). That one block is allowed by hash instead.
+#
+# The hash covers the element's text content BYTE FOR BYTE, whitespace and
+# indentation included. Editing the import map in create.html without
+# recomputing it silently breaks the three.js viewer on that page only.
+# Recompute with:
+#   python3 -c "import re,hashlib,base64,pathlib;b=re.search(r'<script type=\"importmap\">(.*?)</script>',pathlib.Path('site/create.html').read_text(),re.S).group(1);print('sha256-'+base64.b64encode(hashlib.sha256(b.encode()).digest()).decode())"
+#
+# style-src keeps 'unsafe-inline': the pages use style attributes and the JS
+# writes el.style directly, and hashes do not cover attributes.
 
 /*
   Strict-Transport-Security: max-age=31536000; includeSubDomains
@@ -35,4 +48,4 @@
   Referrer-Policy: strict-origin-when-cross-origin
   Permissions-Policy: geolocation=(), microphone=(), camera=()
   Cross-Origin-Opener-Policy: same-origin
-  Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://us-assets.i.posthog.com https://static.cloudflareinsights.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https://upzezsbapkcdpaezrmox.supabase.co; connect-src 'self' https://upzezsbapkcdpaezrmox.supabase.co https://us.i.posthog.com https://us-assets.i.posthog.com https://cloudflareinsights.com https://static.cloudflareinsights.com; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'sha256-/wBpHQZ1AIjekMtWcvUs2PKgwDlNsWeP+vR+nU/pl78=' https://cdn.jsdelivr.net https://static.cloudflareinsights.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https://upzezsbapkcdpaezrmox.supabase.co; connect-src 'self' https://upzezsbapkcdpaezrmox.supabase.co https://cloudflareinsights.com https://static.cloudflareinsights.com; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'

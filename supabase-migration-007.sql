@@ -1,0 +1,9 @@
+-- Moved. 007 is the first migration applied with the CLI instead of pasted
+-- into the SQL editor by hand:
+--
+--   supabase/migrations/20260726203000_security_audit_007.sql
+--   apply with:  supabase db push
+--
+-- 001–006b above are still the hand-run history and are NOT in that folder, so
+-- `supabase db reset` / `db diff` would see an incomplete schema. Only `db
+-- push` (which applies local files the remote has not recorded) is safe here.

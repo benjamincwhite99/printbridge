@@ -89,7 +89,7 @@ Deno.serve(async (req: Request) => {
   // 2. Fetch bid + job from DB
   const [{ data: bid }, { data: job }] = await Promise.all([
     supa.from("bids").select("bidder_id, bidder_name, price, days_estimate").eq("id", bidId).single(),
-    supa.from("jobs").select("title, file_url").eq("id", jobId).single(),
+    supa.from("jobs").select("title, file_url, owner_id").eq("id", jobId).single(),
   ]);
 
   if (!bid?.bidder_id || !job?.title) {
@@ -154,7 +154,19 @@ Deno.serve(async (req: Request) => {
   // 6. Send maker notification — file_url comes from DB, not from the caller.
   // The bucket is private now, so mint a time-limited signed URL instead of
   // emailing a permanent public link that anyone could forward or scrape.
-  const fileUrl = await signedUrl(supa, job.file_url as string | null);
+  //
+  // "From the DB" is not the same as "trustworthy": file_url is a plain column
+  // the job owner writes, and we sign it with the SERVICE ROLE, which bypasses
+  // Storage RLS entirely. Pointing it at <victim_uid>/... and paying the Stripe
+  // minimum would have emailed a 7-day link to someone else's file. Signing is
+  // only safe for paths inside the owner's own folder.
+  const rawPath = job.file_url ? toStoragePath(job.file_url as string) : null;
+  if (rawPath && !rawPath.startsWith(`${job.owner_id}/`)) {
+    console.error(`[stripe-webhook] refusing to sign out-of-folder path for job=${jobId}: ${rawPath}`);
+  }
+  const fileUrl = rawPath && rawPath.startsWith(`${job.owner_id}/`)
+    ? await signedUrl(supa, rawPath)
+    : null;
   const html = `
     <div style="font-family: sans-serif; max-width: 520px; margin: 0 auto;">
       <h2 style="color: #059669;">You got the job!</h2>

@@ -89,6 +89,12 @@ Deno.serve(async (req: Request) => {
   let workerMethod = req.method;
   switch (action) {
     case "upload":
+      // Unmetered before this: the body streams straight through the tunnel to
+      // the GPU box, so any account could push unbounded video at it without
+      // ever reaching the `start` limiter below.
+      if (!(await underRateLimit(supa, user.id, "upload"))) {
+        return jsonError(429, "Too many uploads — try again in a minute");
+      }
       workerPath = "/api/upload";
       break;
     case "start":

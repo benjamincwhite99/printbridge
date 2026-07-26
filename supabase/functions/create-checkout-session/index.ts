@@ -82,7 +82,7 @@ Deno.serve(async (req: Request) => {
   // 4. Fetch job from DB and verify the caller is the owner
   const { data: job, error: jobErr } = await supa
     .from("jobs")
-    .select("id, title, owner_id")
+    .select("id, title, owner_id, paid_at")
     .eq("id", jobId)
     .single();
 
@@ -95,6 +95,15 @@ Deno.serve(async (req: Request) => {
   if (job.owner_id !== user.id) {
     return new Response(JSON.stringify({ error: "Forbidden" }), {
       status: 403, headers: { ...CORS, "Content-Type": "application/json" },
+    });
+  }
+
+  // A second checkout on a paid job charges the card again and then does
+  // nothing: the webhook's `.is("paid_at", null)` filter matches no rows, which
+  // is not an error, so it returns 200 and the money is simply kept.
+  if (job.paid_at) {
+    return new Response(JSON.stringify({ error: "This commission is already paid" }), {
+      status: 409, headers: { ...CORS, "Content-Type": "application/json" },
     });
   }
 

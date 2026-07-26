@@ -1,10 +1,17 @@
 #!/usr/bin/env bash
-# Re-runs the 2026-07-26 audit's exploit attempts and asserts they now fail.
-# Run AFTER applying migration-006 + deploying the site and edge functions:
+# Re-runs both 2026-07-26 audits' exploit attempts and asserts they now fail.
+# Run AFTER applying migration-006/007 + deploying the site and edge functions:
 #   ./verify-security.sh
 #
-# Uses only the public anon key from site/config.js — i.e. exactly what any
-# visitor has. Every check is read-only.
+# Checks #1–#8 use only the public anon key from site/config.js — exactly what
+# any visitor has — and are read-only.
+#
+# Checks #11–#13 (second audit) needed auth.uid() to be set, so they need a
+# throwaway account. They only run when you pass one:
+#   FC_TEST_EMAIL=... FC_TEST_PASSWORD=... ./verify-security.sh
+# #11 and #13 are still non-destructive (both assert a write is REFUSED). #12
+# has to create a row to update, and `jobs` has no DELETE policy to clean it
+# up, so it is additionally gated behind FC_ALLOW_WRITE_PROBES=1.
 
 set -uo pipefail
 cd "$(dirname "$0")"
@@ -115,6 +122,94 @@ hdrs=$(curl -sI "$SITE/" | tr 'A-Z' 'a-z')
 for h in strict-transport-security content-security-policy x-frame-options x-content-type-options; do
   echo "$hdrs" | grep -q "^$h:" && ok "$h present" || bad "$h missing"
 done
+
+echo
+echo "#8b script-src must not carry 'unsafe-inline'"
+csp=$(echo "$hdrs" | grep '^content-security-policy:')
+scriptsrc=$(echo "$csp" | tr ';' '\n' | grep 'script-src')
+case "$scriptsrc" in
+  *unsafe-inline*) bad "script-src still allows 'unsafe-inline' — the CSP is not an XSS backstop" ;;
+  *sha256-*)       ok  "script-src is hash-pinned, no 'unsafe-inline'" ;;
+  *)               bad "script-src has neither a hash nor 'unsafe-inline': $scriptsrc — create.html's import map is probably broken" ;;
+esac
+
+echo
+echo "#8c the hashed import map must still match create.html"
+want=$(python3 -c "import re,hashlib,base64,pathlib;b=re.search(r'<script type=\"importmap\">(.*?)</script>',pathlib.Path('site/create.html').read_text(),re.S).group(1);print('sha256-'+base64.b64encode(hashlib.sha256(b.encode()).digest()).decode())")
+if echo "$csp" | grep -qF "$want"; then
+  ok "import map hash matches ($want)"
+else
+  bad "create.html's import map does not match the CSP hash — the three.js viewer is blocked. Expected $want"
+fi
+
+# ── Authenticated probes (2026-07-26 second audit) ───────────────────────────
+# These need a real account: the exploits all required auth.uid() to be set.
+#   FC_TEST_EMAIL=... FC_TEST_PASSWORD=... ./verify-security.sh
+TEST_EMAIL="${FC_TEST_EMAIL:-}"; TEST_PASSWORD="${FC_TEST_PASSWORD:-}"
+if [ -z "$TEST_EMAIL" ] || [ -z "$TEST_PASSWORD" ]; then
+  echo
+  printf '  \033[33mSKIP\033[0m  #11 #12 #13 need FC_TEST_EMAIL + FC_TEST_PASSWORD (a throwaway account)\n'
+else
+  tok=$(curl -s -X POST "$URL/auth/v1/token?grant_type=password" \
+    -H "apikey: $KEY" -H "Content-Type: application/json" \
+    -d "{\"email\":\"$TEST_EMAIL\",\"password\":\"$TEST_PASSWORD\"}" \
+    | python3 -c 'import sys,json;print(json.load(sys.stdin).get("access_token",""))')
+  if [ -z "$tok" ]; then
+    echo; bad "could not sign in as $TEST_EMAIL — authenticated checks did not run"
+  else
+    uid=$(python3 -c "
+import base64,json,sys
+p=sys.argv[1].split('.')[1]
+print(json.loads(base64.urlsafe_b64decode(p+'='*(-len(p)%4)))['sub'])" "$tok")
+    AUTH=(-H "apikey: $KEY" -H "Authorization: Bearer $tok" -H "Content-Type: application/json")
+    # Real path confirmed exposed by the first audit; it is a video_jobs id, so
+    # nothing occupies it in `jobs` — which is exactly what made it squattable.
+    VICTIM_PATH="5db3a7a2-244c-4bc5-b8ea-120c4dced940/job-20260706-234640/model.glb"
+    VICTIM_JOB="job-20260706-234640"
+
+    echo
+    echo "#11 a job must not be insertable already hired / already paid"
+    resp=$(curl -s -X POST "$URL/rest/v1/jobs" "${AUTH[@]}" \
+      -d "{\"id\":\"$VICTIM_JOB\",\"owner_id\":\"$uid\",\"title\":\"security probe\",\"status\":\"in_progress\",\"accepted_maker_id\":\"$uid\"}")
+    if echo "$resp" | grep -q '"code":"42501"\|row-level security'; then
+      ok "forged accepted_maker_id insert rejected by RLS"
+    else
+      bad "FORGED JOB ACCEPTED — squatting a video-job id grants read of that user's files: $(echo "$resp" | head -c 160)"
+    fi
+
+    echo
+    echo "#13 another user's storage object must not be signable"
+    # Runs whether or not #11 held: if the insert above succeeded, this is the
+    # second half of the same chain and must still refuse.
+    resp=$(curl -s -X POST "$URL/storage/v1/object/sign/job-files/$VICTIM_PATH" \
+      "${AUTH[@]}" -d '{"expiresIn":60}')
+    if echo "$resp" | grep -q '"signedURL"'; then
+      bad "signed a URL for someone else's file: $VICTIM_PATH"
+    else
+      ok "storage refused to sign another user's path"
+    fi
+
+    if [ "${FC_ALLOW_WRITE_PROBES:-}" != "1" ]; then
+      echo
+      printf '  \033[33mSKIP\033[0m  #12 leaves one probe row in `jobs` (no DELETE policy exists to clean it up).\n'
+      printf '        Re-run with FC_ALLOW_WRITE_PROBES=1 to exercise it.\n'
+    else
+      echo
+      echo "#12 the buyer must not be able to declare their own job paid"
+      probe="sec-probe-$(date +%s)"
+      curl -s -o /dev/null -X POST "$URL/rest/v1/jobs" "${AUTH[@]}" \
+        -d "{\"id\":\"$probe\",\"owner_id\":\"$uid\",\"title\":\"SECURITY PROBE — safe to delete\",\"status\":\"needs_quote\"}"
+      resp=$(curl -s -X PATCH "$URL/rest/v1/jobs?id=eq.$probe" "${AUTH[@]}" \
+        -d "{\"paid_at\":\"2026-01-01T00:00:00Z\",\"accepted_maker_id\":\"$uid\",\"status\":\"in_progress\"}")
+      if echo "$resp" | grep -q 'payment webhook only'; then
+        ok "trigger blocked the self-declared payment"
+      else
+        bad "buyer self-hired without paying — makers can be made to work for free: $(echo "$resp" | head -c 160)"
+      fi
+      echo "      clean up with:  delete from jobs where id = '$probe';"
+    fi
+  fi
+fi
 
 echo
 echo "────────────────────────────────────────"
