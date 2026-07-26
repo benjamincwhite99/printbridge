@@ -16,7 +16,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;700&family=Barlow+Semi+Condensed:wght@600;700;800&display=swap">
     <link rel="stylesheet" href="styles.css?v=14">
-    <link rel="stylesheet" href="figure-sheet.css?v=14">
+    <link rel="stylesheet" href="figure-sheet.css?v=15">
   </head>
   <body data-page="create" class="fs">
     <header class="site-header">
@@ -37,7 +37,6 @@
     <main>
       <section class="create-hero">
         <div>
-          <p class="signal-label">Commission desk</p>
           <h1>Upload a video. We handle the rest.</h1>
           <p class="lead">Walk around your object with your phone camera, then describe what you need — material, cleanup, how many. Makers will review the brief and bid.</p>
         </div>
@@ -46,7 +45,6 @@
       <section class="studio-layout">
         <form class="control-panel" aria-label="Commission request">
           <div class="panel-title">
-            <span>Input</span>
             <div>
               <h2 id="request-title">Video upload</h2>
             </div>
@@ -64,7 +62,7 @@
             <small id="file-name">MP4, MOV, or M4V</small>
           </label>
 
-          <label class="field-label" for="idea-text">Item brief</label>
+          <label class="field-label field-label-strong" for="idea-text">What is it</label>
           <textarea id="idea-text" rows="6">Multi-angle walk-around or turntable video for full photogrammetry reconstruction.</textarea>
 
           <div class="range-grid">
@@ -121,6 +119,14 @@
           </div>
 
           <div class="q-selects">
+            <label class="field-label" for="material-select">Material</label>
+            <select id="material-select" class="calc-select">
+              <option value="PLA" selected>PLA</option>
+              <option value="PETG">PETG</option>
+              <option value="ABS">ABS</option>
+              <option value="Resin">Resin</option>
+              <option value="NylonFDM">Nylon</option>
+            </select>
             <label class="field-label" for="q-cleanup-select">Cleanup needed</label>
             <select id="q-cleanup-select" class="calc-select">
               <option value="none">None — already print-ready</option>
@@ -137,11 +143,6 @@
             </select>
           </div>
 
-          <div class="material-row">
-            <button class="material is-selected" type="button" data-material="PLA"><span class="swatch swatch-cyan"></span>PLA</button>
-            <button class="material" type="button" data-material="Resin"><span class="swatch swatch-amber"></span>Resin</button>
-            <button class="material" type="button" data-material="NylonFDM"><span class="swatch swatch-blue"></span>Nylon</button>
-          </div>
           <button class="button button-light" type="button" id="approve-button">Approve draft</button>
           <button class="button button-primary" type="button" id="checkout-button">Route to makers</button>
           <p class="small-note"><strong id="order-status">Model not approved</strong><br><span id="order-name">Photo commission</span></p>
@@ -171,7 +172,7 @@
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
     <script src="db.js?v=4"></script>
     <script src="auth.js?v=5"></script>
-    <script src="app.js?v=15"></script>
+    <script src="app.js?v=16"></script>
     <script src="figure-sheet.js?v=1" defer></script>
   </body>
 </html>

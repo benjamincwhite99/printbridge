@@ -1422,6 +1422,7 @@
 .fs .calc-row span:last-child { font-family: var(--letter); font-variant-numeric: tabular-nums; color: var(--ink); font-weight: var(--w-letter); }
 .fs .calc-discount, .fs .calc-row .calc-discount { color: var(--blueline); }
 .fs .q-selects { margin-top: var(--d1); }
+.fs .field-label-strong { font-weight: 800; color: var(--ink); }
 .fs .material-row { display: flex; gap: var(--d1); margin: var(--d2) 0; }
 .fs .material {
   display: inline-flex;

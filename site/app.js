@@ -94,6 +94,8 @@ const STATUS_CLASS = {
 // ── Pricing constants (aligned with pricing.js) ───────────────────────────────
 const MATERIAL_PRICING = {
   PLA:      { density: 1.24, rate_per_g: 0.10, setup: 6,  fdm: true  },
+  PETG:     { density: 1.27, rate_per_g: 0.13, setup: 6,  fdm: true  },
+  ABS:      { density: 1.04, rate_per_g: 0.12, setup: 7,  fdm: true  },
   Resin:    { density: 1.10, rate_per_g: 0.42, setup: 15, fdm: false },
   NylonFDM: { density: 1.12, rate_per_g: 0.18, setup: 8,  fdm: true  },
 };
@@ -335,6 +337,7 @@ function initCreatePage() {
     qPlatform: $("#q-platform"),
     qShipping: $("#q-shipping"),
     // Selects in quote panel
+    materialSelect: $("#material-select"),
     cleanupSelect: $("#q-cleanup-select"),
     regionSelect: $("#q-region"),
     // Controls
@@ -369,7 +372,6 @@ function initCreatePage() {
   // the print tier. Add a select back if cheaper tiers get sold separately.
   const VIDEO_TIER = "print";
 
-  let selectedMaterial = "PLA";
   let currentMode = "video";
   let modelViewerPromise = null;
   let modelViewer = null;
@@ -403,12 +405,13 @@ function initCreatePage() {
 
   function updateQuote() {
     const qty = Number(refs.quantityRange.value);
+    const material = refs.materialSelect?.value || "PLA";
     const cleanup = refs.cleanupSelect?.value || "basic";
     const region = refs.regionSelect?.value || "north-america";
 
     refs.quantityValue.textContent = qty;
 
-    const r = computeQuote({ sizeIn: SIZE_IN, qty, materialKey: selectedMaterial, cleanup, region });
+    const r = computeQuote({ sizeIn: SIZE_IN, qty, materialKey: material, cleanup, region });
 
     if (refs.qMaterial) refs.qMaterial.textContent = fmtUsd(r.materialCost);
     if (refs.qSetup) refs.qSetup.textContent = fmtUsd(r.setupCost);
@@ -606,15 +609,9 @@ function initCreatePage() {
   });
 
   refs.quantityRange.addEventListener("input", updateQuote);
+  refs.materialSelect?.addEventListener("change", updateQuote);
   refs.cleanupSelect?.addEventListener("change", updateQuote);
   refs.regionSelect?.addEventListener("change", updateQuote);
-
-  $$(".material").forEach((button) => button.addEventListener("click", () => {
-    $$(".material").forEach((item) => item.classList.remove("is-selected"));
-    button.classList.add("is-selected");
-    selectedMaterial = button.dataset.material;
-    updateQuote();
-  }));
 
   refs.runVideoButton?.addEventListener("click", runVideoWorkerGeneration);
 
@@ -685,7 +682,8 @@ function initCreatePage() {
     const brief    = refs.ideaText.value.trim();
     if (!brief && !hasModel) { showToast("Please describe your commission or upload a model."); return; }
     const qty      = Number(refs.quantityRange.value);
-    const matLabel = { PLA: "PLA", Resin: "Resin", NylonFDM: "Nylon" }[selectedMaterial] || "PLA";
+    // The select's own option text is the maker-facing label — no second map to drift.
+    const matLabel = refs.materialSelect?.selectedOptions[0]?.textContent || "PLA";
     const budget   = parseInt(refs.quoteTotal.textContent, 10) || null;
     const id       = "pb-u-" + Date.now().toString(36);
 
