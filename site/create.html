@@ -63,7 +63,7 @@
           </label>
 
           <label class="field-label field-label-strong" for="idea-text">What is it</label>
-          <textarea id="idea-text" rows="6">Multi-angle walk-around or turntable video for full photogrammetry reconstruction.</textarea>
+          <textarea id="idea-text" rows="6" required placeholder="A 6-inch figure of my dog, smooth matte finish, on a stable display base."></textarea>
 
           <div class="range-grid">
             <label><span>Quantity</span><input id="quantity-range" type="range" min="1" max="8" value="1"><strong><span id="quantity-value">1</span> item</strong></label>
@@ -145,11 +145,12 @@
 
           <button class="button button-light" type="button" id="approve-button">Approve draft</button>
           <button class="button button-primary" type="button" id="checkout-button">Route to makers</button>
-          <p class="small-note"><strong id="order-status">Model not approved</strong><br><span id="order-name">Photo commission</span></p>
-          <p class="small-note"><span id="request-status">Draft</span></p>
+          <p class="small-note"><strong id="order-status">Model not approved</strong><br><span id="order-name">Video reconstruction</span></p>
         </aside>
       </section>
     </main>
+
+    <div class="pb-toast" id="pb-toast" role="status" aria-live="polite"></div>
 
     <footer class="site-footer">
       <img src="assets/logo-wordmark.svg" alt="FotosCraft" width="81" height="16" class="footer-wordmark">
@@ -172,7 +173,7 @@
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
     <script src="db.js?v=4"></script>
     <script src="auth.js?v=5"></script>
-    <script src="app.js?v=16"></script>
+    <script src="app.js?v=17"></script>
     <script src="figure-sheet.js?v=1" defer></script>
   </body>
 </html>

@@ -27,14 +27,14 @@ const modes = {
     label: "Drop a walk-around video or browse",
     file: "MP4, MOV, or M4V",
     accept: ".mp4,.mov,.m4v",
-    brief: "Multi-angle walk-around or turntable video for full photogrammetry reconstruction."
+    brief: "A 6-inch figure of my dog, smooth matte finish, on a stable display base."
   },
   model: {
     title: "Model upload",
     label: "Drop a printable model or browse",
     file: "GLB, STL, OBJ, or 3MF",
     accept: ".glb,.stl,.obj,.3mf",
-    brief: "Existing model that needs material selection, printability review, production, and shipment."
+    brief: "A replacement knob for my espresso machine — tough enough for daily use."
   },
 };
 
@@ -321,7 +321,6 @@ function initCreatePage() {
     fileName: $("#file-name"),
     ideaText: $("#idea-text"),
     fileInput: $("#file-input"),
-    requestStatus: $("#request-status"),
     orderStatus: $("#order-status"),
     orderName: $("#order-name"),
     quantityRange: $("#quantity-range"),
@@ -386,9 +385,10 @@ function initCreatePage() {
     refs.requestTitle.textContent = details.title;
     refs.uploadLabel.textContent = details.label;
     refs.fileName.textContent = details.file;
-    refs.ideaText.value = details.brief;
+    // Placeholder, not value: a prefilled brief is not an answered one, and the
+    // route-to-makers check now insists the customer writes their own.
+    refs.ideaText.placeholder = details.brief;
     refs.fileInput.accept = details.accept;
-    refs.requestStatus.textContent = "Draft";
     refs.orderName.textContent = mode === "model" ? "Uploaded model print" : "Video reconstruction";
     if (refs.videoWorkerPanel) refs.videoWorkerPanel.hidden = mode !== "video";
     $$("[data-mode]").forEach((button) => button.classList.toggle("is-active", button.dataset.mode === mode));
@@ -586,12 +586,10 @@ function initCreatePage() {
 
     if (currentMode === "video") {
       currentVideoFile = file;
-      refs.requestStatus.textContent = "Video ready";
       if (refs.videoModelLinks) refs.videoModelLinks.textContent = "Video loaded. Click \"Start reconstruction\" to run the worker.";
     } else {
       // Model file uploaded in model mode — load GLB in viewer, show badge for other formats
       currentUploadedFile = file;
-      refs.requestStatus.textContent = "Uploaded";
       refs.orderStatus.textContent = "Model uploaded";
       refs.orderName.textContent = "Uploaded model print";
       if (refs.engineStatus) refs.engineStatus.textContent = "Uploaded model";
@@ -617,7 +615,6 @@ function initCreatePage() {
 
   refs.approveButton.addEventListener("click", () => {
     refs.orderStatus.textContent = "Model approved";
-    refs.requestStatus.textContent = "Approved";
     refs.viewerBadge.textContent = "Approved";
   });
 
@@ -665,22 +662,40 @@ function initCreatePage() {
     });
   }
 
+  // A commission with a blank field is a commission a maker cannot bid on, so
+  // the first thing still missing is what the button says. Focus goes to it,
+  // because a toast alone leaves people hunting.
+  function firstMissingField() {
+    if (currentMode === "video") {
+      // No focus target for the file cases: the real input is the 1px hidden
+      // one behind the drop zone, and focusing that lands the ring nowhere.
+      if (!currentVideoFile) return ["Upload a walk-around video first.", null];
+      if (!glbPreviewed) return ["Wait for the reconstruction to finish before routing to makers.", null];
+    } else if (!currentUploadedFile) {
+      return ["Upload a model file first.", null];
+    }
+    if (!refs.ideaText.value.trim()) return ["Tell us what it is — makers bid off that description.", refs.ideaText];
+    if (!refs.materialSelect?.value) return ["Pick a material.", refs.materialSelect];
+    if (!refs.cleanupSelect?.value) return ["Pick how much cleanup it needs.", refs.cleanupSelect];
+    if (!refs.regionSelect?.value) return ["Pick where it ships.", refs.regionSelect];
+    return null;
+  }
+
   refs.checkoutButton.addEventListener("click", () => {
-    if (currentMode === "video" && !glbPreviewed) {
-      showToast("Generate and preview your 3D model before routing to makers.");
+    const missing = firstMissingField();
+    if (missing) {
+      const [message, field] = missing;
+      showToast(message);
+      field?.focus?.();
       return;
     }
+
     const isApproved = refs.orderStatus.textContent === "Model approved";
     const meshText   = refs.meshStats?.textContent;
     const hasModel   = meshText && meshText !== "No model yet" && meshText !== "No model";
-
-    let status;
-    if (isApproved)    status = "ready_to_print";
-    else if (hasModel) status = "needs_cleanup";
-    else               status = "needs_quote";
+    const status     = isApproved ? "ready_to_print" : "needs_cleanup";
 
     const brief    = refs.ideaText.value.trim();
-    if (!brief && !hasModel) { showToast("Please describe your commission or upload a model."); return; }
     const qty      = Number(refs.quantityRange.value);
     // The select's own option text is the maker-facing label — no second map to drift.
     const matLabel = refs.materialSelect?.selectedOptions[0]?.textContent || "PLA";
@@ -696,7 +711,7 @@ function initCreatePage() {
     const job = {
       id,
       title,
-      description: brief || "Custom commission routed from FotosCraft.",
+      description: brief,
       status,
       price_min:    budget ? Math.round(budget * 0.85) : null,
       price_max:    budget ? Math.round(budget * 1.15) : null,
@@ -742,7 +757,6 @@ function initCreatePage() {
       }
 
       refs.orderStatus.textContent   = "Routing to makers";
-      refs.requestStatus.textContent = "Maker match";
       window.posthog?.capture("commission_submitted", { job_id: id });
       showCommissionSuccess(id, title);
     };
