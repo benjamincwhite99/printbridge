@@ -1291,8 +1291,13 @@
 }
 @media (min-width: 960px) {
   .fs .studio-layout { grid-template-columns: 0.9fr 1.2fr 0.9fr; align-items: start; }
-  /* No model yet → the output panel is not in the flow, so close the gap. */
-  .fs .studio-layout:not(.has-output) { grid-template-columns: 1fr 1fr; }
+  /* No model yet → the output panel is not in the flow, so close the gap and
+     let the two remaining cards share one height. Sticky and the older
+     full-width quote row are what produced the stray scroll: two plates of
+     different heights, each parked against the bar, on a page barely taller
+     than the viewport. Matched plates have nothing to scroll past. */
+  .fs .studio-layout:not(.has-output) { grid-template-columns: 1fr 1fr; align-items: stretch; }
+  .fs .studio-layout:not(.has-output) > * { position: static; grid-column: auto; }
 }
 .fs .model-panel[hidden] { display: none; }
 .fs .control-panel,
