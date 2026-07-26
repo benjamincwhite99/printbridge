@@ -22,12 +22,12 @@
 const page = document.body.dataset.page;
 
 const modes = {
-  photo: {
-    title: "Photo upload",
-    label: "Drop a reference photo or browse",
-    file: "JPG, PNG, or WEBP",
-    accept: ".jpg,.jpeg,.png,.webp",
-    brief: "Mini desk sculpture based on one reference photo, smooth matte finish, stable display base."
+  video: {
+    title: "Video upload",
+    label: "Drop a walk-around video or browse",
+    file: "MP4, MOV, or M4V",
+    accept: ".mp4,.mov,.m4v",
+    brief: "Multi-angle walk-around or turntable video for full photogrammetry reconstruction."
   },
   model: {
     title: "Model upload",
@@ -36,13 +36,6 @@ const modes = {
     accept: ".glb,.stl,.obj,.3mf",
     brief: "Existing model that needs material selection, printability review, production, and shipment."
   },
-  video: {
-    title: "Video upload",
-    label: "Drop a walk-around video or browse",
-    file: "MP4, MOV, or M4V",
-    accept: ".mp4,.mov,.m4v",
-    brief: "Multi-angle walk-around or turntable video for full photogrammetry reconstruction."
-  }
 };
 
 const $ = (selector) => document.querySelector(selector);
@@ -318,8 +311,7 @@ function initMotionCanvases() {
 }
 
 function initCreatePage() {
-  const canvas = $("#model-canvas");
-  if (!canvas) return;
+  if (page !== "create") return;
 
   const refs = {
     requestTitle: $("#request-title"),
@@ -330,10 +322,9 @@ function initCreatePage() {
     requestStatus: $("#request-status"),
     orderStatus: $("#order-status"),
     orderName: $("#order-name"),
-    sizeRange: $("#size-range"),
     quantityRange: $("#quantity-range"),
-    sizeValue: $("#size-value"),
     quantityValue: $("#quantity-value"),
+    quoteBlock: $("#quote-block"),
     quoteTotal: $("#quote-total"),
     // Quote line items
     qMaterial: $("#q-material"),
@@ -347,19 +338,10 @@ function initCreatePage() {
     cleanupSelect: $("#q-cleanup-select"),
     regionSelect: $("#q-region"),
     // Controls
-    rotateToggle: $("#rotate-toggle"),
     approveButton: $("#approve-button"),
     checkoutButton: $("#checkout-button"),
-    runWorkerButton: $("#run-worker-button"),
-    workerUrlInput: $("#worker-url"),
-    resolutionSelect: $("#resolution-select"),
-    cutoutSelect: $("#cutout-select"),
-    preflightPanel: $("#preflight-panel"),
-    modelLinks: $("#model-links"),
     // Video (photogrammetry worker) panel
-    photoWorkerPanel: $("#photo-worker-panel"),
     videoWorkerPanel: $("#video-worker-panel"),
-    videoTierSelect: $("#video-tier-select"),
     runVideoButton: $("#run-video-button"),
     videoProgress: $("#video-progress"),
     videoProgressFill: $("#video-progress-fill"),
@@ -371,25 +353,27 @@ function initCreatePage() {
     printabilityStatus: $("#printability-status"),
     textureStatus: $("#texture-status"),
     // Viewer
+    studioLayout: $(".studio-layout"),
+    outputPanel: $("#output-panel"),
     viewerShell: $(".viewer-shell"),
     glbViewer: $("#glb-viewer"),
     glbCanvas: $("#glb-canvas"),
     viewerBadge: $("#viewer-badge")
   };
 
-  const context = canvas.getContext("2d");
+  // ponytail: the height slider is gone, so one nominal size drives the quote.
+  // Real dimensions get settled with the maker on the brief. Re-add an input
+  // here if size ever needs to be priced per-commission again.
+  const SIZE_IN = 6;
+  // ponytail: no quality selector — this is a print service, so reconstruct at
+  // the print tier. Add a select back if cheaper tiers get sold separately.
+  const VIDEO_TIER = "print";
+
   let selectedMaterial = "PLA";
-  let rotating = true;
-  let angle = 0;
-  let viewWidth = 900;
-  let viewHeight = 640;
-  let currentImageFile = null;
-  let currentMode = "photo";
-  let previewState = "waiting";
-  let workerPreviewImage = null;
+  let currentMode = "video";
   let modelViewerPromise = null;
   let modelViewer = null;
-  let currentStlUrl = null;       // STL URL returned by the local worker
+  let currentStlUrl = null;       // STL URL returned by the worker
   let currentUploadedFile = null; // File object from model-mode upload
   let currentVideoFile = null;    // File object from video-mode upload
   let glbPreviewed = false;       // true once the GLB viewer has successfully loaded a model
@@ -403,22 +387,28 @@ function initCreatePage() {
     refs.ideaText.value = details.brief;
     refs.fileInput.accept = details.accept;
     refs.requestStatus.textContent = "Draft";
-    refs.orderName.textContent = mode === "model" ? "Uploaded model print" : mode === "video" ? "Video reconstruction" : "Photo commission";
-    if (refs.photoWorkerPanel) refs.photoWorkerPanel.hidden = mode !== "photo";
+    refs.orderName.textContent = mode === "model" ? "Uploaded model print" : "Video reconstruction";
     if (refs.videoWorkerPanel) refs.videoWorkerPanel.hidden = mode !== "video";
     $$("[data-mode]").forEach((button) => button.classList.toggle("is-active", button.dataset.mode === mode));
   }
 
+  // Output panel and price both stay out of the way until there is an actual
+  // model — an empty viewer and a quote for nothing are just noise.
+  function revealOutput() {
+    refs.outputPanel.hidden = false;
+    refs.studioLayout?.classList.add("has-output");
+    refs.quoteBlock.hidden = false;
+    updateQuote();
+  }
+
   function updateQuote() {
-    const sizeIn = Number(refs.sizeRange.value);
     const qty = Number(refs.quantityRange.value);
     const cleanup = refs.cleanupSelect?.value || "basic";
     const region = refs.regionSelect?.value || "north-america";
 
-    refs.sizeValue.textContent = sizeIn;
     refs.quantityValue.textContent = qty;
 
-    const r = computeQuote({ sizeIn, qty, materialKey: selectedMaterial, cleanup, region });
+    const r = computeQuote({ sizeIn: SIZE_IN, qty, materialKey: selectedMaterial, cleanup, region });
 
     if (refs.qMaterial) refs.qMaterial.textContent = fmtUsd(r.materialCost);
     if (refs.qSetup) refs.qSetup.textContent = fmtUsd(r.setupCost);
@@ -428,98 +418,6 @@ function initCreatePage() {
     if (refs.qPlatform) refs.qPlatform.textContent = fmtUsd(r.platformFee);
     if (refs.qShipping) refs.qShipping.textContent = fmtUsd(r.shippingCost);
     refs.quoteTotal.textContent = Math.round(r.total);
-  }
-
-  function drawWaiting(width, height) {
-    context.save();
-    const cx = width / 2;
-    const cy = height / 2;
-    const radius = Math.min(width, height) * 0.22;
-    context.strokeStyle = "rgba(15, 23, 42, .16)";
-    context.lineWidth = 2;
-    for (let i = 0; i < 9; i += 1) {
-      context.beginPath();
-      context.arc(cx, cy, radius + i * 14, 0, Math.PI * 2);
-      context.stroke();
-    }
-    context.fillStyle = "#0f172a";
-    context.font = "900 18px system-ui, sans-serif";
-    context.textAlign = "center";
-    context.fillText("Awaiting model output", cx, cy - 4);
-    context.fillStyle = "#475569";
-    context.font = "700 13px system-ui, sans-serif";
-    context.fillText("Upload an image and call the worker", cx, cy + 24);
-    context.restore();
-  }
-
-  function projectPoint(x, y, z, rotation) {
-    const sinY = Math.sin(rotation);
-    const cosY = Math.cos(rotation);
-    const tilt = -0.72;
-    const sinX = Math.sin(tilt);
-    const cosX = Math.cos(tilt);
-    const rx = x * cosY - y * sinY;
-    const rz = x * sinY + y * cosY;
-    const ry = z * cosX - rz * sinX;
-    const rz2 = z * sinX + rz * cosX;
-    const scale = 620 / (620 + rz2);
-    return { x: viewWidth / 2 + rx * scale, y: viewHeight / 2 + ry * scale + 20 };
-  }
-
-  function drawWorkerPreview(width, height) {
-    if (!workerPreviewImage || !workerPreviewImage.complete) {
-      drawWaiting(width, height);
-      return;
-    }
-    const padding = 22;
-    const scale = Math.min((width - padding * 2) / workerPreviewImage.naturalWidth, (height - padding * 2) / workerPreviewImage.naturalHeight);
-    const imageWidth = workerPreviewImage.naturalWidth * scale;
-    const imageHeight = workerPreviewImage.naturalHeight * scale;
-    const x = (width - imageWidth) / 2;
-    const y = (height - imageHeight) / 2;
-    context.drawImage(workerPreviewImage, x, y, imageWidth, imageHeight);
-  }
-
-  function drawModel() {
-    const { width, height } = fitCanvas(canvas);
-    viewWidth = width;
-    viewHeight = height;
-    context.clearRect(0, 0, width, height);
-    context.fillStyle = "#f8fafc";
-    context.fillRect(0, 0, width, height);
-    context.strokeStyle = "rgba(51, 65, 85, .12)";
-    context.lineWidth = 2;
-    for (let x = -2; x < width; x += 64) {
-      context.beginPath();
-      context.moveTo(x, 0);
-      context.lineTo(x, height);
-      context.stroke();
-    }
-    for (let y = -2; y < height; y += 64) {
-      context.beginPath();
-      context.moveTo(0, y);
-      context.lineTo(width, y);
-      context.stroke();
-    }
-    if (previewState === "worker") drawWorkerPreview(width, height);
-    else drawWaiting(width, height);
-    if (rotating) angle += 0.008;
-    requestAnimationFrame(drawModel);
-  }
-
-  function hideGlbPreview() {
-    refs.viewerShell.classList.remove("has-glb");
-    if (modelViewer) modelViewer.hide();
-    else refs.glbViewer.hidden = true;
-  }
-
-  function resolveWorkerAssetUrl(url, endpoint) {
-    if (!url) return "";
-    try {
-      return new URL(url, endpoint).href;
-    } catch {
-      return url;
-    }
   }
 
   async function ensureModelViewer() {
@@ -538,193 +436,19 @@ function initCreatePage() {
     return modelViewerPromise;
   }
 
-  function textureLabel(status) {
-    if (status === "baked") return "Baked atlas";
-    if (status === "vertex_baked") return "Baked from vertex colors";
-    if (status === "failed") return "Vertex color fallback";
-    if (status === "not_requested") return "Skipped";
-    return "Vertex colors";
-  }
-
-  async function setGeneratedPreview(modelUrl, previewUrl) {
-    if (modelUrl) {
-      try {
-        refs.viewerShell.classList.add("has-glb");
-        refs.glbViewer.hidden = false;
-        const viewer = await ensureModelViewer();
-        await viewer.load(modelUrl);
-        previewState = "glb";
-        glbPreviewed = true;
-        return;
-      } catch (error) {
-        refs.viewerShell.classList.remove("has-glb");
-        refs.viewerBadge.textContent = "Preview image fallback";
-      }
+  async function setGeneratedPreview(modelUrl) {
+    revealOutput();
+    if (!modelUrl) {
+      refs.viewerBadge.textContent = "Preview unavailable";
+      return;
     }
-    hideGlbPreview();
-    setWorkerPreview(previewUrl);
-  }
-
-  function setWorkerPreview(url) {
-    if (!url) return;
-    workerPreviewImage = new Image();
-    workerPreviewImage.crossOrigin = "anonymous";
-    workerPreviewImage.onload = () => {
-      previewState = "worker";
-    };
-    workerPreviewImage.src = url;
-  }
-
-  function addModelLinkGroup(title, items) {
-    const filtered = [];
-    const seen = new Set();
-    items.forEach(([label, url]) => {
-      if (!url || seen.has(url)) return;
-      seen.add(url);
-      filtered.push([label, url]);
-    });
-    if (!filtered.length) return;
-
-    const group = document.createElement("div");
-    group.className = "model-link-group";
-    const heading = document.createElement("span");
-    heading.textContent = title;
-    const list = document.createElement("div");
-    list.className = "model-link-list";
-    filtered.forEach(([label, url]) => {
-      const link = document.createElement("a");
-      link.href = url;
-      link.textContent = label;
-      link.target = "_blank";
-      link.rel = "noreferrer";
-      list.appendChild(link);
-    });
-    group.append(heading, list);
-    refs.modelLinks.appendChild(group);
-  }
-
-  function preflightEndpoint(endpoint) {
+    refs.viewerBadge.textContent = "Loading model…";
     try {
-      const url = new URL(endpoint);
-      url.pathname = url.pathname.replace(/\/generate$/, "/preflight");
-      return url.href;
+      const viewer = await ensureModelViewer();
+      await viewer.load(modelUrl);
+      glbPreviewed = true;
     } catch {
-      return endpoint.replace(/\/generate$/, "/preflight");
-    }
-  }
-
-  function renderPreflight(preflight) {
-    if (!refs.preflightPanel || !preflight) return;
-    refs.preflightPanel.hidden = false;
-    refs.preflightPanel.className = `preflight-panel is-${preflight.status}`;
-    const statusText = preflight.status === "pass" ? "Ready" : preflight.status === "warn" ? "Usable with warnings" : "Needs a better image";
-    const imageText = preflight.image ? `${preflight.image.width} x ${preflight.image.height}px` : "Image checked";
-    const issues = preflight.issues || [];
-    refs.preflightPanel.innerHTML = "";
-    const head = document.createElement("div");
-    head.className = "preflight-head";
-    head.innerHTML = `<span>Input preflight</span><strong>${statusText}</strong><em>${preflight.score}/100 · ${imageText}</em>`;
-    refs.preflightPanel.appendChild(head);
-    if (issues.length) {
-      const list = document.createElement("ul");
-      issues.slice(0, 4).forEach((issue) => {
-        const item = document.createElement("li");
-        item.dataset.level = issue.level;
-        item.innerHTML = `<strong>${issue.title}</strong><span>${issue.detail}</span>`;
-        list.appendChild(item);
-      });
-      refs.preflightPanel.appendChild(list);
-    }
-  }
-
-  async function checkPreflight(endpoint, file, cutout) {
-    const form = new FormData();
-    form.append("image", file);
-    form.append("cutout", cutout);
-    const response = await fetch(preflightEndpoint(endpoint), { method: "POST", body: form });
-    if (!response.ok) return null;
-    return response.json();
-  }
-
-  async function runWorkerGeneration() {
-    if (!currentImageFile) {
-      refs.requestStatus.textContent = "Upload image";
-      refs.modelLinks.textContent = "Upload a JPG or PNG first.";
-      return;
-    }
-    const endpoint = refs.workerUrlInput.value.trim();
-    if (!endpoint) {
-      refs.requestStatus.textContent = "No worker";
-      refs.modelLinks.textContent = "Add a local or external worker URL.";
-      return;
-    }
-    const form = new FormData();
-    form.append("image", currentImageFile);
-    form.append("resolution", refs.resolutionSelect.value);
-    form.append("cutout", refs.cutoutSelect.value);
-    refs.requestStatus.textContent = "Checking input";
-    refs.viewerBadge.textContent = "Preflight";
-    if (refs.engineStatus) refs.engineStatus.textContent = "Checking image";
-    if (refs.meshStats) refs.meshStats.textContent = `${refs.resolutionSelect.value} mesh`;
-    if (refs.printabilityStatus) refs.printabilityStatus.textContent = "Pending";
-    if (refs.textureStatus) refs.textureStatus.textContent = "Skipped";
-    refs.modelLinks.textContent = "Checking image before generation...";
-    refs.runWorkerButton.disabled = true;
-    hideGlbPreview();
-    try {
-      const preflight = await checkPreflight(endpoint, currentImageFile, refs.cutoutSelect.value);
-      renderPreflight(preflight);
-      if (preflight?.status === "fail") {
-        refs.requestStatus.textContent = "Input blocked";
-        refs.viewerBadge.textContent = "Needs better input";
-        if (refs.engineStatus) refs.engineStatus.textContent = "Preflight failed";
-        if (refs.printabilityStatus) refs.printabilityStatus.textContent = "Not generated";
-        refs.modelLinks.textContent = "Use a clearer image before running model generation.";
-        return;
-      }
-      refs.requestStatus.textContent = "Running";
-      refs.viewerBadge.textContent = "Worker queued";
-      if (refs.engineStatus) refs.engineStatus.textContent = "Calling worker";
-      refs.modelLinks.textContent = "Sending image to worker...";
-      const response = await fetch(endpoint, { method: "POST", body: form });
-      if (!response.ok) throw new Error(`Worker returned ${response.status}`);
-      const result = await response.json();
-      const urls = {
-        glb: resolveWorkerAssetUrl(result.glb_url || result.model_url, endpoint),
-        stl: resolveWorkerAssetUrl(result.print_ready_stl_url || result.stl_url, endpoint),
-        preview: resolveWorkerAssetUrl(result.preview_url, endpoint)
-      };
-      currentStlUrl = urls.stl || null;
-      currentUploadedFile = null; // worker output takes precedence over any uploaded file
-      refs.requestStatus.textContent = "Generated";
-      refs.viewerBadge.textContent = "Worker output ready";
-      if (refs.engineStatus) refs.engineStatus.textContent = result.engine || "Compute worker";
-      if (refs.meshStats) refs.meshStats.textContent = result.mesh_stats || "Model ready";
-      if (refs.printabilityStatus) refs.printabilityStatus.textContent = result.printability || "Needs slicer check";
-      if (refs.textureStatus) refs.textureStatus.textContent = textureLabel(result.texture_status);
-      refs.orderStatus.textContent = "Model generated";
-      refs.orderName.textContent = "AI generated model";
-      refs.modelLinks.innerHTML = "";
-      await setGeneratedPreview(urls.glb, urls.preview);
-      addModelLinkGroup("Print file", [
-        ["Print-ready STL", urls.stl]
-      ]);
-      if (result.enhanced_cleanup?.status === "failed") {
-        const note = document.createElement("p");
-        note.className = "small-note";
-        note.textContent = `Geometry cleanup fallback: ${result.enhanced_cleanup.error}`;
-        refs.modelLinks.appendChild(note);
-      }
-    } catch (error) {
-      refs.requestStatus.textContent = "Worker offline";
-      refs.viewerBadge.textContent = "No worker output";
-      if (refs.engineStatus) refs.engineStatus.textContent = "Worker unavailable";
-      if (refs.meshStats) refs.meshStats.textContent = "No model";
-      if (refs.printabilityStatus) refs.printabilityStatus.textContent = "Not checked";
-      if (refs.textureStatus) refs.textureStatus.textContent = "Not checked";
-      refs.modelLinks.textContent = `Worker failed: ${error.message}. Start the worker or point this to external compute.`;
-    } finally {
-      refs.runWorkerButton.disabled = false;
+      refs.viewerBadge.textContent = "Preview unavailable";
     }
   }
 
@@ -784,7 +508,6 @@ function initCreatePage() {
       showToast("Drop a walk-around video first.");
       return;
     }
-    const tier = refs.videoTierSelect?.value || "preview";
     refs.runVideoButton.disabled = true;
     if (refs.videoProgress) refs.videoProgress.hidden = false;
     setVideoProgress(refs.videoProgressFill, 0);
@@ -794,7 +517,7 @@ function initCreatePage() {
     try {
       const uploadResult = await uploadVideoToWorker(currentVideoFile);
       if (refs.videoProgressLabel) refs.videoProgressLabel.textContent = "Starting reconstruction…";
-      await startVideoJob(uploadResult, tier);
+      await startVideoJob(uploadResult, VIDEO_TIER);
 
       const { data: { user } } = (await window.db?._client?.auth.getUser()) || { data: {} };
       const email = user?.email || "your account email";
@@ -842,7 +565,7 @@ function initCreatePage() {
     refs.orderStatus.textContent = "Model generated";
     refs.orderName.textContent = "Video reconstruction";
 
-    await setGeneratedPreview(job.glb_path, null);
+    await setGeneratedPreview(job.glb_path);
     if (refs.videoModelLinks) refs.videoModelLinks.textContent = "Model loaded from your finished reconstruction — preview above.";
   }
 
@@ -854,32 +577,17 @@ function initCreatePage() {
     if (!refs.fileInput.files.length) return;
     const file = refs.fileInput.files[0];
     refs.fileName.textContent = file.name;
+    currentStlUrl = null;
+    currentUploadedFile = null;
+    glbPreviewed = false;
 
     if (currentMode === "video") {
       currentVideoFile = file;
-      currentStlUrl = null;
-      currentUploadedFile = null;
-      glbPreviewed = false;
-      hideGlbPreview();
-      previewState = "waiting";
       refs.requestStatus.textContent = "Video ready";
-      refs.viewerBadge.textContent = "Ready for worker";
       if (refs.videoModelLinks) refs.videoModelLinks.textContent = "Video loaded. Click \"Start reconstruction\" to run the worker.";
-    } else if (currentMode === "photo" || file.type.startsWith("image/")) {
-      currentImageFile = file;
-      currentStlUrl = null;       // new photo resets any previous worker output
-      currentUploadedFile = null;
-      glbPreviewed = false;
-      hideGlbPreview();
-      previewState = "waiting";
-      refs.requestStatus.textContent = "Photo ready";
-      refs.viewerBadge.textContent = "Ready for worker";
-      if (refs.textureStatus) refs.textureStatus.textContent = "Waiting";
-      refs.modelLinks.textContent = "Image loaded. Generate with the local worker or external compute.";
     } else {
       // Model file uploaded in model mode — load GLB in viewer, show badge for other formats
       currentUploadedFile = file;
-      currentStlUrl = null;
       refs.requestStatus.textContent = "Uploaded";
       refs.orderStatus.textContent = "Model uploaded";
       refs.orderName.textContent = "Uploaded model print";
@@ -889,23 +597,15 @@ function initCreatePage() {
       if (refs.textureStatus) refs.textureStatus.textContent = "Unknown";
 
       if (file.name.toLowerCase().endsWith(".glb")) {
-        const objectUrl = URL.createObjectURL(file);
-        refs.viewerShell.classList.add("has-glb");
-        refs.glbViewer.hidden = false;
-        refs.viewerBadge.textContent = "Loading model…";
-        ensureModelViewer().then((viewer) => {
-          viewer.load(objectUrl).catch(() => {
-            refs.viewerShell.classList.remove("has-glb");
-            refs.viewerBadge.textContent = "Preview unavailable";
-          });
-        });
+        setGeneratedPreview(URL.createObjectURL(file));
       } else {
+        revealOutput();
         refs.viewerBadge.textContent = "Model uploaded — GLB preview only";
       }
     }
   });
 
-  [refs.sizeRange, refs.quantityRange].forEach((input) => input?.addEventListener("input", updateQuote));
+  refs.quantityRange.addEventListener("input", updateQuote);
   refs.cleanupSelect?.addEventListener("change", updateQuote);
   refs.regionSelect?.addEventListener("change", updateQuote);
 
@@ -916,19 +616,7 @@ function initCreatePage() {
     updateQuote();
   }));
 
-  $$(".preset-button").forEach((button) => button.addEventListener("click", () => {
-    $$(".preset-button").forEach((item) => item.classList.remove("is-selected"));
-    button.classList.add("is-selected");
-    refs.workerUrlInput.value = button.dataset.workerUrl;
-  }));
-
-  refs.runWorkerButton.addEventListener("click", runWorkerGeneration);
   refs.runVideoButton?.addEventListener("click", runVideoWorkerGeneration);
-
-  refs.rotateToggle.addEventListener("click", () => {
-    rotating = !rotating;
-    refs.rotateToggle.textContent = rotating ? "Pause preview" : "Resume preview";
-  });
 
   refs.approveButton.addEventListener("click", () => {
     refs.orderStatus.textContent = "Model approved";
@@ -981,7 +669,7 @@ function initCreatePage() {
   }
 
   refs.checkoutButton.addEventListener("click", () => {
-    if ((currentMode === "photo" || currentMode === "video") && !glbPreviewed) {
+    if (currentMode === "video" && !glbPreviewed) {
       showToast("Generate and preview your 3D model before routing to makers.");
       return;
     }
@@ -996,10 +684,8 @@ function initCreatePage() {
 
     const brief    = refs.ideaText.value.trim();
     if (!brief && !hasModel) { showToast("Please describe your commission or upload a model."); return; }
-    const size     = Number(refs.sizeRange.value);
     const qty      = Number(refs.quantityRange.value);
     const matLabel = { PLA: "PLA", Resin: "Resin", NylonFDM: "Nylon" }[selectedMaterial] || "PLA";
-    const complexity = size > 9 ? "complex" : size > 6 ? "moderate" : "simple";
     const budget   = parseInt(refs.quoteTotal.textContent, 10) || null;
     const id       = "pb-u-" + Date.now().toString(36);
 
@@ -1017,14 +703,14 @@ function initCreatePage() {
       price_min:    budget ? Math.round(budget * 0.85) : null,
       price_max:    budget ? Math.round(budget * 1.15) : null,
       bids:         0,
-      timeline_days: size > 8 ? 10 : size > 5 ? 6 : 4,
+      timeline_days: 6,
       materials:    [matLabel],
-      complexity,
+      complexity:   "moderate",
       region:       "North America",
       created_at:   new Date().toISOString(),
       mesh_stats:   hasModel ? meshText : null,
       printability: refs.printabilityStatus?.textContent || "Pending",
-      large:        size > 9,
+      large:        false,
     };
 
     const doRoute = async () => {
@@ -1071,7 +757,6 @@ function initCreatePage() {
   });
 
   updateQuote();
-  requestAnimationFrame(drawModel);
   loadVideoJobFromQuery();
 }
 

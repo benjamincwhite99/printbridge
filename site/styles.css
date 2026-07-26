@@ -739,13 +739,6 @@ input[type="range"] {
   aspect-ratio: 1.34;
 }
 
-#model-canvas {
-  display: block;
-  width: 100%;
-  height: 100%;
-  min-height: inherit;
-  aspect-ratio: 1.34;
-}
 
 .glb-viewer {
   position: relative;
@@ -773,9 +766,6 @@ input[type="range"] {
   min-height: inherit;
 }
 
-.viewer-shell.has-glb #model-canvas {
-  display: none;
-}
 
 .viewer-help {
   position: absolute;
@@ -832,41 +822,11 @@ input[type="range"] {
   padding-top: 0.9rem;
 }
 
-.compute-presets {
-  margin: 0.75rem 0;
-}
 
-.compute-options {
-  display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: 0.8rem;
-  margin: 0.8rem 0 1rem;
-}
 
-.preflight-panel {
-  display: grid;
-  gap: 0.65rem;
-  margin: 0 0 1rem;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-sm);
-  padding: 0.78rem;
-  background: var(--color-surface-2);
-}
 
-.preflight-panel.is-pass {
-  border-color: color-mix(in oklch, var(--color-accent) 36%, var(--color-border));
-  background: var(--color-accent-soft);
-}
 
-.preflight-panel.is-warn {
-  border-color: #fdba74;
-  background: var(--color-orange-soft);
-}
 
-.preflight-panel.is-fail {
-  border-color: color-mix(in oklch, var(--color-destructive) 42%, var(--color-border));
-  background: #fee2e2;
-}
 
 .video-progress {
   margin: 0.9rem 0;
@@ -886,49 +846,12 @@ input[type="range"] {
   transition: width 0.3s ease;
 }
 
-.preflight-head {
-  display: grid;
-  gap: 0.12rem;
-}
 
-.preflight-head span,
-.preflight-head em {
-  color: var(--color-muted);
-  font-size: 0.76rem;
-  font-style: normal;
-  font-weight: 800;
-}
 
-.preflight-head strong {
-  color: var(--color-foreground);
-  font-size: 0.95rem;
-}
 
-.preflight-panel ul {
-  display: grid;
-  gap: 0.45rem;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
 
-.preflight-panel li {
-  display: grid;
-  gap: 0.08rem;
-  border-top: 1px solid color-mix(in oklch, var(--color-border) 72%, transparent);
-  padding-top: 0.45rem;
-}
 
-.preflight-panel li strong {
-  color: var(--color-foreground);
-  font-size: 0.84rem;
-}
 
-.preflight-panel li span {
-  color: var(--color-muted);
-  font-size: 0.82rem;
-  line-height: 1.35;
-}
 
 .model-links {
   display: grid;

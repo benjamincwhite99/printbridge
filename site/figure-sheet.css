@@ -1289,7 +1289,12 @@
   gap: var(--d2);
   padding-block: var(--d4);
 }
-@media (min-width: 960px) { .fs .studio-layout { grid-template-columns: 0.9fr 1.2fr 0.9fr; align-items: start; } }
+@media (min-width: 960px) {
+  .fs .studio-layout { grid-template-columns: 0.9fr 1.2fr 0.9fr; align-items: start; }
+  /* No model yet → the output panel is not in the flow, so close the gap. */
+  .fs .studio-layout:not(.has-output) { grid-template-columns: 1fr 1fr; }
+}
+.fs .model-panel[hidden] { display: none; }
 .fs .control-panel,
 .fs .model-panel,
 .fs .quote-panel { padding: var(--d3); display: flex; flex-direction: column; }
@@ -1383,23 +1388,6 @@
 .fs .generator-strip strong { font-family: var(--spec); font-size: var(--t-callout); color: var(--ink); }
 
 .fs .worker-panel { margin-top: var(--d2); padding-top: var(--d2); border-top: var(--hair) solid var(--rule); }
-.fs .compute-presets { display: flex; gap: var(--d1); margin: var(--d1) 0; }
-.fs .preset-button {
-  font-family: var(--letter);
-  font-weight: var(--w-letter);
-  font-size: var(--t-letter);
-  letter-spacing: var(--tr-letter);
-  text-transform: uppercase;
-  padding: var(--d1) var(--d2);
-  color: var(--ink-muted);
-  background: var(--sheet);
-  border: var(--hair) solid var(--rule-strong);
-  border-radius: var(--radius);
-  cursor: pointer;
-}
-.fs .preset-button.is-selected { color: #fff; background: var(--blueline); border-color: var(--blueline); }
-.fs .compute-options { display: grid; grid-template-columns: 1fr 1fr; gap: var(--d1); }
-.fs .preflight-panel { margin-top: var(--d1); padding: var(--d1); border: var(--hair) solid var(--rule); background: var(--sheet-2); font-size: var(--t-callout); }
 .fs .worker-actions { margin-top: var(--d2); }
 .fs .model-links { margin-top: var(--d1); display: flex; flex-wrap: wrap; gap: var(--d1); }
 .fs .video-progress { margin-top: var(--d2); }
@@ -1989,7 +1977,6 @@
 .fs .mk-check                 { padding: 0; }   /* the bordered <span> is the chip */
 .fs .mk-fieldset              { gap: var(--d2); }
 .fs .q-selects                { margin-bottom: var(--d2); gap: var(--d1); }
-.fs .compute-options          { margin-top: var(--d2); }
 .fs .worker-actions           { gap: var(--d2); }
 .fs .upload-zone small        { margin-top: var(--d1); }
 .fs .upload-glyph             { margin-bottom: var(--d2); }
@@ -2140,7 +2127,6 @@
    to out-rank what is inside them. One module against a third. */
 .fs .range-grid    { gap: var(--d3); }
 .fs .calc-field    { margin-bottom: var(--d3); }
-.fs .compute-options { margin-top: var(--d3); }
 
 /* The estimator's two panels overran the sheet by 17px on a 390px screen: a
    grid item's automatic minimum size is its content, so the selects inside
