@@ -1411,6 +1411,32 @@
   .fs .video-progress-fill { transition: none; }
 }
 
+/* Same numeral-tab grammar as .fs-steps, stacked one-up: the aside is a rail,
+   not a hero, so it never gets wide enough to earn a grid. */
+.fs .route-steps { list-style: none; margin: 0 0 var(--d3); padding: 0; border-top: var(--hair) solid var(--rule); }
+.fs .route-steps li {
+  display: flex;
+  align-items: center;
+  gap: var(--d2);
+  padding: var(--d1) 0;
+  border-bottom: var(--hair) solid var(--rule);
+  font-family: var(--spec);
+  font-size: var(--t-small);
+  color: var(--ink-muted);
+}
+.fs .route-steps strong {
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  width: 1.6rem;
+  height: 1.6rem;
+  background: var(--blueline);
+  color: #fff;
+  font-family: var(--letter);
+  font-weight: var(--w-display);
+  font-size: var(--t-callout);
+}
+
 .fs .quote-total { font-family: var(--letter); font-weight: var(--w-display); font-size: var(--t-h2-sm); color: var(--ink); line-height: 1; }
 .fs .quote-panel .signal-label { margin-top: var(--d1); }
 .fs .calc-rows { display: flex; flex-direction: column; margin: var(--d2) 0; border-top: var(--hair) solid var(--rule); }
