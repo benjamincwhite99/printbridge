@@ -320,8 +320,21 @@ Brand assets: `/Users/benjaminwhite/Desktop/fotoscraft-logo/` (full brand kit �
 - Vercel root directory: `site`
 - Auto-deploys on every push to `main`
 - **Note:** `fotoscraft.com` 308-redirects to `www.fotoscraft.com` — always test on www
-- **Latest commit:** `cbc0bea` — Redesign FAQ page: tighter hero, document layout, faq-body gap system
+- **Latest commit:** `7a053b2` — Swap the live site to the figure sheet (2026-07-25)
+- **The site you will find in `site/` is not the site described elsewhere in this
+  file.** On 2026-07-25 the figure-sheet redesign (patent-draftsmanship world:
+  ink line on cool sheet stock, blueline `#1d4ed8`, Barlow Semi Condensed
+  lettering, FIG. numbering) replaced the emerald/slate site wholesale. It was
+  developed in a `site option 2/` folder, which was then `git mv`'d onto `site/`
+  because Vercel's root directory is `site/` and nothing else ships. That folder
+  is gone; the emerald site exists only in history before `7a053b2`.
+  `styles.css` is the retired sheet, still loaded and still overridden by
+  `figure-sheet.css` — see `site/DESIGN.md`.
 - **Previous notable commits:**
+  - `bed3e60` — Header cut from 72px to 52px, driven by `--bar`; anything
+    clearing the bar reads that token now, so don't reintroduce hardcoded
+    sticky offsets
+  - `26c9d31` — Migrate all pages to the figure-sheet redesign
   - `cfb9de2` — FAQ page, PostHog analytics, preview gate, share card, FAQ links across site
   - `a6baba5` — Rename webhook secret env var to DB_WEBHOOK_SECRET
   - `57db1d1` — Fix API security gaps and dead notify-bid-accepted function
@@ -644,7 +657,9 @@ Current state (as of 2026-06-23):
 - Preview-before-pay gate active on photo tab (glbPreviewed flag)
 - Share card on completed orders (copy link + Post on X)
 - FAQ page live at /faq.html (16 Q&As, FAQPage JSON-LD schema, in sitemap, linked from all footers)
-- Latest commits: cbc0bea (FAQ redesign), cfb9de2 (analytics/gate/share/FAQ)
+- Figure-sheet redesign LIVE on all pages since 2026-07-25 (`7a053b2`) — `site/`
+  is now the redesign, not the emerald site this file's older sections describe
+- Latest commits: 7a053b2 (live swap), bed3e60 (52px header), cbc0bea (FAQ redesign)
 
 Two remaining USER actions (not code changes) before payments work end-to-end:
 1. Register Stripe webhook at Stripe Dashboard:
