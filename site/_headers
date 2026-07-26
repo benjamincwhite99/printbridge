@@ -10,10 +10,15 @@
 #   *.i.posthog.com              analytics (script from us-assets, API to us)
 #   upzezsbapkcdpaezrmox         Supabase REST/auth/storage
 #   static.cloudflareinsights.com  Cloudflare Web Analytics beacon — injected by
-#     Pages itself, so it does not appear anywhere in the markup. The first
-#     version of this file omitted it and silently broke Web Analytics:
-#     encodedBodySize 0 on the beacon while jsdelivr showed 53023. Verified in
-#     a real browser, not inferred from HTTP status.
+#     Pages itself, so it appears nowhere in the markup and grepping the source
+#     for origins (how this list was first built) cannot find it. Omitting it
+#     blocked the beacon, since an explicit script-src does not fall back to
+#     default-src.
+#
+# Testing CSP: resource-timing is NOT a reliable signal. encodedBodySize is 0
+# for any cross-origin resource without Timing-Allow-Origin — PostHog reports 0
+# while working fine. To actually test, listen for `securitypolicyviolation`
+# and inject a probe script, with a known-bad origin as the control.
 # Stripe is deliberately absent: checkout is a top-level redirect to
 # checkout.stripe.com, not an embedded Stripe.js iframe.
 #
