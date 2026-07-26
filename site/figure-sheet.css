@@ -1047,6 +1047,10 @@
   outline-offset: 1px;
   border-color: var(--blueline);
 }
+/* The range track already gets its own focus ring on the thumb (below); the
+   box this rule would draw around the full-width track reads as a stray blue
+   rectangle, not a focus state. */
+.fs input[type="range"]:focus { outline: none; border-color: transparent; }
 .fs input[type="range"] { width: 100%; accent-color: var(--blueline); }
 .fs input[type="checkbox"], .fs input[type="radio"] { accent-color: var(--blueline); width: auto; min-height: 0; }
 
