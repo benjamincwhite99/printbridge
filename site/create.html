@@ -65,8 +65,10 @@
           <label class="field-label field-label-strong" for="idea-text">What is it</label>
           <textarea id="idea-text" rows="6" required placeholder="A 6-inch figure of my dog, smooth matte finish, on a stable display base."></textarea>
 
-          <div class="range-grid">
-            <label><span>Quantity</span><input id="quantity-range" type="range" min="1" max="8" value="1"><strong><input id="quantity-value" class="qty-input" type="number" min="1" value="1"> item</strong></label>
+          <label class="field-label" for="quantity-range">Quantity</label>
+          <div class="qty-row">
+            <input id="quantity-range" type="range" min="1" max="8" value="1">
+            <input id="quantity-value" class="qty-input" type="number" min="1" value="1" aria-label="Quantity">
           </div>
 
           <div class="worker-panel" id="video-worker-panel">
