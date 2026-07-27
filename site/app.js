@@ -1,22 +1,56 @@
 // ponytail: single injection point — covers all pages since app.js loads everywhere
 (function () {
-  const s = document.createElement("script");
-  s.src = "https://us-assets.i.posthog.com/static/array.js";
-  s.async = true;
-  s.onload = () => {
-    window.posthog?.init("phc_ApHrXMm8qLz9dyWobCpX9vCqwLLoSHYyUJYUcttkVKgd", {
-      api_host: "https://us.i.posthog.com",
-      capture_pageview: true,
-      // Each of these lazy-loads its own bundle on init: surveys.js 95KB,
-      // dead-clicks 17KB, web-vitals 7KB — 119KB on every page including 404,
-      // for three features nothing here uses. Pageviews and the explicit
-      // capture() calls are the whole analytics surface.
-      disable_surveys: true,
-      capture_dead_clicks: false,
-      capture_performance: false,
+  const CONSENT_KEY = "fc_analytics_consent";
+
+  function loadPosthog() {
+    const s = document.createElement("script");
+    s.src = "https://us-assets.i.posthog.com/static/array.js";
+    s.async = true;
+    s.onload = () => {
+      window.posthog?.init("phc_ApHrXMm8qLz9dyWobCpX9vCqwLLoSHYyUJYUcttkVKgd", {
+        api_host: "https://us.i.posthog.com",
+        capture_pageview: true,
+        // Each of these lazy-loads its own bundle on init: surveys.js 95KB,
+        // dead-clicks 17KB, web-vitals 7KB — 119KB on every page including 404,
+        // for three features nothing here uses. Pageviews and the explicit
+        // capture() calls are the whole analytics surface.
+        disable_surveys: true,
+        capture_dead_clicks: false,
+        capture_performance: false,
+      });
+    };
+    document.head.appendChild(s);
+  }
+
+  // Consent gate: PostHog only loads after an explicit Accept, and the choice
+  // (either way) is remembered so the banner shows at most once per visitor.
+  function showConsentBanner() {
+    const banner = document.createElement("div");
+    banner.className = "consent-banner";
+    banner.setAttribute("role", "region");
+    banner.setAttribute("aria-label", "Analytics consent");
+    banner.innerHTML = `
+      <p>We use analytics to understand how FotosCraft is used. See our <a href="privacy.html">Privacy Policy</a>.</p>
+      <div class="consent-actions">
+        <button type="button" class="consent-btn" data-consent="decline">Decline</button>
+        <button type="button" class="consent-btn consent-btn--primary" data-consent="accept">Accept</button>
+      </div>
+    `;
+    document.body.appendChild(banner);
+    requestAnimationFrame(() => banner.classList.add("is-visible"));
+    banner.addEventListener("click", (e) => {
+      const choice = e.target.closest("[data-consent]")?.dataset.consent;
+      if (!choice) return;
+      localStorage.setItem(CONSENT_KEY, choice);
+      banner.classList.remove("is-visible");
+      setTimeout(() => banner.remove(), 250);
+      if (choice === "accept") loadPosthog();
     });
-  };
-  document.head.appendChild(s);
+  }
+
+  const consent = localStorage.getItem(CONSENT_KEY);
+  if (consent === "accept") loadPosthog();
+  else if (consent !== "decline") showConsentBanner();
 })();
 
 const page = document.body.dataset.page;

@@ -1958,9 +1958,14 @@
 .fs .page-hero > *,
 .fs .create-hero > * { margin-inline: 0; }
 
-/* The maker registration form keeps a form's measure, but sits on the border
-   under its heading instead of floating centred in the field. */
-.fs .maker-form { max-width: 760px; }
+/* Makers is the one page that centers instead of registering to the border,
+   by request. Its hero and registration form float in the field; the matched
+   -jobs grid that replaces the form after submit keeps the full field width,
+   since a card grid earns the space a form doesn't. */
+.fs .maker-hero { text-align: center; }
+.fs .maker-hero > * { margin-inline: auto; }
+.fs .onboard-header { max-width: 760px; margin-inline: auto; text-align: center; }
+.fs .maker-form { max-width: 760px; margin-inline: auto; }
 
 /* Title block, top and bottom.
 
@@ -2193,3 +2198,13 @@
   .fs .calc-inputs,
   .fs .calc-breakdown { padding: var(--d2); }
 }
+
+/* ── Legal pages (privacy, terms) ─────────────────────────────────────────── */
+.fs .legal-doc { max-width: 760px; margin-inline: auto; padding-bottom: var(--d5); }
+.fs .legal-doc .fs-lead { max-width: none; color: var(--ink-muted); margin-bottom: var(--d4); }
+.fs .legal-body h2 { font-size: var(--t-h3); margin: var(--d4) 0 var(--d2); }
+.fs .legal-body h2:first-child { margin-top: 0; }
+.fs .legal-body p { max-width: none; }
+.fs .legal-body ul { margin: 0 0 var(--d2); padding-left: 1.2em; color: var(--ink-muted); line-height: var(--lh-spec); }
+.fs .legal-body li { margin-bottom: var(--d1); max-width: 66ch; }
+.fs .legal-body li:last-child { margin-bottom: 0; }
