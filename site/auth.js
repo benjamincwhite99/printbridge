@@ -160,6 +160,26 @@ const auth = (() => {
       const password = document.getElementById("auth-password").value;
       const btn      = document.getElementById("auth-submit");
       _clearMessages();
+
+      // The form is `novalidate` so the errors render in #auth-error rather
+      // than in browser bubbles — which also means the `required`, `type=email`
+      // and `minlength="8"` attributes below never fire. They read like a
+      // password policy and enforced nothing: a 6-character password was
+      // accepted in production. Checked here instead, and only for signup —
+      // sign-in must keep working for accounts created before this.
+      //
+      // This is UX, NOT the control. /auth/v1/signup is callable directly, so
+      // the real minimum is the one in the Supabase dashboard
+      // (Authentication → Policies). verify-security.sh #26 asserts that one.
+      if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) {
+        _showError("Enter a valid email address.");
+        return;
+      }
+      if (activeTab === "signup" && password.length < 8) {
+        _showError("Password must be at least 8 characters.");
+        return;
+      }
+
       btn.disabled = true;
       btn.textContent = activeTab === "signin" ? "Signing in…" : "Creating account…";
 

@@ -19,6 +19,12 @@
 #
 # #21 #22 (fourth audit, migration 013) ride on #12's probe row and create
 # nothing of their own — both assert a write is REFUSED.
+#
+# #23 #24 #25 (fifth audit, migration 014) also create nothing: #23 reads back
+# #12's row and PATCHes it, #24's write is refused by a CHECK, #25 PATCHes the
+# profile row #15 already made. #26 is anon-only and needs no account at all.
+#
+# #24 MUST STAY AHEAD OF #15 and #25 behind it — see the note on #24.
 
 set -uo pipefail
 cd "$(dirname "$0")"
@@ -212,6 +218,31 @@ for f in "DESIGN.md" "ANIMATION-SYSTEM.md" "FotosCraft%20Home%20(standalone).htm
 done
 [ "$docs_leak" = 0 ] && ok "internal docs are not reachable from the deploy root"
 
+echo
+echo "#26 the signup password minimum must be at least 8"
+# auth.js's form is `novalidate`, which means its own `minlength="8"` and
+# `required` never fired — the modal advertised a policy it did not enforce, and
+# `abc123` created a live auto-confirmed session in production on 2026-07-27.
+# The client check added alongside this is UX only: /auth/v1/signup is callable
+# directly, so the real minimum is the one in the Supabase dashboard
+# (Authentication → Policies). THIS IS THE ONLY FINDING IN THE FIFTH AUDIT THAT
+# NO MIGRATION CAN FIX — GoTrue owns it, not SQL.
+#
+# Probes with a 1-character password on purpose: GoTrue names the configured
+# minimum in the rejection, so this reads the real setting without ever creating
+# an account. Never raise it to a password that might be accepted.
+minmsg=$(curl -s -X POST "$URL/auth/v1/signup" -H "apikey: $KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"email":"sec-probe-pwpolicy@fotoscraft-test.invalid","password":"a"}')
+minlen=$(echo "$minmsg" | grep -oE 'at least [0-9]+' | grep -oE '[0-9]+')
+if [ -z "$minlen" ]; then
+  bad "could not read the password policy from GoTrue: $(echo "$minmsg" | head -c 160)"
+elif [ "$minlen" -lt 8 ]; then
+  bad "minimum password length is $minlen — raise it to 8+ in Supabase → Authentication → Policies (and enable leaked-password protection)"
+else
+  ok "server-side password minimum is $minlen"
+fi
+
 # ── Authenticated probes (2026-07-26 second audit) ───────────────────────────
 # These need a real account: the exploits all required auth.uid() to be set.
 #   FC_TEST_EMAIL=... FC_TEST_PASSWORD=... ./verify-security.sh
@@ -270,8 +301,12 @@ print(json.loads(base64.urlsafe_b64decode(p+'='*(-len(p)%4)))['sub'])" "$tok")
       # Minute this account spends its migration-013 `job` slot in — #21 below
       # is only meaningful if it is still the same minute.
       m0=$(date -u +%M)
+      # created_at/bids_count are deliberately tampered here so #23 below can
+      # read the row back and assert 014's insert stamp overwrote them. Dated to
+      # the PAST on purpose: a future date pins this row to the top of the live
+      # marketplace grid for as long as it exists.
       curl -s -o /dev/null -X POST "$URL/rest/v1/jobs" "${AUTH[@]}" \
-        -d "{\"id\":\"$probe\",\"owner_id\":\"$uid\",\"title\":\"SECURITY PROBE — safe to delete\",\"status\":\"needs_quote\"}"
+        -d "{\"id\":\"$probe\",\"owner_id\":\"$uid\",\"title\":\"SECURITY PROBE — safe to delete\",\"status\":\"needs_quote\",\"created_at\":\"2020-01-01T00:00:00Z\",\"bids_count\":99999}"
       resp=$(curl -s -X PATCH "$URL/rest/v1/jobs?id=eq.$probe" "${AUTH[@]}" \
         -d "{\"paid_at\":\"2026-01-01T00:00:00Z\",\"accepted_maker_id\":\"$uid\",\"status\":\"in_progress\"}")
       if echo "$resp" | grep -q 'payment webhook only'; then
@@ -279,6 +314,41 @@ print(json.loads(base64.urlsafe_b64decode(p+'='*(-len(p)%4)))['sub'])" "$tok")
       else
         bad "buyer self-hired without paying — makers can be made to work for free: $(echo "$resp" | head -c 160)"
       fi
+
+      echo
+      echo "#23 the marketplace's sort key and bid count must not be client-writable"
+      # Fifth audit. RLS gates rows, not columns: `Auth insert` (007) names
+      # owner_id/accepted_*/paid_at/status and nothing else, so created_at and
+      # bids_count arrived exactly as the browser sent them. Both are in
+      # public_jobs — the view GRANTed to anon that IS the marketplace grid —
+      # and db.js:77 sorts it created_at desc, so a date in the future takes the
+      # first card permanently and bids_count renders beside it as social proof.
+      #
+      # Two halves, because the insert stamp alone is worth nothing: `Owner
+      # update` would let the same account PATCH the value straight back.
+      row=$(curl -s "$URL/rest/v1/jobs?id=eq.$probe&select=created_at,bids_count" "${AUTH[@]}")
+      # This half asserts the ABSENCE of the tampered values, so an empty read
+      # would sail through both greps and report success. Pin that the row came
+      # back first — a check that goes green when its own subject is missing is
+      # the failure mode #1b and #20 were each rewritten to avoid.
+      if ! echo "$row" | grep -q '"created_at"'; then
+        bad "could not read the probe row back — #23 proved nothing: $(echo "$row" | head -c 160)"
+      elif echo "$row" | grep -q '"created_at":"2020-01-01'; then
+        bad "INSERT kept the client's created_at — the storefront's sort key is forgeable: $(echo "$row" | head -c 160)"
+      elif echo "$row" | grep -q '"bids_count":99999'; then
+        bad "INSERT kept the client's bids_count — 99999 bids renders as real demand: $(echo "$row" | head -c 160)"
+      else
+        ok "insert stamped created_at and zeroed bids_count server-side"
+      fi
+
+      resp=$(curl -s -X PATCH "$URL/rest/v1/jobs?id=eq.$probe" "${AUTH[@]}" \
+        -d "{\"created_at\":\"3000-01-01T00:00:00Z\"}")
+      if echo "$resp" | grep -q 'derived, not client-writable'; then
+        ok "trigger blocked the re-pin of created_at"
+      else
+        bad "created_at is still PATCHable — one row can hold the top marketplace card forever: $(echo "$resp" | head -c 160)"
+      fi
+
       echo
       echo "#21 free text on a job must be bounded"
       # 010 capped bids.note and bids.bidder_name and stopped there. jobs.title
@@ -317,6 +387,29 @@ print(json.loads(base64.urlsafe_b64decode(p+'='*(-len(p)%4)))['sub'])" "$tok")
       fi
 
       echo
+      echo "#24 free text on a maker profile must be bounded"
+      # 013's method — "which client-writable table has no BEFORE INSERT
+      # trigger?" — asked of maker_profiles. 008 capped `name` and stopped;
+      # `region` and `materials` had no bound at all, on a table that is both
+      # client-writable (Own profile FOR ALL) and world-readable (Public read
+      # USING (true)). A 20 000-char region was accepted in production.
+      #
+      # ORDER MATTERS: this runs BEFORE #15's profile upsert, so it is the first
+      # maker_profiles write of the run. Section 4's CHECK is evaluated after all
+      # BEFORE triggers, so on a re-run (row already exists) 014's throttle
+      # spends a slot first — the statement then rolls back and frees it, but if
+      # #15 had gone first this would report the throttle error instead of the
+      # constraint and go falsely red.
+      resp=$(curl -s -X POST "$URL/rest/v1/maker_profiles" "${AUTH[@]}" \
+        -H "Prefer: resolution=merge-duplicates" \
+        -d "{\"id\":\"$uid\",\"name\":\"probe studio\",\"type\":\"studio\",\"materials\":[\"PLA\"],\"region\":\"$(python3 -c 'print("A"*200)')\",\"rate_per_hour\":40}")
+      if echo "$resp" | grep -q 'maker_profiles_region_valid'; then
+        ok "oversized region refused by maker_profiles_region_valid"
+      else
+        bad "200-char region accepted — maker_profiles free text is still unbounded: $(echo "$resp" | head -c 160)"
+      fi
+
+      echo
       echo "#15 a buyer must not be able to bid on their own job"
       # migration-003 added this and migration-004 silently dropped it by
       # recreating the same policy name with a weaker check; it went unnoticed
@@ -332,6 +425,29 @@ print(json.loads(base64.urlsafe_b64decode(p+'='*(-len(p)%4)))['sub'])" "$tok")
       else
         bad "buyer shill-bid their own job — bids_count and the price anchor are both forgeable: $(echo "$resp" | head -c 160)"
       fi
+
+      echo
+      echo "#25 a second profile write in the same minute must be refused"
+      # maker_profiles was the one client-written table with no throttle of any
+      # kind, so the row could be rewritten in a loop. 014 puts the limiter on
+      # BEFORE UPDATE only — the PK is auth.uid(), so INSERT is already bounded
+      # to one row per account, and covering both would double-fire on makers.js's
+      # upsert (INSERT ... ON CONFLICT DO UPDATE runs both triggers) and break
+      # every legitimate save.
+      #
+      # Asserts on the SECOND patch, not the first: #15's upsert above spends the
+      # slot when the row already existed but not when it created it, so only the
+      # second is refused in both cases.
+      curl -s -o /dev/null -X PATCH "$URL/rest/v1/maker_profiles?id=eq.$uid" "${AUTH[@]}" \
+        -d '{"region":"Europe"}'
+      resp=$(curl -s -X PATCH "$URL/rest/v1/maker_profiles?id=eq.$uid" "${AUTH[@]}" \
+        -d '{"region":"North America"}')
+      if echo "$resp" | grep -q 'one profile update per minute'; then
+        ok "second profile write refused by the per-minute throttle"
+      else
+        bad "PROFILE WRITES UNTHROTTLED — the row can be rewritten in a loop: $(echo "$resp" | head -c 160)"
+      fi
+
       echo "      clean up with:  delete from jobs where id = '$probe';"
 
       # ── #16 #17 #18: migration 010, the bid amplifier ──────────────────────
