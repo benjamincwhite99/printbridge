@@ -86,9 +86,12 @@ Deno.serve(async (req: Request) => {
     Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? ""
   );
 
-  // 2. Fetch bid + job from DB
+  // 2. Fetch bid + job from DB. The bid is scoped to the job the same way
+  // create-checkout-session does it — unreachable today (metadata is written
+  // server-side and the signature is verified), but this is the one place a
+  // mismatched bid would set accepted_maker_id to a stranger.
   const [{ data: bid }, { data: job }] = await Promise.all([
-    supa.from("bids").select("bidder_id, bidder_name, price, days_estimate").eq("id", bidId).single(),
+    supa.from("bids").select("bidder_id, bidder_name, price, days_estimate").eq("id", bidId).eq("job_id", jobId).single(),
     supa.from("jobs").select("title, file_url, owner_id").eq("id", jobId).single(),
   ]);
 
@@ -106,7 +109,9 @@ Deno.serve(async (req: Request) => {
   // values twice is harmless, whereas claiming idempotency first would mean a
   // transient failure here is never retried and the payment is lost. The
   // `is("paid_at", null)` keeps the original timestamp on a retry.
-  const { error: payErr } = await supa
+  //
+  // `.select()` is load-bearing — see the zero-row branch below.
+  const { data: paidRows, error: payErr } = await supa
     .from("jobs")
     .update({
       paid_at: new Date().toISOString(),
@@ -117,10 +122,35 @@ Deno.serve(async (req: Request) => {
       updated_at: new Date().toISOString(),
     })
     .eq("id", jobId)
-    .is("paid_at", null);
+    .is("paid_at", null)
+    .select("id");
   if (payErr) {
     console.error("[stripe-webhook] Failed to record payment:", payErr.message);
     return new Response("DB error", { status: 500 }); // 5xx → Stripe retries
+  }
+
+  // A ZERO-ROW UPDATE IS NOT AN ERROR. Without this branch the filter above
+  // silently no-ops and the function carries on to email.
+  //
+  // The 409 in create-checkout-session only refuses a second checkout once
+  // paid_at is already set, so two sessions opened before either completes both
+  // charge. The first webhook records the payment and hires its maker; the
+  // second wrote nothing here, then claimed a fresh idempotency row (its own
+  // event id) and emailed the LOSING maker "You got the job — payment has been
+  // confirmed" with a 7-day service-role-signed link to the print file, while
+  // accepted_maker_id still pointed at the first one. Buyer charged twice, the
+  // second charge kept silently, wrong maker holding the file and starting work.
+  //
+  // 200 rather than 5xx on purpose: Stripe retrying cannot fix a duplicate
+  // payment, it just repeats this every few hours. The log line is the signal
+  // that a refund is owed — there is no automated refund path yet.
+  if (!paidRows?.length) {
+    console.error(
+      `[stripe-webhook] DUPLICATE PAYMENT — job=${jobId} was already paid. ` +
+      `session=${session.id} bid=${bidId} maker=${bid.bidder_id} REFUND REQUIRED. ` +
+      `Not emailing: this maker was not hired.`
+    );
+    return new Response("ok", { status: 200 });
   }
 
   // 4. Claim the event. This guards only the non-idempotent part — the email.

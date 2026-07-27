@@ -3,8 +3,8 @@
 # Run AFTER applying migration-006/007 + deploying the site and edge functions:
 #   ./verify-security.sh
 #
-# Checks #1–#8 use only the public anon key from site/config.js — exactly what
-# any visitor has — and are read-only.
+# Checks #1–#8 and #20 use only the public anon key from site/config.js —
+# exactly what any visitor has — and are read-only.
 #
 # Checks #11–#13 (second audit) needed auth.uid() to be set, so they need a
 # throwaway account. They only run when you pass one:
@@ -12,6 +12,13 @@
 # #11 and #13 are still non-destructive (both assert a write is REFUSED). #12
 # has to create a row to update, and `jobs` has no DELETE policy to clean it
 # up, so it is additionally gated behind FC_ALLOW_WRITE_PROBES=1.
+#
+# #16 #17 #18 #19 additionally need a SECOND account (009 blocks self-bidding,
+# so the bidder cannot be the job owner):
+#   FC_TEST_EMAIL2=... FC_TEST_PASSWORD2=...
+#
+# #21 #22 (fourth audit, migration 013) ride on #12's probe row and create
+# nothing of their own — both assert a write is REFUSED.
 
 set -uo pipefail
 cd "$(dirname "$0")"
@@ -190,6 +197,21 @@ for o in $(grep -ohE 'api_host: *"https://[a-z0-9.-]+' site/*.js | grep -oE 'htt
 done
 [ "$miss" = 0 ] && ok "every runtime-injected origin is allowed"
 
+echo
+echo "#20 internal docs must not be served from the deploy root"
+# Cloudflare Pages serves every file under site/, including the ones that were
+# only ever meant for us. Both of these returned HTTP 200 text/markdown on
+# 2026-07-27. Pinned by name rather than by globbing site/*.md: once they are
+# moved, a glob finds nothing and the check goes green for the wrong reason.
+docs_leak=0
+for f in "DESIGN.md" "ANIMATION-SYSTEM.md" "FotosCraft%20Home%20(standalone).html"; do
+  code=$(curl -s -o /dev/null -w '%{http_code}' "$SITE/$f?cb=$RANDOM")
+  case "$code" in
+    200) bad "$f is publicly served from $SITE — move it out of site/"; docs_leak=1 ;;
+  esac
+done
+[ "$docs_leak" = 0 ] && ok "internal docs are not reachable from the deploy root"
+
 # ── Authenticated probes (2026-07-26 second audit) ───────────────────────────
 # These need a real account: the exploits all required auth.uid() to be set.
 #   FC_TEST_EMAIL=... FC_TEST_PASSWORD=... ./verify-security.sh
@@ -245,6 +267,9 @@ print(json.loads(base64.urlsafe_b64decode(p+'='*(-len(p)%4)))['sub'])" "$tok")
       echo
       echo "#12 the buyer must not be able to declare their own job paid"
       probe="sec-probe-$(date +%s)"
+      # Minute this account spends its migration-013 `job` slot in — #21 below
+      # is only meaningful if it is still the same minute.
+      m0=$(date -u +%M)
       curl -s -o /dev/null -X POST "$URL/rest/v1/jobs" "${AUTH[@]}" \
         -d "{\"id\":\"$probe\",\"owner_id\":\"$uid\",\"title\":\"SECURITY PROBE — safe to delete\",\"status\":\"needs_quote\"}"
       resp=$(curl -s -X PATCH "$URL/rest/v1/jobs?id=eq.$probe" "${AUTH[@]}" \
@@ -254,6 +279,43 @@ print(json.loads(base64.urlsafe_b64decode(p+'='*(-len(p)%4)))['sub'])" "$tok")
       else
         bad "buyer self-hired without paying — makers can be made to work for free: $(echo "$resp" | head -c 160)"
       fi
+      echo
+      echo "#21 free text on a job must be bounded"
+      # 010 capped bids.note and bids.bidder_name and stopped there. jobs.title
+      # and jobs.description are written straight through PostgREST, land in the
+      # buyer's inbox via notify-bid-placed, and had no server-side limit at all.
+      #
+      # A PATCH rather than an INSERT on purpose: it reuses #12's row, creates
+      # nothing new, and cannot collide with the throttle #22 is about to test.
+      long=$(python3 -c 'print("A"*200)')
+      resp=$(curl -s -X PATCH "$URL/rest/v1/jobs?id=eq.$probe" "${AUTH[@]}" \
+        -d "{\"title\":\"$long\"}")
+      if echo "$resp" | grep -q 'jobs_title_len'; then
+        ok "oversized title refused by jobs_title_len"
+      else
+        bad "200-char title accepted — jobs.title is still unbounded: $(echo "$resp" | head -c 160)"
+      fi
+
+      echo
+      echo "#22 a second commission in the same minute must be refused"
+      # The gap migration 010 named and did not close: abuse controls living in
+      # edge functions cannot see any table the client writes directly. `bids`
+      # got a throttle; `jobs` — the table that feeds the anon-readable
+      # public_jobs grid — did not until 013. #12's insert above already spent
+      # this account's slot, so this second one must bounce.
+      if [ "$m0" != "$(date -u +%M)" ]; then
+        printf '  \033[33mSKIP\033[0m  the minute rolled over between #12 and #22 — re-run to test the throttle\n'
+      else
+        resp=$(curl -s -X POST "$URL/rest/v1/jobs" "${AUTH[@]}" \
+          -d "{\"id\":\"$probe-2\",\"owner_id\":\"$uid\",\"title\":\"SECURITY PROBE — safe to delete\",\"status\":\"needs_quote\"}")
+        if echo "$resp" | grep -q 'one commission per minute'; then
+          ok "second commission refused by the per-minute throttle"
+        else
+          bad "SECOND COMMISSION ACCEPTED — jobs is an unthrottled write path to the public marketplace: $(echo "$resp" | head -c 160)"
+          echo "      it left a row:  delete from jobs where id = '$probe-2';"
+        fi
+      fi
+
       echo
       echo "#15 a buyer must not be able to bid on their own job"
       # migration-003 added this and migration-004 silently dropped it by

@@ -63,7 +63,9 @@
           </label>
 
           <label class="field-label field-label-strong" for="idea-text">What is it</label>
-          <textarea id="idea-text" rows="6" required placeholder="A 6-inch figure of my dog, smooth matte finish, on a stable display base."></textarea>
+          <!-- maxlength matches jobs_description_len (migration 013). Without it
+               a long brief fails at the DB with a raw Postgres error. -->
+          <textarea id="idea-text" rows="6" required maxlength="2000" placeholder="A 6-inch figure of my dog, smooth matte finish, on a stable display base."></textarea>
 
           <label class="field-label" for="quantity-range">Quantity</label>
           <div class="qty-row">
