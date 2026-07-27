@@ -1,0 +1,81 @@
+-- FotosCraft — Migration 015: public_jobs was WRITABLE by anon
+--
+-- Sixth audit (2026-07-27). Critical, confirmed against production before this
+-- was written, and live since 006a created the view on 2026-07-26.
+--
+-- 006a's line was:
+--
+--     GRANT SELECT ON public_jobs TO anon, authenticated;
+--
+-- That reads like it defines the surface. It does not — it is ADDITIVE, and it
+-- was never preceded by a REVOKE. Supabase's bootstrap ships
+--
+--     ALTER DEFAULT PRIVILEGES IN SCHEMA public
+--       GRANT ALL ON TABLES TO postgres, anon, authenticated, service_role;
+--
+-- and default privileges for TABLES cover VIEWS. So the moment `CREATE VIEW
+-- public_jobs` ran, anon and authenticated already held INSERT, UPDATE and
+-- DELETE on it. The explicit GRANT SELECT added a privilege they had anyway and
+-- made the object look read-only in the migration file.
+--
+-- Why that is critical rather than untidy: `public_jobs` is a simple one-table
+-- projection with no DISTINCT/GROUP BY/aggregate, which makes it AUTO-UPDATABLE
+-- — Postgres rewrites writes against it into writes against `jobs`. And 006a
+-- created it `WITH (security_invoker = off)` **on purpose**, so it executes as
+-- its owner (postgres, which also owns `jobs` and is not FORCE ROW LEVEL
+-- SECURITY). The one property that makes the anon marketplace feed possible for
+-- READS — RLS bypass — applies to WRITES through the same object.
+--
+-- Everything gated on `jobs` RLS is therefore bypassable by anyone holding the
+-- anon key, which ships in site/config.js to every visitor by design:
+--
+--   * 006b §2  "Owner reads own jobs" / "Accepted maker reads job"  — the write
+--              half was never the read half's problem, but
+--   * 007  §2  "Auth insert" (owner_id, accepted_*, paid_at, status pinning)
+--   * 007  §3  jobs_guard_maker_update()   — early-returns on auth.uid() IS NULL
+--   * 013      on_job_throttle             — same early return, so NO rate limit
+--   * 014  §1  created_at / bids_count stamps — same early return, so NOT stamped
+--
+-- ...all of it is skipped, and skipped *without even needing an account*. The
+-- service-role escape hatch every one of those triggers relies on ("auth.uid()
+-- IS NULL means it's us") is exactly what an anon caller through this view
+-- looks like.
+--
+-- Reach: DELETE with no filter drops every row in `jobs`, and `bids.job_id` is
+-- ON DELETE CASCADE, so the bid history goes with it. INSERT forges unlimited
+-- marketplace rows with attacker-chosen created_at and bids_count. UPDATE
+-- rewrites any listing's title, description, price and status. Only the CHECK
+-- constraints (013 §1, jobs_status_check) still hold, because constraints are
+-- properties of the table, not of the caller.
+--
+-- HOW IT WAS CONFIRMED, and the probe worth keeping: as anon, POST to
+-- /rest/v1/public_jobs omitting `title`.
+--
+--   through the view:       23502  null value in column "title" ... not-null
+--   straight at the table:  42501  new row violates row-level security policy
+--
+-- The 23502 is the proof. Reaching a NOT NULL check means the statement was
+-- planned, privilege-checked, and run through the BEFORE INSERT trigger — RLS
+-- was simply never consulted. No row is created either way, so the probe is
+-- non-destructive. verify-security.sh #27 is this probe.
+--
+-- THE GENERAL RULE THIS LEAVES BEHIND: a `security_invoker = off` view is a
+-- hole punched through RLS, and a GRANT in a migration describes what was ADDED,
+-- not what is HELD. For any such view, REVOKE first and GRANT second — and
+-- assume every future view created in `public` starts life writable by anon.
+--
+-- Migration ordering: none. This only removes privilege that nothing legitimate
+-- has ever used (db.js reads public_jobs and writes `jobs`), so it is safe to
+-- apply before or after any site deploy.
+
+REVOKE ALL ON public_jobs FROM PUBLIC;
+REVOKE ALL ON public_jobs FROM anon, authenticated;
+
+-- Re-grant the one privilege the marketplace actually needs. db.js getJobs()
+-- is the only consumer and it is SELECT-only; #4b asserts it still works.
+GRANT SELECT ON public_jobs TO anon, authenticated;
+
+-- service_role keeps full access: it is the role the edge functions use, it
+-- bypasses RLS on the base table anyway, and narrowing it here would buy
+-- nothing while risking a future server-side writer.
+GRANT ALL ON public_jobs TO service_role;

@@ -153,14 +153,55 @@ const db = {
     return result;
   },
 
+  // Three queries rather than one embed, and the reason is a security boundary.
+  //
+  // This used to be `jobs!bids_job_id_fkey(...)`, which reads the base table
+  // through the "Bidder reads job bid on" RLS policy (006b). RLS gates ROWS, not
+  // columns, so that policy handed the whole `jobs` row — owner_id, paid_at,
+  // stripe_session_id, accepted_maker_id — to anyone who placed a single bid,
+  // even though this function only ever asked for five columns. Naming columns
+  // in the client is a request, not a restriction; the caller can always ask for
+  // `*` by hand. Migration 016 drops that policy, so the summary has to come
+  // from somewhere the column list IS enforced.
+  //
+  // public_jobs is exactly that: a fixed projection with no file_url and no ids
+  // (006a), already granted to authenticated. file_url comes from a second,
+  // narrower read of `jobs` that only the accepted maker's own policy can
+  // satisfy — which is the only case the download button is shown in anyway.
+  //
+  // The `bid.jobs` shape is rebuilt verbatim so dashboard.js renders unchanged.
   async getBidsByBidder(userId) {
     if (!_client || !userId) return { data: [], error: null };
     const result = await _client
       .from("bids")
-      .select("*, jobs!bids_job_id_fkey(id, title, status, accepted_bid_id, file_url)")
+      .select("*")
       .eq("bidder_id", userId)
       .order("created_at", { ascending: false });
-    if (result.error) console.warn("[db] getBidsByBidder:", result.error.message);
+    if (result.error) {
+      console.warn("[db] getBidsByBidder:", result.error.message);
+      return result;
+    }
+
+    const jobIds = [...new Set((result.data || []).map((b) => b.job_id).filter(Boolean))];
+    if (!jobIds.length) return result;
+
+    const [summaries, files] = await Promise.all([
+      _client.from("public_jobs").select("id, title, status, accepted_bid_id").in("id", jobIds),
+      // Returns only the jobs this user is the owner or the hired maker of.
+      // A plain bidder matches no SELECT policy here and simply gets no row,
+      // which is the point — an empty result is success, not an error.
+      _client.from("jobs").select("id, file_url").in("id", jobIds),
+    ]);
+    if (summaries.error) console.warn("[db] getBidsByBidder summaries:", summaries.error.message);
+    if (files.error) console.warn("[db] getBidsByBidder files:", files.error.message);
+
+    const byId = new Map((summaries.data || []).map((j) => [j.id, { ...j }]));
+    for (const f of files.data || []) {
+      const entry = byId.get(f.id) || { id: f.id };
+      entry.file_url = f.file_url;
+      byId.set(f.id, entry);
+    }
+    for (const bid of result.data || []) bid.jobs = byId.get(bid.job_id) || null;
     return result;
   },
 

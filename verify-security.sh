@@ -123,6 +123,31 @@ else
 fi
 
 echo
+echo "#27 public_jobs must be READ-ONLY to anon (migration 015)"
+# 006a's `GRANT SELECT` was additive and never preceded by a REVOKE, so
+# Supabase's default `GRANT ALL ON TABLES TO anon` already covered the view.
+# public_jobs is auto-updatable and security_invoker=off, so writes through it
+# run as the view owner and skip jobs RLS *and* every auth.uid()-IS-NULL guard
+# in 007/013/014 — without an account.
+#
+# `title` is omitted on purpose: no row can be created either way, so this is
+# non-destructive. WHICH error comes back is the whole signal.
+#   42501 = privilege/RLS refused it        → fixed
+#   23502 = it reached the NOT NULL check   → the statement RAN, RLS bypassed
+w=$(curl -s -X POST "$URL/rest/v1/public_jobs" \
+  -H "apikey: $KEY" -H "Authorization: Bearer $KEY" \
+  -H "Content-Type: application/json" -d '{"id":"__sec_probe_readonly__"}')
+if echo "$w" | grep -q '42501\|permission denied'; then
+  ok "anon INSERT through public_jobs refused (42501)"
+elif echo "$w" | grep -q '23502\|null value in column'; then
+  bad "ANON CAN WRITE THROUGH public_jobs — reached the NOT NULL check, so jobs RLS was never consulted. Anyone with the anon key can forge or DELETE the whole marketplace. Apply migration 015."
+elif echo "$w" | grep -q 'PGRST205'; then
+  bad "public_jobs view does not exist — migration-006 section 3 not applied"
+else
+  bad "unexpected response, cannot tell whether the write was refused: $(echo "$w" | head -c 200)"
+fi
+
+echo
 echo "#5  bids must STAY public (deliberate — open bidding is the pricing edge)"
 code=$(curl -s -o /dev/null -w '%{http_code}' "$URL/rest/v1/bids?select=price&limit=1" \
   -H "apikey: $KEY" -H "Authorization: Bearer $KEY")
@@ -541,6 +566,27 @@ print(json.loads(base64.urlsafe_b64decode(p+'='*(-len(p)%4)))['sub'])" "$tok2")
             bad "bids_count is $shown but there are $real real bids — the counter trigger's UPDATE is being eaten by RLS"
           fi
           echo "      clean up with:  delete from bids where job_id = '$probe';"
+
+          echo
+          echo "#28 a bid must not buy the whole jobs row (migration 016)"
+          # 006b's "Bidder reads job bid on" existed so the My-bids tab could
+          # embed jobs off bids. RLS gates ROWS, not columns, and PostgREST lets
+          # the caller name any column — so placing one bid also handed over
+          # owner_id, paid_at, stripe_session_id and accepted_maker_id.
+          #
+          # Account 2 is a bidder on $probe (#16) and is neither its owner nor
+          # its accepted maker, so after 016 it should match no SELECT policy on
+          # `jobs` at all and get an empty array. Read-only, creates nothing.
+          peek=$(curl -s "$URL/rest/v1/jobs?select=owner_id,paid_at,stripe_session_id&id=eq.$probe" "${AUTH2[@]}")
+          if [ "$(echo "$peek" | tr -d '[:space:]')" = "[]" ]; then
+            ok "bidder gets no row from jobs — summary must come from public_jobs"
+          elif echo "$peek" | grep -q '42501\|permission denied'; then
+            ok "bidder denied on jobs (42501)"
+          elif echo "$peek" | grep -q 'owner_id'; then
+            bad "BIDDER READS THE FULL jobs ROW — one free bid exposes owner_id/paid_at/stripe_session_id for every job bid on. Deploy site/ then apply migration 016: $(echo "$peek" | head -c 160)"
+          else
+            bad "unexpected response, cannot tell what the bidder can read: $(echo "$peek" | head -c 200)"
+          fi
         fi
       fi
     fi

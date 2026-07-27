@@ -21,6 +21,21 @@ function esc(str: string): string {
     .replace(/"/g, "&quot;");
 }
 
+// A subject line is a mail HEADER, not markup, and the two want opposite things.
+// esc() is the wrong tool twice over: it renders "&amp;" to the reader, and it
+// leaves CR/LF untouched — the one class of character that can actually mean
+// something structural in a header. Resend builds the MIME message from JSON and
+// very likely encodes this itself, so this is defence in depth rather than a
+// demonstrated injection; it costs one function call and removes the question.
+//
+// Collapses CR/LF (and the tab that can continue a folded header) to spaces,
+// then bounds the result. jobs.title is capped at 120 by migration 013, but it
+// is written by the job owner and read by a stranger, so the cap is restated at
+// the point of use rather than inherited.
+function mailSubject(str: string): string {
+  return String(str ?? "").replace(/[\r\n\t]+/g, " ").trim().slice(0, 150);
+}
+
 const DOWNLOAD_TTL_SECONDS = 60 * 60 * 24 * 7; // 7 days for the maker to grab it
 
 // jobs.file_url holds a storage path now; older rows hold a full public URL
@@ -225,7 +240,7 @@ Deno.serve(async (req: Request) => {
     body: JSON.stringify({
       from: "FotosCraft <commissions@fotoscraft.com>",
       to: makerEmail,
-      subject: `You got the job — ${job.title}`,
+      subject: mailSubject(`You got the job — ${job.title}`),
       html,
     }),
   });
