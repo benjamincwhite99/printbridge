@@ -9,3 +9,22 @@ node_modules/
 supabase/.temp/
 # Local Cloudflare state — caches the account id and project name.
 site/.wrangler/
+# Secrets never belong in the repo. All eight edge-function secrets
+# (STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET, SUPABASE_SERVICE_ROLE_KEY,
+# RESEND_API_KEY, WORKER_API_KEY, WORKER_BASE_URL, POLLER_SECRET,
+# DB_WEBHOOK_SECRET) live in `supabase secrets set`, so no .env exists today —
+# this is preventive. Two ordinary workflows would create one anyway:
+# `supabase secrets set --env-file .env`, and `supabase functions serve`, which
+# reads supabase/functions/.env. No slash in the pattern, so it matches at any
+# depth and covers that one.
+#
+# It matters most under site/: that is the Cloudflare Pages deploy root, so
+# anything committed there is also PUBLISHED — a .env would be live at
+# https://www.fotoscraft.com/.env. That is the 2026-07-27 DESIGN.md finding in
+# a file type that would actually hurt.
+#
+# Does NOT help if a .env is ever already committed: gitignore does not apply to
+# tracked files, and the secret would still be in history and need rotating.
+.env
+.env.*
+!.env.example
