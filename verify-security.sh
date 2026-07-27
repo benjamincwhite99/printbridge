@@ -344,6 +344,24 @@ print(json.loads(base64.urlsafe_b64decode(p+'='*(-len(p)%4)))['sub'])" "$tok2")
               bad "SECOND BID ACCEPTED — the bid webhook is still an unbounded email amplifier: $(echo "$resp" | head -c 160)"
             fi
           fi
+
+          echo "#19 jobs.bids_count must match the real bid count"
+          # Nothing in the product ever checked this, so it went unnoticed that
+          # the counter triggers were not SECURITY DEFINER and their UPDATE was
+          # being eaten by the "Owner update" RLS policy on jobs — silently,
+          # because a zero-row UPDATE is not an error. The count sat at 0 for
+          # the table's entire life while the seeds' hardcoded values made the
+          # marketplace look fine. #16 above left exactly one real bid on
+          # $probe, so the expected count here is 1.
+          real=$(curl -s "$URL/rest/v1/bids?select=job_id&job_id=eq.$probe" -H "apikey: $KEY" \
+            | python3 -c 'import sys,json;print(len(json.load(sys.stdin)))')
+          shown=$(curl -s "$URL/rest/v1/public_jobs?select=bids_count&id=eq.$probe" -H "apikey: $KEY" \
+            | python3 -c 'import sys,json;d=json.load(sys.stdin);print(d[0]["bids_count"] if d else "missing")')
+          if [ "$real" = "$shown" ]; then
+            ok "bids_count agrees with the bids table ($shown)"
+          else
+            bad "bids_count is $shown but there are $real real bids — the counter trigger's UPDATE is being eaten by RLS"
+          fi
           echo "      clean up with:  delete from bids where job_id = '$probe';"
         fi
       fi
