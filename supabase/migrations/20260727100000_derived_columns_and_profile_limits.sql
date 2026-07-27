@@ -210,18 +210,40 @@ UPDATE maker_profiles
    SET materials = materials[1:8]
  WHERE array_length(materials, 1) > 8;
 
--- Element cap as well as array cap: 8 unbounded strings is still unbounded.
--- Deliberately a length bound rather than a whitelist of the 5 checkbox values,
--- matching 013's choice for jobs.materials — it leaves headroom for a new
--- material without a migration, and the display path (safeText, one chip each)
--- is bounded either way.
+UPDATE maker_profiles
+   SET materials = ARRAY(
+         SELECT m FROM unnest(materials) m
+          WHERE m IN ('PLA','PETG','Resin','Nylon','NylonSLS'))
+ WHERE NOT (materials <@ ARRAY['PLA','PETG','Resin','Nylon','NylonSLS']::text[]);
+
+-- BOTH halves are load-bearing, and the reason is worth keeping:
+--
+--   * `<@` (contained by) whitelists the element VALUES but says nothing about
+--     cardinality — on its own it happily accepts 10 000 copies of 'PLA'.
+--   * array_length caps the cardinality but says nothing about the elements —
+--     on its own it accepts 8 strings of any size each. That is 013's choice for
+--     jobs.materials, and it is why "8 elements" is not the same as "bounded".
+--
+-- A whitelist rather than a per-element length cap because the first attempt at
+-- this shipped as `(SELECT max(length(m)) FROM unnest(materials) m) <= 40` and
+-- Postgres rejected the migration outright: **CHECK constraints may not contain
+-- subqueries** (SQLSTATE 0A000), and the obvious rewrites are dead ends too —
+-- array_to_string and the ::text cast are both STABLE, not IMMUTABLE, so
+-- neither is usable in a CHECK either. The remaining options were an IMMUTABLE
+-- helper function or an operator. `<@` is the operator, needs no new schema
+-- object, and is strictly tighter than any length bound.
+--
+-- Cost of the whitelist, accepted knowingly: adding a material to makers.html's
+-- checkboxes now needs a line here too. That is the same trade already taken for
+-- `region` above, and it fails loudly rather than silently — makers.js
+-- saveProfile surfaces the constraint error as a toast.
 ALTER TABLE maker_profiles DROP CONSTRAINT IF EXISTS maker_profiles_materials_len;
 ALTER TABLE maker_profiles ADD CONSTRAINT maker_profiles_materials_len
   CHECK (
     materials IS NULL
     OR array_length(materials, 1) IS NULL
     OR (array_length(materials, 1) <= 8
-        AND (SELECT coalesce(max(length(m)), 0) FROM unnest(materials) m) <= 40)
+        AND materials <@ ARRAY['PLA','PETG','Resin','Nylon','NylonSLS']::text[])
   );
 
 
