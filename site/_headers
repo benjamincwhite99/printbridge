@@ -4,7 +4,6 @@
 #
 # Origins below are the ones the site actually uses, verified against the
 # markup rather than assumed:
-#   cdn.jsdelivr.net             supabase-js UMD bundle
 #   fonts.googleapis.com         stylesheet
 #   fonts.gstatic.com            font files
 #   *.i.posthog.com              analytics — script from us-assets, API to us.
@@ -44,6 +43,23 @@
 #
 # style-src keeps 'unsafe-inline': the pages use style attributes and the JS
 # writes el.style directly, and hashes do not cover attributes.
+#
+# cdn.jsdelivr.net is GONE from script-src as of 2026-07-28. supabase-js was
+# loaded from `@supabase/supabase-js@2` — a floating tag, so the code executing
+# on this origin was whatever jsDelivr resolved that to, changing with no commit
+# and no deploy. Caught in the act: npm's latest v2 was 2.111.0 while the @2 URL
+# was serving 2.110.9 from edge cache. A poisoned resolution runs first-party and
+# reads the Supabase session (access + refresh token) straight out of
+# localStorage, at which point every RLS policy holds and buys nothing, because
+# the attacker is an authenticated user.
+#
+# Now vendored at vendor/supabase/supabase.js (2.111.0, sha384
+# faMlYZUtkJj+Sh6Bmu/L0GzPcraRWN6CW+9RH3GUrK/Z0WS9tgaNNt0tHiLxsbdb), which is
+# what lets the origin come off script-src entirely — SRI alone would still have
+# left the whole CDN host allowed for any other script.
+#
+# Upgrading: replace the file, bump the ?v= on all 11 pages, re-verify the hash.
+# Do NOT re-add the CDN origin as a shortcut.
 
 /*
   Strict-Transport-Security: max-age=31536000; includeSubDomains
@@ -52,4 +68,4 @@
   Referrer-Policy: strict-origin-when-cross-origin
   Permissions-Policy: geolocation=(), microphone=(), camera=()
   Cross-Origin-Opener-Policy: same-origin
-  Content-Security-Policy: default-src 'self'; script-src 'self' 'sha256-/wBpHQZ1AIjekMtWcvUs2PKgwDlNsWeP+vR+nU/pl78=' https://cdn.jsdelivr.net https://us-assets.i.posthog.com https://static.cloudflareinsights.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https://upzezsbapkcdpaezrmox.supabase.co; connect-src 'self' https://upzezsbapkcdpaezrmox.supabase.co https://us.i.posthog.com https://us-assets.i.posthog.com https://cloudflareinsights.com https://static.cloudflareinsights.com; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'sha256-/wBpHQZ1AIjekMtWcvUs2PKgwDlNsWeP+vR+nU/pl78=' https://us-assets.i.posthog.com https://static.cloudflareinsights.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https://upzezsbapkcdpaezrmox.supabase.co; connect-src 'self' https://upzezsbapkcdpaezrmox.supabase.co https://us.i.posthog.com https://us-assets.i.posthog.com https://cloudflareinsights.com https://static.cloudflareinsights.com; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'

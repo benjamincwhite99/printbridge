@@ -240,10 +240,20 @@ const db = {
   // Returns the storage *path*, not a URL — the job-files bucket is private
   // as of migration-006. Call signedUrl() below to turn it into something
   // fetchable; Storage RLS decides whether the caller is allowed one.
+  //
+  // contentType is pinned rather than inherited: supabase-js sends a File's own
+  // `.type`, which is browser-supplied, so an upload named model.svg came back
+  // as image/svg+xml and RENDERED when the hired maker opened it — attacker
+  // markup on the storage origin, delivered by the download button in
+  // dashboard.js. Different origin from fotoscraft.com, so it cannot touch the
+  // session; it is a credible phishing page served off our own infrastructure.
+  // These are print files. Nothing here should ever render.
   async uploadJobFile(userId, jobId, file, filename) {
     if (!_client) return null;
     const path = `${userId}/${jobId}/${filename}`;
-    const { error } = await _client.storage.from("job-files").upload(path, file, { upsert: true });
+    const { error } = await _client.storage
+      .from("job-files")
+      .upload(path, file, { upsert: true, contentType: "application/octet-stream" });
     if (error) { console.warn("[db] uploadJobFile:", error.message); return null; }
     return path;
   },

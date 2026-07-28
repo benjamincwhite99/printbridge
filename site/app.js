@@ -783,7 +783,13 @@ function initCreatePage() {
               job.file_url = await window.db.uploadJobFile(job.owner_id, id, blob, "model.stl");
             }
           } else if (currentUploadedFile) {
-            const ext = currentUploadedFile.name.split(".").pop().toLowerCase() || "bin";
+            // The input's `accept` is a file-picker filter, not a control —
+            // drag-and-drop and a hand-rolled request both walk past it, and the
+            // extension landed in the stored filename verbatim. Same allowlist,
+            // read off `modes` so there is no second copy to drift.
+            const allowed = modes.model.accept.split(",").map((a) => a.trim().replace(/^\./, ""));
+            const raw = currentUploadedFile.name.split(".").pop().toLowerCase();
+            const ext = allowed.includes(raw) ? raw : "bin";
             job.file_url = await window.db.uploadJobFile(job.owner_id, id, currentUploadedFile, `model.${ext}`);
           }
         } catch (uploadErr) {
