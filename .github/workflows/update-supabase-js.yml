@@ -1,0 +1,64 @@
+# Keeps the vendored supabase-js current without anyone having to remember.
+#
+# Vendoring the bundle (see site/_headers) closed a real hole — a floating
+# @supabase/supabase-js@2 tag meant the code running on the origin was whatever
+# jsDelivr resolved it to — but it also stopped upgrades from happening on their
+# own. This restores that, with the difference that an update now lands as a
+# commit in this repo instead of as bytes swapped at the edge: inspectable in
+# the diff, revertable with `git revert`, and gated behind the checks in
+# update-supabase-js.sh, which refuses to write a bundle that is not a 2.x
+# release, does not parse, or does not evaluate to a real UMD export.
+#
+# The push lands on main, which is what Cloudflare Pages builds, so a successful
+# run deploys. If that is ever not what you want, change the last step to open a
+# pull request instead — the script itself does not care.
+
+name: update supabase-js
+
+on:
+  schedule:
+    # Mondays, 06:00 UTC. Off-hours on purpose: a bad release that slips every
+    # gate still wants a human awake sometime that day.
+    - cron: "0 6 * * 1"
+  workflow_dispatch:
+
+# Two runs rewriting the same files would race. Let the first finish.
+concurrency:
+  group: update-supabase-js
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      # Pinned to a commit SHA, not a tag. A mutable @v7 on an action holding
+      # contents:write on this repo is the same class of risk this whole change
+      # was about — worth the two minutes to re-pin on upgrade.
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Update the vendored bundle
+        run: ./update-supabase-js.sh
+
+      - name: Commit and push if anything changed
+        run: |
+          set -euo pipefail
+          if git diff --quiet; then
+            echo "no changes — already current"
+            exit 0
+          fi
+          VERSION=$(sed -n 's/^#[[:space:]]*supabase-js:[[:space:]]*\(.*\)$/\1/p' site/_headers | head -1)
+          git config user.name  "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          # Scoped adds: this job has no business committing anything else that
+          # happens to be sitting in the tree.
+          git add site/vendor/supabase site/_headers site/*.html
+          git commit -m "chore: supabase-js -> $VERSION (automated)" \
+                     -m "Vendored bundle refreshed by update-supabase-js.sh. Gates passed: 2.x
+          release, size sane, parses, version marker present, and supabase.createClient
+          evaluates to a function. Revert this commit to roll back."
+          git push
+          echo "pushed supabase-js $VERSION"

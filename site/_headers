@@ -53,13 +53,20 @@
 # localStorage, at which point every RLS policy holds and buys nothing, because
 # the attacker is an authenticated user.
 #
-# Now vendored at vendor/supabase/supabase.js (2.111.0, sha384
-# faMlYZUtkJj+Sh6Bmu/L0GzPcraRWN6CW+9RH3GUrK/Z0WS9tgaNNt0tHiLxsbdb), which is
-# what lets the origin come off script-src entirely — SRI alone would still have
-# left the whole CDN host allowed for any other script.
+# Now vendored at vendor/supabase/supabase.js, which is what lets the origin come
+# off script-src entirely — SRI alone would still have left the whole CDN host
+# allowed for any other script.
 #
-# Upgrading: replace the file, bump the ?v= on all 11 pages, re-verify the hash.
-# Do NOT re-add the CDN origin as a shortcut.
+# The two lines below are the record of what is vendored. update-supabase-js.sh
+# rewrites them; do not hand-edit, and do not reformat them — the script matches
+# on this exact shape.
+#   supabase-js: 2.111.0
+#   sha384: faMlYZUtkJj+Sh6Bmu/L0GzPcraRWN6CW+9RH3GUrK/Z0WS9tgaNNt0tHiLxsbdb
+#
+# Upgrading is automated: .github/workflows/update-supabase-js.yml runs weekly,
+# and the script refuses to write anything that is not a 2.x release which
+# parses, carries the right version marker, and evaluates to a real UMD export.
+# Do NOT re-add the CDN origin as a shortcut — that is the hole this closed.
 
 /*
   Strict-Transport-Security: max-age=31536000; includeSubDomains
