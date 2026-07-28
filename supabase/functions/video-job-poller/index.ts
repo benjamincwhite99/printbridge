@@ -24,6 +24,36 @@ function esc(str: string): string {
     .replace(/"/g, "&quot;");
 }
 
+// Comparing a secret is not the same as comparing a string. `!==` short-circuits
+// at the first differing byte, so how long it takes is a function of how much of
+// the supplied header matched — over enough samples that is the secret itself,
+// recovered one byte at a time. Network jitter buries the signal well past the
+// point of practicality here, so this is defence in depth.
+//
+// Compares SHA-256 DIGESTS rather than the raw strings. Digests are always 32
+// bytes, so the loop runs a fixed number of iterations and there is never a
+// length check to short-circuit on — a plain byte-wise compare would still have
+// to bail early when the lengths differ, which leaks the secret's length.
+//
+// Returns false on an unset secret, keeping the original fail-closed behaviour:
+// a function deployed without POLLER_SECRET rejects everything rather than
+// accepting an empty header. That matters more here than in the other
+// functions — this one is deployed --no-verify-jwt, so this check is the ONLY
+// thing standing in front of it.
+async function secretMatches(supplied: string | null, expected: string): Promise<boolean> {
+  if (!expected) return false;
+  const enc = new TextEncoder();
+  const [a, b] = await Promise.all([
+    crypto.subtle.digest("SHA-256", enc.encode(supplied ?? "")),
+    crypto.subtle.digest("SHA-256", enc.encode(expected)),
+  ]);
+  const x = new Uint8Array(a);
+  const y = new Uint8Array(b);
+  let diff = 0;
+  for (let i = 0; i < x.length; i++) diff |= x[i] ^ y[i];
+  return diff === 0;
+}
+
 async function sendEmail(to: string, subject: string, html: string) {
   if (!RESEND_KEY) {
     console.error("[video-job-poller] RESEND_API_KEY not set, skipping email");
@@ -101,7 +131,7 @@ async function uploadResultFile(
 
 Deno.serve(async (req: Request) => {
   const POLLER_SECRET = Deno.env.get("POLLER_SECRET") ?? "";
-  if (!POLLER_SECRET || req.headers.get("x-poller-secret") !== POLLER_SECRET) {
+  if (!(await secretMatches(req.headers.get("x-poller-secret"), POLLER_SECRET))) {
     return new Response("Unauthorized", { status: 401 });
   }
 

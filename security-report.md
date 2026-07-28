@@ -1,10 +1,10 @@
 # 🔐 Security Audit Report
 
-**Date:** 2026-07-27
+**Date:** 2026-07-28 (eighth pass; seventh pass 2026-07-27 retained below)
 **Score:** 99/100 🟢
 **Project:** FotosCraft (printbridge) — live at https://www.fotoscraft.com
 **Stacks:** Static site (vanilla JS) on Cloudflare Pages, Supabase (Postgres + Auth + Storage + Edge Functions), Stripe, Resend
-**Audited by:** security-skill v1.0.0 (seventh audit pass overall — see `HANDOFF.md` / project memory for passes 1–6)
+**Audited by:** `vibe-security` (eighth pass, 2026-07-28) layered on security-skill v1.0.0 (seventh pass, 2026-07-27) — see `HANDOFF.md` / project memory for passes 1–6
 
 ---
 
@@ -40,6 +40,157 @@
 
 **No critical or high findings.** 1 medium remaining (privacy policy), 3 low — 1 medium (SPF/DKIM/DMARC) was found and fixed live during this same audit session. Weighted average across applicable categories ≈ **99/100**.
 
+> **Eighth pass (2026-07-28) delta:** the privacy-policy medium is now **closed** (`privacy.html` +
+> `terms.html` shipped, PostHog consent-gated), so category 18 goes to 100. Category 15 keeps its
+> deduction but for a *different* reason than the table records — see "DMARC has no `rua`" below.
+> Two new lows found, one fixed. Score unchanged at 99/100.
+
+---
+
+## 🆕 Eighth Pass — 2026-07-28 (`vibe-security`)
+
+Full re-audit against the live site: client bundle, all six edge functions, every migration, the
+local worker, git history, and live DNS. **No critical or high findings.** `verify-security.sh`
+re-run against production: **17/17 anon-reachable checks pass, 0 failures** (write-probe checks
+skipped — no new throwaway accounts created this pass).
+
+### ✅ Fixed this pass
+
+**Timing-unsafe secret comparison on two webhook endpoints — FIXED**
+**Category:** 05 — Cryptography
+**Where:** `supabase/functions/notify-bid-placed/index.ts:40` (`x-webhook-secret`),
+`supabase/functions/video-job-poller/index.ts:104` (`x-poller-secret`)
+**Problem:** both used `!==`, which short-circuits at the first differing byte, so response time is a
+function of how much of the supplied header matched. Network jitter buries this well past the point
+of practicality, so it was defence in depth rather than a demonstrated hole — but it is a one-line
+fix, and `video-job-poller` is deployed `--no-verify-jwt`, meaning that comparison is the *only*
+thing standing in front of it.
+**Fix applied:** a `secretMatches()` helper in each function comparing **SHA-256 digests** rather
+than raw strings. Digests are always 32 bytes, so the compare loop is fixed-iteration and there is
+no early length check to leak the secret's length — which a plain byte-wise compare would still
+need. Preserves the original fail-closed behaviour on an unset secret.
+**Redeploy required:** `supabase functions deploy notify-bid-placed --no-verify-jwt` and
+`supabase functions deploy video-job-poller --no-verify-jwt`. The `--no-verify-jwt` flag is
+mandatory on both and is recorded nowhere in the repo — there is no `config.toml`.
+
+**Mutable `search_path` on two functions — FIXED, migration 017 (`20260728164500`), applied**
+**Category:** 07 — Database Security
+**Where:** `public.jobs_guard_maker_update()` (007 §3, replaced by 014 §2) and
+`public.prune_request_log()` (006a)
+**Problem:** raised by the Supabase database linter (`0011_function_search_path_mutable`). Every
+other function in the schema carries `SET search_path = public`; these two were the exceptions.
+**Neither was exploitable** — `jobs_guard_maker_update` is SECURITY INVOKER (so it lacks the
+privilege swap the lint is really warning about) and its only external call, `auth.uid()`, is
+already schema-qualified; `prune_request_log` is plain SQL fired by pg_cron under the job owner's
+own search_path, which no client can influence. Applied as hygiene so the next audit reads one line
+instead of re-deriving this paragraph.
+**Verification:** `proconfig` lives in `pg_proc`, which PostgREST does not expose, so there is no
+client-reachable probe the way #27/#28 have one — no `verify-security.sh` check was added. Re-run
+the dashboard linter; both warnings should be gone.
+
+### 🔵 New lows (open, deferred by user)
+
+- **`video-worker-proxy action=upload` has no `Content-Length` ceiling** (`index.ts:150`). Frequency
+  is capped at 1/min/user but *volume* is not, and the body streams straight through the edge
+  function to the GPU box. Signup auto-confirms and is free, so one account is 1,440 uploads/day of
+  arbitrary size, billed as Supabase egress on the way in and written to the worker's disk on the
+  way out. (Category 14)
+- **`jobs.id` is client-chosen from a guessable clock** — `app.js:747`, `"pb-u-" + Date.now()
+  .toString(36)`, into a `text PRIMARY KEY` the INSERT policy does not constrain. An attacker can
+  pre-insert rows at predicted millisecond timestamps to collide with a victim's job creation. The
+  1/min INSERT throttle bounds the reach and migration 007 §1 already closed the serious
+  consequence (storage reads are bound to `owner_id`), so this is a nuisance. Fix is a
+  `gen_random_uuid()::text` default. (Category 13)
+- **`printbridge-local-worker/server.py` traversal guard is subtly wrong** — `serve_job_file`
+  (line 253) uses `str(target).startswith(str(JOBS_DIR.resolve()))` with **no trailing separator**,
+  so a sibling directory named `jobs-anything` satisfies it via `/jobs/../jobs-backup/…`.
+  `Path.relative_to()` is the correct check. Only reachable while the worker is exposed, and it
+  still binds `127.0.0.1` — this sharpens the existing "delete it" recommendation rather than
+  changing its priority. (Category 12)
+
+### ⚠️ DMARC has no `rua` — the seventh pass's staged rollout cannot proceed
+
+**Category:** 15 — DNS & Email
+The seventh pass set `_dmarc.fotoscraft.com` to `"v=DMARC1; p=none;"` and recorded the next step as
+"monitor DMARC aggregate reports for ~1-2 weeks, then tighten `p=none` → `p=quarantine`."
+
+**That plan is inert as written.** The record has no `rua=` tag, so no reporting address was ever
+published and **no aggregate reports are being generated at all**. The observation window the
+tightening decision depends on is not running, and waiting longer will not start it.
+
+`p=none` also means a receiver seeing a forged `commissions@fotoscraft.com` is explicitly told to
+take no action — and that is the address that sends *"You got the job — payment has been confirmed"*
+with a live signed link to the print file. A maker who has actually bid is primed to expect exactly
+that mail, which makes it a well-shaped phishing target.
+
+**Fix (DNS — not applied, requires Cloudflare access):**
+```
+_dmarc.fotoscraft.com  TXT  "v=DMARC1; p=quarantine; rua=mailto:dmarc@fotoscraft.com; fo=1; pct=100"
+```
+Add a Cloudflare Email Routing rule for `dmarc@fotoscraft.com` → a real mailbox. Keeping `rua` on
+the same domain avoids needing an external-destination authorization record. If you would rather
+keep the staged rollout, publish `rua=` with `p=none` **now** so the window actually starts, then
+move to `p=quarantine` on real data.
+
+**Correcting the seventh pass's finding text:** it reported "zero email authentication." That was
+true when written and is not now. Current live state, confirmed by `dig`: apex SPF
+`include:_spf.mx.cloudflare.net` (Cloudflare inbound routing), `send.fotoscraft.com` SPF
+`include:amazonses.com` (Resend's outbound path), DKIM published at
+`resend._domainkey.fotoscraft.com`. Mail sends `From: commissions@fotoscraft.com` (apex) with the
+Return-Path on `send.` — **relaxed DMARC alignment makes that correct**, since both are the same
+organizational domain. Do not "fix" the apex SPF by adding `amazonses.com` to it.
+
+### 🟢 Supabase linter warnings triaged — 14 of 17 are false positives
+
+The dashboard's security advisor reports 14 `anon_/authenticated_security_definer_function_
+executable` warnings across `bids_rate_limit`, `bids_set_bidder_name`, `increment_bids_count`,
+`decrement_bids_count`, `jobs_rate_limit`, `jobs_edit_rate_limit`, `maker_profiles_rate_limit`.
+
+**All seven are `RETURNS TRIGGER`, and the exploit path the lint names does not exist.** Probed
+directly against production with the anon key rather than reasoned about:
+
+```
+POST /rest/v1/rpc/increment_bids_count   →  PGRST202 "no matches were found in the schema cache"
+POST /rest/v1/rpc/bids_set_bidder_name   →  PGRST202
+POST /rest/v1/rpc/jobs_rate_limit        →  PGRST202
+```
+
+PostgREST excludes trigger functions from its RPC surface entirely; Postgres would refuse anyway
+(`0A000`, "trigger functions can only be called as triggers"). `REVOKE EXECUTE ... FROM anon,
+authenticated` would silence the lint and is safe — **EXECUTE on a trigger function is checked at
+`CREATE TRIGGER` time, not at fire time** — but it buys nothing real. **Recommendation: leave them.**
+
+The remaining advisor warning, `auth_leaked_password_protection`, **is** worth acting on: a HaveIBeenPwned
+check at signup, one dashboard toggle (Authentication → Providers → Email → expanded panel).
+Makers' accounts hold signed download links to buyers' print files, so credential stuffing has a
+real target. Note it is **Pro-plan only** — the password *minimum* (already set to 8) is on all plans.
+
+### 📌 Corrections to earlier passes
+
+- **`request_log` retention was already solved and I nearly re-reported it.** `prune_request_log()`
+  has existed since migration 006a (`RETURNS void LANGUAGE sql`, daily pg_cron `prune-request-log`
+  at 04:17, 1-day retention). What *does* still stand: every rate limiter returns `true` on any
+  `request_log` error that is not `23505`, and they all share one table — so they fail open
+  *together*, and the fail-open branch logs as an ordinary `console.error` rather than something
+  alertable.
+- **Stripe test mode is deliberate, not a finding.** `site/config.js` ships `pk_test_…` and
+  `HANDOFF.md` still lists the `pk_live_` swap as open. Confirmed with the user: **not live yet, test
+  mode is intentional pre-launch.** Re-check at actual launch, and check `STRIPE_SECRET_KEY` — not
+  the publishable key, which is dead config that nothing in the JS reads (checkout is a top-level
+  redirect to a server-minted session). Live-mode `whsec_` is a *different value*; the endpoint must
+  be re-created in live mode, not just re-keyed.
+- **Clean this pass, re-verified:** no secrets anywhere in git history (only `whsec_...` placeholder
+  comments); `safeText()` used at every `innerHTML` interpolation, with attribute-context
+  interpolations limited to DB-generated UUIDs and `encodeURIComponent` output; no stray files in the
+  deploy root (`/_headers`, `/.DS_Store`, `/.git/config`, `/.wrangler/cache/wrangler-account.json`,
+  `/HANDOFF.md` all 404 live).
+
+---
+
+## 📄 Seventh Pass — 2026-07-27 (security-skill v1.0.0)
+
+*Retained as written. See the eighth-pass corrections above before acting on any item in this section.*
+
 ---
 
 ## What this audit covered
@@ -69,7 +220,11 @@ _dmarc.fotoscraft.com  TXT  "v=DMARC1; p=none;"
 **Verified live** via `dig` against the local resolver, 1.1.1.1, and 8.8.8.8 — SPF, DKIM, MX, and DMARC all resolve correctly. Also deleted two stale `_vercel` TXT domain-verification records left over from before the move to Cloudflare Pages (harmless, but dead weight).
 **Next step (not urgent):** monitor DMARC aggregate reports in Resend for ~1-2 weeks, then tighten `p=none` → `p=quarantine`.
 
-### 2. No privacy policy or terms of service page on a live product handling payments and PII
+### 2. No privacy policy or terms of service page on a live product handling payments and PII — ✅ RESOLVED 2026-07-27 (commit `d3ae80d`)
+> `site/privacy.html` and `site/terms.html` shipped, and PostHog is now consent-gated behind
+> `fc_analytics_consent` (`app.js:51`) with a decline path that never loads the script. Verified
+> live during the eighth pass. Finding text retained below for the record.
+
 **Category:** 18 — Compliance & GDPR
 **Where:** `site/*.html` (9 pages total: index, create, marketplace, makers, pricing, about, dashboard, faq, 404) — none link to or contain a privacy/terms page
 **Problem:** The site collects email + auth data (Supabase Auth), runs PostHog analytics unconditionally on every page load (`app.js:4-8`, no consent gate), and processes real payments through Stripe — but there is no privacy policy, no terms of service, and no cookie/analytics consent mechanism anywhere on the site.
@@ -110,10 +265,32 @@ _dmarc.fotoscraft.com  TXT  "v=DMARC1; p=none;"
 
 ---
 
-## 📅 Next Steps
+## 📅 Next Steps (rewritten 2026-07-28, eighth pass)
 
-1. ~~Verify the Resend sending domain and add SPF/DKIM/DMARC~~ — **done 2026-07-27**, see above.
-2. **Add a privacy policy + terms page**, and consider gating PostHog behind a consent banner if EU traffic is a real segment of your users. Remaining medium finding.
-3. **Optional hardening:** add a CAA record; delete the dormant local worker server if truly unused; monitor DMARC reports for ~1-2 weeks then tighten `p=none` → `p=quarantine`.
+**Do now:**
+1. **Redeploy the two edge functions** changed this pass —
+   `supabase functions deploy notify-bid-placed --no-verify-jwt` and
+   `supabase functions deploy video-job-poller --no-verify-jwt`. The fix is committed but not live
+   until this runs.
+2. **Add `rua=` to the DMARC record.** Without it the seventh pass's "monitor for 1-2 weeks then
+   tighten" plan cannot start — no reports are being generated. See the eighth-pass section for the
+   exact record.
 
-Run `/security-fix` if you want help drafting a minimal privacy-policy page. Nothing above requires touching the database, RLS, or edge functions.
+**Do before launch (i.e. when Stripe goes live):**
+3. **Swap `STRIPE_SECRET_KEY` to `sk_live_`, re-create the webhook endpoint in live mode** to get a
+   live-mode `whsec_`, and update `stripeKey` in `site/config.js` to `pk_live_`. Test mode is
+   deliberate today; this is the item that must not be forgotten at launch.
+4. **Enable leaked-password protection** (Authentication → Providers → Email). Pro plan only.
+
+**Optional hardening, unchanged in priority:**
+5. Add a `Content-Length` ceiling to `video-worker-proxy action=upload`.
+6. Give `jobs.id` a `gen_random_uuid()::text` default instead of a client-chosen clock value.
+7. Add a CAA record.
+8. Delete `printbridge-local-worker/server.py` if truly unused — that closes the no-auth exposure
+   and the `startswith` traversal bug in one move.
+
+**Explicitly do NOT do:** revoke EXECUTE on the seven trigger functions the Supabase advisor flags
+(false positives, proven by probe — see above), or add `amazonses.com` to the apex SPF record
+(relaxed DMARC alignment already covers it).
+
+Nothing above requires touching RLS policies.

@@ -32,12 +32,41 @@ function mailSubject(str: string): string {
   return String(str ?? "").replace(/[\r\n\t]+/g, " ").trim().slice(0, 150);
 }
 
+// Comparing a secret is not the same as comparing a string. `!==` short-circuits
+// at the first differing byte, so how long it takes is a function of how much of
+// the supplied header matched — over enough samples that is the secret itself,
+// recovered one byte at a time. Network jitter buries the signal well past the
+// point of practicality here, so this is defence in depth rather than a
+// demonstrated hole; same reasoning as mailSubject() above.
+//
+// Compares SHA-256 DIGESTS rather than the raw strings. Digests are always 32
+// bytes, so the loop runs a fixed number of iterations and there is never a
+// length check to short-circuit on — a plain byte-wise compare would still have
+// to bail early when the lengths differ, which leaks the secret's length.
+//
+// Returns false on an unset secret, keeping the original fail-closed behaviour:
+// a function deployed without DB_WEBHOOK_SECRET rejects everything rather than
+// accepting an empty header.
+async function secretMatches(supplied: string | null, expected: string): Promise<boolean> {
+  if (!expected) return false;
+  const enc = new TextEncoder();
+  const [a, b] = await Promise.all([
+    crypto.subtle.digest("SHA-256", enc.encode(supplied ?? "")),
+    crypto.subtle.digest("SHA-256", enc.encode(expected)),
+  ]);
+  const x = new Uint8Array(a);
+  const y = new Uint8Array(b);
+  let diff = 0;
+  for (let i = 0; i < x.length; i++) diff |= x[i] ^ y[i];
+  return diff === 0;
+}
+
 Deno.serve(async (req: Request) => {
   if (req.method !== "POST") return new Response("Method not allowed", { status: 405 });
 
   // Verify this came from Supabase DB webhook, not an arbitrary caller
   const webhookSecret = Deno.env.get("DB_WEBHOOK_SECRET") ?? "";
-  if (!webhookSecret || req.headers.get("x-webhook-secret") !== webhookSecret) {
+  if (!(await secretMatches(req.headers.get("x-webhook-secret"), webhookSecret))) {
     console.error("[notify-bid-placed] Unauthorized request");
     return new Response("Unauthorized", { status: 401 });
   }
