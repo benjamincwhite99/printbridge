@@ -115,11 +115,20 @@ async function uploadResultFile(
     return null;
   }
   const bytes = await fileResp.arrayBuffer();
-  const contentType = fileResp.headers.get("content-type") ?? "application/octet-stream";
   const storagePath = `${userId}/${jobId}/${filename}`;
+  // contentType is pinned, not inherited. This used to be the worker's own
+  // response header — a remote box deciding how Storage would later serve the
+  // file back, which is the same hole db.js had with the browser-supplied
+  // File.type: a `text/html` response would have been stored as text/html and
+  // RENDERED when the maker opened the download. These are GLB/STL binaries.
+  // Nothing written to this bucket should ever render.
+  //
+  // It is also what makes the bucket's allowed_mime_types allowlist (migration
+  // 018) safe to keep at exactly one entry — every writer now sends this and
+  // only this. Widening it here means widening it there too.
   const { error: uploadErr } = await supa.storage
     .from("job-files")
-    .upload(storagePath, bytes, { contentType, upsert: true });
+    .upload(storagePath, bytes, { contentType: "application/octet-stream", upsert: true });
   if (uploadErr) {
     console.error(`[video-job-poller] storage upload failed for ${storagePath}:`, uploadErr.message);
     return null;
