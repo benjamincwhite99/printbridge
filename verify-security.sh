@@ -25,6 +25,10 @@
 # profile row #15 already made. #26 is anon-only and needs no account at all.
 #
 # #24 MUST STAY AHEAD OF #15 and #25 behind it — see the note on #24.
+#
+# #27 (ninth audit, migration 018) needs only FC_TEST_EMAIL/FC_TEST_PASSWORD.
+# It uploads to Storage, but to fixed paths with x-upsert, so runs do not
+# accumulate — see the note above it for why fixed and not unique.
 
 set -uo pipefail
 cd "$(dirname "$0")"
@@ -588,6 +592,66 @@ print(json.loads(base64.urlsafe_b64decode(p+'='*(-len(p)%4)))['sub'])" "$tok2")
             bad "unexpected response, cannot tell what the bidder can read: $(echo "$peek" | head -c 200)"
           fi
         fi
+      fi
+    fi
+  fi
+fi
+
+# ── #27 (ninth audit, migration 018) ─────────────────────────────────────────
+# Asserts the job-files bucket refuses a renderable content-type.
+#
+# site/db.js and video-job-poller both pin application/octet-stream now, but
+# those are client and edge-function code — a hand-rolled Storage call skips
+# both, which is the whole reason the bucket carries allowed_mime_types. This
+# check goes straight at Storage the way that hand-rolled call would.
+#
+# Own sign-in rather than riding the block above: this needs nothing that block
+# built, and threading it into that nesting buys only a shared token.
+#
+# Writes, but does not accumulate. Both probes use fixed paths under the test
+# account's own folder with x-upsert, so a hundred runs leave the same one file.
+# There is no DELETE policy on storage.objects (006b grants INSERT/UPDATE only),
+# so nothing here can clean up after itself — hence fixed paths instead of
+# unique ones, and hence the loud path in the failure message.
+if [ -z "${FC_TEST_EMAIL:-}" ] || [ -z "${FC_TEST_PASSWORD:-}" ]; then
+  echo
+  printf '  \033[33mSKIP\033[0m  #27 needs FC_TEST_EMAIL + FC_TEST_PASSWORD (a throwaway account)\n'
+else
+  tok27=$(curl -s -X POST "$URL/auth/v1/token?grant_type=password" \
+    -H "apikey: $KEY" -H "Content-Type: application/json" \
+    -d "{\"email\":\"$FC_TEST_EMAIL\",\"password\":\"$FC_TEST_PASSWORD\"}" \
+    | python3 -c 'import sys,json;print(json.load(sys.stdin).get("access_token",""))')
+  if [ -z "$tok27" ]; then
+    echo; bad "could not sign in as $FC_TEST_EMAIL — #27 did not run"
+  else
+    uid27=$(python3 -c "
+import base64,json,sys
+p=sys.argv[1].split('.')[1]
+print(json.loads(base64.urlsafe_b64decode(p+'='*(-len(p)%4)))['sub'])" "$tok27")
+    S27=(-H "apikey: $KEY" -H "Authorization: Bearer $tok27" -H "x-upsert: true")
+
+    echo
+    echo "#27 job-files must refuse a renderable content-type (018)"
+
+    # Positive control FIRST. Without it, a rejection below proves nothing —
+    # a bad path, an expired token or an RLS denial all look like success, and
+    # the check would pass loudest exactly when it is most broken.
+    ctl=$(curl -s -o /dev/null -w '%{http_code}' -X POST \
+      "$URL/storage/v1/object/job-files/$uid27/verify-security/probe.bin" \
+      "${S27[@]}" -H "Content-Type: application/octet-stream" --data-binary 'probe')
+    if [ "$ctl" != "200" ]; then
+      bad "control upload returned $ctl, not 200 — #27 cannot distinguish a mime rejection from a broken probe, so its result means nothing"
+    else
+      svg='<svg xmlns="http://www.w3.org/2000/svg"><script>1</script></svg>'
+      resp=$(curl -s -X POST \
+        "$URL/storage/v1/object/job-files/$uid27/verify-security/probe.svg" \
+        "${S27[@]}" -H "Content-Type: image/svg+xml" --data-binary "$svg")
+      if echo "$resp" | grep -qi 'mime type\|invalid_mime_type\|not supported'; then
+        ok "storage refused image/svg+xml (control upload succeeded, so this is the mime check talking)"
+      elif echo "$resp" | grep -q '"Key"\|"Id"'; then
+        bad "STORAGE ACCEPTED image/svg+xml — it will be served renderable from the storage origin to whoever downloads it. Apply migration 018, then DELETE $uid27/verify-security/probe.svg by hand (no DELETE policy exists): $(echo "$resp" | head -c 160)"
+      else
+        bad "unexpected response, cannot tell whether the mime allowlist held: $(echo "$resp" | head -c 200)"
       fi
     fi
   fi
