@@ -26,7 +26,7 @@
 #
 # #24 MUST STAY AHEAD OF #15 and #25 behind it — see the note on #24.
 #
-# #27 (ninth audit, migration 018) needs only FC_TEST_EMAIL/FC_TEST_PASSWORD.
+# #29 (ninth audit, migration 018) needs only FC_TEST_EMAIL/FC_TEST_PASSWORD.
 # It uploads to Storage, but to fixed paths with x-upsert, so runs do not
 # accumulate — see the note above it for why fixed and not unique.
 
@@ -597,7 +597,7 @@ print(json.loads(base64.urlsafe_b64decode(p+'='*(-len(p)%4)))['sub'])" "$tok2")
   fi
 fi
 
-# ── #27 (ninth audit, migration 018) ─────────────────────────────────────────
+# ── #29 (ninth audit, migration 018) ─────────────────────────────────────────
 # Asserts the job-files bucket refuses a renderable content-type.
 #
 # site/db.js and video-job-poller both pin application/octet-stream now, but
@@ -615,14 +615,14 @@ fi
 # unique ones, and hence the loud path in the failure message.
 if [ -z "${FC_TEST_EMAIL:-}" ] || [ -z "${FC_TEST_PASSWORD:-}" ]; then
   echo
-  printf '  \033[33mSKIP\033[0m  #27 needs FC_TEST_EMAIL + FC_TEST_PASSWORD (a throwaway account)\n'
+  printf '  \033[33mSKIP\033[0m  #29 needs FC_TEST_EMAIL + FC_TEST_PASSWORD (a throwaway account)\n'
 else
   tok27=$(curl -s -X POST "$URL/auth/v1/token?grant_type=password" \
     -H "apikey: $KEY" -H "Content-Type: application/json" \
     -d "{\"email\":\"$FC_TEST_EMAIL\",\"password\":\"$FC_TEST_PASSWORD\"}" \
     | python3 -c 'import sys,json;print(json.load(sys.stdin).get("access_token",""))')
   if [ -z "$tok27" ]; then
-    echo; bad "could not sign in as $FC_TEST_EMAIL — #27 did not run"
+    echo; bad "could not sign in as $FC_TEST_EMAIL — #29 did not run"
   else
     uid27=$(python3 -c "
 import base64,json,sys
@@ -631,7 +631,7 @@ print(json.loads(base64.urlsafe_b64decode(p+'='*(-len(p)%4)))['sub'])" "$tok27")
     S27=(-H "apikey: $KEY" -H "Authorization: Bearer $tok27" -H "x-upsert: true")
 
     echo
-    echo "#27 job-files must refuse a renderable content-type (018)"
+    echo "#29 job-files must refuse a renderable content-type (018)"
 
     # Positive control FIRST. Without it, a rejection below proves nothing —
     # a bad path, an expired token or an RLS denial all look like success, and
@@ -640,7 +640,7 @@ print(json.loads(base64.urlsafe_b64decode(p+'='*(-len(p)%4)))['sub'])" "$tok27")
       "$URL/storage/v1/object/job-files/$uid27/verify-security/probe.bin" \
       "${S27[@]}" -H "Content-Type: application/octet-stream" --data-binary 'probe')
     if [ "$ctl" != "200" ]; then
-      bad "control upload returned $ctl, not 200 — #27 cannot distinguish a mime rejection from a broken probe, so its result means nothing"
+      bad "control upload returned $ctl, not 200 — #29 cannot distinguish a mime rejection from a broken probe, so its result means nothing"
     else
       svg='<svg xmlns="http://www.w3.org/2000/svg"><script>1</script></svg>'
       resp=$(curl -s -X POST \
