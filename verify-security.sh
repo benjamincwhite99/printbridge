@@ -691,6 +691,46 @@ for fn in video-job-poller notify-bid-placed; do
   fi
 done
 
+# ── #31 (ninth audit) ────────────────────────────────────────────────────────
+# Stripe must be able to REACH the webhook, and the signature must still gate it.
+#
+# Stripe sends stripe-signature and nothing else — no Authorization header, no
+# apikey. While stripe-webhook is deployed with verify_jwt on, the platform
+# gateway 401s every delivery before the function runs, and the failure is
+# invisible from inside the product: checkout still redirects, Stripe still shows
+# the payment as succeeded, and only Stripe's own dashboard records the failing
+# delivery. paid_at is never set, the job never reaches in_progress,
+# accepted_maker_id is never assigned and the maker never gets the files email.
+#
+# Confirmed unreachable on 2026-07-29 in BOTH forms, the bare URL and the
+# ?apikey= variant — so there is no endpoint URL that makes it work. The fix is
+# a redeploy with --no-verify-jwt, which is safe because constructEventAsync
+# rejects anything unsigned with a 400.
+#
+# Three outcomes, and the status code alone cannot separate them:
+#   gateway JSON / no-auth-header → verify_jwt is ON, deliveries are bouncing
+#   400 + invalid signature       → reachable, and the signature check works
+#   200                           → an unsigned event was ACCEPTED, which would
+#                                   mean anyone can mark any job paid
+# Read-only: the signature is deliberately bogus, so no event is ever processed.
+echo
+echo "#31 Stripe must reach the webhook, and the signature must gate it"
+sig_resp=$(curl -s -X POST "$URL/functions/v1/stripe-webhook" \
+  -H "Content-Type: application/json" -H "stripe-signature: t=1,v1=deadbeef" \
+  -d '{"type":"checkout.session.completed"}')
+sig_code=$(curl -s -o /dev/null -w '%{http_code}' -X POST "$URL/functions/v1/stripe-webhook" \
+  -H "Content-Type: application/json" -H "stripe-signature: t=1,v1=deadbeef" \
+  -d '{"type":"checkout.session.completed"}')
+if echo "$sig_resp" | grep -q 'UNAUTHORIZED_NO_AUTH_HEADER\|Missing authorization header'; then
+  bad "STRIPE CANNOT REACH THE WEBHOOK — verify_jwt is on, so every delivery is 401'd at the gateway and no payment is ever recorded (paid_at stays null, the maker is never hired or emailed). Redeploy: supabase functions deploy stripe-webhook --no-verify-jwt"
+elif [ "$sig_code" = "200" ]; then
+  bad "WEBHOOK ACCEPTED AN UNSIGNED EVENT — signature verification is not running, so anyone can mark any job paid and hire any maker"
+elif [ "$sig_code" = "400" ]; then
+  ok "webhook is reachable and refused a bogus signature (400)"
+else
+  bad "unexpected response from stripe-webhook (http $sig_code): $(echo "$sig_resp" | head -c 160)"
+fi
+
 echo
 echo "────────────────────────────────────────"
 printf 'passed %d, failed %d\n' "$pass" "$fail"
