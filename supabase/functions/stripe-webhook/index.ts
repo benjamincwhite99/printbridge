@@ -205,13 +205,21 @@ Deno.serve(async (req: Request) => {
   // Storage RLS entirely. Pointing it at <victim_uid>/... and paying the Stripe
   // minimum would have emailed a 7-day link to someone else's file. Signing is
   // only safe for paths inside the owner's own folder.
+  // startsWith alone is a prefix test, not a containment test: <owner>/../<victim>/x
+  // satisfies it. Whether that actually escapes depends on whether Storage treats
+  // ".." as a literal key segment (harmless) or normalises the path (not
+  // harmless) — unverified either way, and the consequence if it normalises is
+  // exactly what this check exists to prevent. One segment test removes the
+  // question. Split on "/" rather than matching the substring so a legitimate
+  // "..." or "a..b" in a filename is not rejected.
   const rawPath = job.file_url ? toStoragePath(job.file_url as string) : null;
-  if (rawPath && !rawPath.startsWith(`${job.owner_id}/`)) {
+  const confined = !!rawPath
+    && rawPath.startsWith(`${job.owner_id}/`)
+    && !rawPath.split("/").includes("..");
+  if (rawPath && !confined) {
     console.error(`[stripe-webhook] refusing to sign out-of-folder path for job=${jobId}: ${rawPath}`);
   }
-  const fileUrl = rawPath && rawPath.startsWith(`${job.owner_id}/`)
-    ? await signedUrl(supa, rawPath)
-    : null;
+  const fileUrl = confined ? await signedUrl(supa, rawPath as string) : null;
   const html = `
     <div style="font-family: sans-serif; max-width: 520px; margin: 0 auto;">
       <h2 style="color: #059669;">You got the job!</h2>

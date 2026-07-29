@@ -67,8 +67,24 @@ async function sendEmail(to: string, subject: string, html: string) {
   if (!res.ok) console.error("[video-job-poller] Resend failed:", await res.text());
 }
 
+// `badge` was escaped here and `score` was not, one interpolation apart. The
+// TypeScript annotation says number, but this value arrives as JSON from the
+// worker over the tunnel and nothing checks it at runtime — a worker answering
+// {"score": "<img src=x onerror=…>"} put that straight into an email sent from
+// our own verified, DKIM-signed sender.
+//
+// Neither does the DB catch it: video_jobs.score is INT, so a string is
+// rejected there, but that UPDATE's error is not checked and the email is built
+// from snap.score directly rather than from what was stored.
+//
+// Coerced rather than escaped. Escaping would render the injection harmlessly
+// as text; a score is a number or it is nothing, and saying so here means the
+// email cannot carry worker-authored anything.
 function readyEmailHtml(score: number | null, badge: string | null) {
-  const scoreText = score != null ? `Score ${score}/100${badge ? ` (${esc(badge)})` : ""}` : "Ready to view";
+  const n = Number(score);
+  const scoreText = score != null && Number.isFinite(n)
+    ? `Score ${Math.round(n)}/100${badge ? ` (${esc(badge)})` : ""}`
+    : "Ready to view";
   return `
     <div style="font-family: sans-serif; max-width: 520px; margin: 0 auto;">
       <h2 style="color: #059669;">Your 3D model is ready</h2>

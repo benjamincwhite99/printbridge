@@ -657,6 +657,40 @@ print(json.loads(base64.urlsafe_b64decode(p+'='*(-len(p)%4)))['sub'])" "$tok27")
   fi
 fi
 
+# ── #30 (ninth audit) ────────────────────────────────────────────────────────
+# The two secret-gated functions must be reachable AND refusing.
+#
+# video-job-poller and notify-bid-placed are invoked by pg_cron and by a DB
+# webhook, neither of which sends an Authorization header — so both are deployed
+# --no-verify-jwt and their own secret check is the entire gate. Redeploying
+# either without the flag flips verify_jwt back on, and then the platform
+# gateway 401s the caller before the function ever runs. Nothing errors: the
+# cron row keeps firing, the function is "ACTIVE" in the dashboard, and video
+# reconstructions simply stop completing. That is exactly what happened on
+# 2026-07-29 while deploying the content-type fix.
+#
+# Two failure directions, and telling them apart is the whole point:
+#   gateway JSON (UNAUTHORIZED_NO_AUTH_HEADER) → verify_jwt is back ON, the
+#     caller is locked out, redeploy with --no-verify-jwt
+#   plain "Unauthorized"                       → our own check, working
+#   200                                        → the secret gate is GONE
+# Anon-only and read-only; sends no secret and therefore can never succeed.
+for fn in video-job-poller notify-bid-placed; do
+  echo
+  echo "#30 $fn must be gateway-reachable and secret-gated"
+  resp=$(curl -s -X POST "$URL/functions/v1/$fn")
+  code=$(curl -s -o /dev/null -w '%{http_code}' -X POST "$URL/functions/v1/$fn")
+  if echo "$resp" | grep -q 'UNAUTHORIZED_NO_AUTH_HEADER\|Missing authorization header'; then
+    bad "$fn IS LOCKED OUT AT THE GATEWAY — verify_jwt got turned back on, so pg_cron/the DB webhook cannot reach it and its work has silently stopped. Redeploy: supabase functions deploy $fn --no-verify-jwt"
+  elif [ "$code" = "200" ]; then
+    bad "$fn RAN WITHOUT A SECRET — its secret check is missing or its env var is unset, and anyone can invoke it"
+  elif [ "$code" = "401" ]; then
+    ok "$fn reachable, and its own secret check refused an unauthenticated call"
+  else
+    bad "unexpected response from $fn (http $code), cannot tell whether it is reachable or gated: $(echo "$resp" | head -c 160)"
+  fi
+done
+
 echo
 echo "────────────────────────────────────────"
 printf 'passed %d, failed %d\n' "$pass" "$fail"
