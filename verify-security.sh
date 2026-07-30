@@ -725,8 +725,14 @@ if echo "$sig_resp" | grep -q 'UNAUTHORIZED_NO_AUTH_HEADER\|Missing authorizatio
   bad "STRIPE CANNOT REACH THE WEBHOOK — verify_jwt is on, so every delivery is 401'd at the gateway and no payment is ever recorded (paid_at stays null, the maker is never hired or emailed). Redeploy: supabase functions deploy stripe-webhook --no-verify-jwt"
 elif [ "$sig_code" = "200" ]; then
   bad "WEBHOOK ACCEPTED AN UNSIGNED EVENT — signature verification is not running, so anyone can mark any job paid and hire any maker"
+elif [ "$sig_code" = "503" ]; then
+  # The check this branch exists for. Before the function distinguished them,
+  # an unset secret returned the same 400 as a forged request, so #31 went green
+  # against a webhook that could never accept a real event — the check passing
+  # loudest in the state it was written to catch.
+  bad "STRIPE_WEBHOOK_SECRET IS NOT SET — the webhook rejects every delivery as unsigned, including genuine ones, so no payment can ever be recorded. Add the destination in Stripe, then: supabase secrets set STRIPE_WEBHOOK_SECRET=whsec_..."
 elif [ "$sig_code" = "400" ]; then
-  ok "webhook is reachable and refused a bogus signature (400)"
+  ok "webhook is reachable, has a signing secret, and refused a bogus signature (400)"
 else
   bad "unexpected response from stripe-webhook (http $sig_code): $(echo "$sig_resp" | head -c 160)"
 fi

@@ -67,6 +67,21 @@ Deno.serve(async (req: Request) => {
   const webhookSecret = Deno.env.get("STRIPE_WEBHOOK_SECRET") ?? "";
   const body = await req.text();
 
+  // An unset secret used to be indistinguishable from an attack: `?? ""` made
+  // constructEventAsync reject every delivery as unsigned, so a total outage —
+  // no secret, no payments ever recorded — presented as the same 400 "Invalid
+  // signature" that a forged request gets. Nothing in the product looks wrong
+  // and the endpoint even appears to be defending itself correctly.
+  //
+  // 503 rather than 400 so Stripe treats it as retryable and the deliveries
+  // queue up visibly instead of being discarded, and so verify-security.sh #31
+  // can tell "configured and gating" apart from "gating because it has nothing
+  // to gate with". Same shape as video-worker-proxy's not-configured branch.
+  if (!webhookSecret) {
+    console.error("[stripe-webhook] STRIPE_WEBHOOK_SECRET is not set — every delivery is being rejected as unsigned and no payment can be recorded");
+    return new Response("Webhook secret not configured", { status: 503 });
+  }
+
   let event: Stripe.Event;
   try {
     event = await stripe.webhooks.constructEventAsync(body, sig, webhookSecret);
