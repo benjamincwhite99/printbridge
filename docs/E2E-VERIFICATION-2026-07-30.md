@@ -4,7 +4,8 @@ First full end-to-end run of the marketplace loop against production, driven in 
 browser with two real accounts. This closes the launch-checklist item that had been open
 since June (`HANDOFF.md` "End-to-end test", `STRATEGY.md` task #12).
 
-**Verdict: the money path works. The paths around it have three real bugs.**
+**Verdict: the money path works. The paths around it had three real bugs — all three are
+now fixed, deployed and re-verified on production (commit `4df8a88`).**
 
 - Environment: production — `www.fotoscraft.com` (Cloudflare Pages) + Supabase
   `upzezsbapkcdpaezrmox` + Stripe sandbox `acct_1Tii5AJyxvg6iKfn`.
@@ -80,12 +81,23 @@ fetch(URL.createObjectURL(file))         // -> "Failed to fetch"
 Video mode is unaffected — `setGeneratedPreview()` there receives a signed
 `https://…supabase.co` URL (`app.js:610-611`), which is allow-listed.
 
-**Knock-on:** `glbPreviewed` stays false and the mesh readout falls back to the filename,
-so the job is stored with `mesh_stats: "phoenix01-reconviagen-refined.glb"`. The
-marketplace detail panel's **MESH** field then shows a filename where a maker expects
-triangle/vertex counts — they bid without knowing the geometry.
-
 **Fix:** add `blob:` to `connect-src` in `site/_headers`. One token.
+
+**Status: FIXED and verified on production** (commit `4df8a88`). The model now renders and
+the badge reads "Drag to inspect GLB".
+
+**Correction to an earlier reading of this finding:** during the run I attributed the
+job's `mesh_stats` being a bare filename to this bug. It is not. `app.js:636` sets
+`meshStats.textContent = file.name` unconditionally for model uploads and nothing ever
+replaces it with geometry, so the MESH field shows a filename whether or not the preview
+renders — confirmed after the fix landed. That is the separate, already-known
+"model-upload path does no geometry inspection" gap (`HANDOFF.md` Known Issues #3), not a
+knock-on. Video mode is unaffected: it shows `Score N/100 (badge)` from the worker
+(`app.js:604`).
+
+It is still worth closing: a maker bidding on an uploaded model sees "model.glb" where they
+expect triangle and vertex counts. The viewer already has the parsed geometry once the
+preview loads, so the counts are available to write there now that the preview works.
 
 ### F2 — MAJOR — `makers.html` matched-jobs feed is fabricated and hides real jobs
 
@@ -110,6 +122,12 @@ hiding the ones that do. `marketplace.html` is unaffected (it reads `public_jobs
 call `marketplace.js` uses. Drop the `SEED_JOBS`/localStorage fallback or gate it behind
 `?demo=1`.
 
+**Status: FIXED and verified on production** (commit `4df8a88`). The same
+`print_shop` / PLA profile that previously reported "2 jobs match" with two fabricated
+cards now reports "0 jobs match" against the empty database, with the real empty state.
+On error it renders an empty feed rather than falling back to seeds a maker could waste a
+bid on.
+
 ### F3 — MAJOR — dashboard duplicates every card when you sign in from the dashboard
 
 `site/dashboard.js:466-546`. Signing in through the modal on `/dashboard` rendered the
@@ -133,7 +151,13 @@ easy to miss.
 **Impact:** the buyer's account page shows duplicate commissions on the screen where they
 are about to pay.
 
-**Fix:** `grid.replaceChildren()` at the top of `load()`, and keep only one registration.
+**Fix:** `grid.replaceChildren()` at the top of `load()`, plus a re-entrancy guard so
+overlapping calls collapse into one round of queries. Both registrations were kept
+deliberately — either one alone has a path where the tabs never leave their loading copy.
+
+**Status: FIXED and verified on production** (commit `4df8a88`). Through the same modal
+sign-in path that previously rendered 3 cards for 1 row: 1 DB row → 1 card, and the count
+held at 1 across three consecutive sign-out/sign-in cycles.
 
 ### F4 — MINOR — the preview failure is swallowed silently
 
