@@ -4,13 +4,25 @@ Last updated: 2026-06-23.
 
 ## Summary
 
-FotosCraft is a live 3D print commissioning marketplace at **fotoscraft.com** (redirects to **www.fotoscraft.com**), deployed on Vercel. Static multi-page site (vanilla JS, no framework) + Supabase backend + local TripoSR worker. The site is fully branded, SEO-ready, security-hardened, and one step from launch.
+FotosCraft is a live 3D print commissioning marketplace at **fotoscraft.com** (redirects to **www.fotoscraft.com**), deployed on **Cloudflare Pages** (deploy root `site/`, auto-deploys from `main`). Static multi-page site (vanilla JS, no framework) + Supabase backend + local TripoSR worker. The site is fully branded, SEO-ready, security-hardened, and one step from launch.
 
-**All code bugs are fixed as of 2026-06-22.** The site is production-ready from a code standpoint.
+> **Hosting note (2026-07-30):** the rest of this document still says Vercel in places. It
+> moved to Cloudflare Pages; the stale `_vercel` TXT records were deleted (see
+> `security-report.md:220`). Treat "Vercel" below as historical.
 
-**Two remaining user actions before payments work end-to-end:**
-1. Register the Stripe webhook (see Launch Checklist below)
-2. Swap in the Stripe live key (`pk_live_...`) in `site/config.js` → push → Vercel auto-deploys
+**Payments are verified working end to end as of 2026-07-30.** The Stripe webhook is
+registered and enforcing signatures, and a full sandbox purchase drove the job to
+`in_progress` and mailed the maker a signed download link. See
+`docs/E2E-VERIFICATION-2026-07-30.md`.
+
+**Remaining user action before real payments work:**
+1. Go live in Stripe: set `STRIPE_SECRET_KEY=sk_live_...` on the edge function and
+   re-create the webhook destination in live mode with its new `whsec_`.
+
+**Known open bugs found by that run** — see the verification doc for detail:
+- CSP `connect-src` is missing `blob:`, so the uploaded-model 3D preview never renders
+- `makers.js` serves a fabricated matched-jobs feed and hides real commissions
+- `dashboard.js` duplicates every card when you sign in from the dashboard
 
 ---
 
@@ -266,15 +278,23 @@ Buyer: dashboard.html → My Commissions
 - [x] Nav logged-in state chip fixed at tablet (margin-right: auto) + mobile (user label hidden, chip tightened)
 - [x] create.html mobile overflow fixed (grid `minmax` + viewer-shell aspect-ratio)
 - [x] makers.html hero canvas layering fixed (`isolation: isolate` + `z-index: -1`)
-- [ ] **Register Stripe webhook** — Stripe Dashboard → Developers → Webhooks → Add endpoint:
-  - URL: `https://upzezsbapkcdpaezrmox.supabase.co/functions/v1/stripe-webhook`
-  - Event: `checkout.session.completed`
-  - Copy signing secret (`whsec_...`) then run:
-    ```
-    supabase secrets set STRIPE_WEBHOOK_SECRET=whsec_... --project-ref upzezsbapkcdpaezrmox
-    ```
-- [ ] **Stripe live key** — get `pk_live_...` from Stripe Dashboard → Developers → API keys → update `stripeKey` in `site/config.js` → push
-- [ ] End-to-end test — submit commission, place bid, accept, confirm emails fire, maker marks delivered, buyer confirms complete
+- [x] **Register Stripe webhook** — DONE. Endpoint `we_1Tz3QPJyxvg6iKfnuW8EbFCr` is registered
+      and enabled on `https://upzezsbapkcdpaezrmox.supabase.co/functions/v1/stripe-webhook`
+      for `checkout.session.completed`. `STRIPE_WEBHOOK_SECRET` is set and the signature is
+      enforced (a bogus signature gets 400, not 503/401). Verified live on 2026-07-30 —
+      a real sandbox payment drove `paid_at`, `stripe_session_id`, `accepted_maker_id`
+      and `status=in_progress`. Any earlier note saying this was never registered is stale.
+- [ ] **Stripe live key** — get `pk_live_...` from Stripe Dashboard → Developers → API keys → update `stripeKey` in `site/config.js` → push.
+      Note `site/config.js`'s `stripeKey` is currently **dead config** — the site redirects
+      to Stripe Checkout and never loads Stripe.js, so nothing reads it. The value that
+      actually matters at launch is the **secret** key on the edge function
+      (`supabase secrets set STRIPE_SECRET_KEY=sk_live_...`), plus re-creating the webhook
+      destination in live mode and setting the new `whsec_`.
+- [x] End-to-end test — DONE 2026-07-30. Full loop driven in a real browser with two
+      accounts: commission → bid → accept → Stripe checkout (sandbox 4242) → webhook →
+      `in_progress` → maker downloads signed file → `delivered` → `complete`. All three
+      transactional emails delivered and rendered. See `docs/E2E-VERIFICATION-2026-07-30.md`
+      for the phase-by-phase record and the findings it turned up.
 - [ ] Google Search Console — verify domain (DNS TXT), submit sitemap, request indexing per page. Do LAST.
 
 ---

@@ -45,12 +45,17 @@ async function saveProfile(p) {
   return true;
 }
 
-function loadJobs() {
-  const jobs = [...(window.SEED_JOBS || [])];
-  try {
-    const stored = JSON.parse(localStorage.getItem("pb_jobs") || "[]");
-    return [...stored, ...jobs];
-  } catch { return jobs; }
+// The feed has to come from the same place the marketplace reads, or a maker is
+// shown commissions that do not exist while the real ones stay hidden — which is
+// exactly what SEED_JOBS + a localStorage key nothing writes any more was doing.
+async function loadJobs() {
+  const { data, error } = await window.db.getJobs();
+  if (error) {
+    // Better an honest empty feed than seed jobs a maker would waste a bid on.
+    console.warn("[makers] job feed unavailable:", error.message);
+    return [];
+  }
+  return data || [];
 }
 
 // ── Matching ──────────────────────────────────────────────
@@ -70,8 +75,9 @@ function materialOverlap(jobMaterials, makerMaterials) {
   );
 }
 
-function matchedJobs(profile) {
-  return loadJobs().filter((j) =>
+async function matchedJobs(profile) {
+  const jobs = await loadJobs();
+  return jobs.filter((j) =>
     statusMatchesMakerType(j.status, profile.type) &&
     materialOverlap(j.materials, profile.materials)
   );
@@ -153,13 +159,12 @@ function makerJobCard(job, profile) {
   return el;
 }
 
-function renderFeed(profile) {
+function renderFeed(profile, jobs) {
   const feed = document.getElementById("maker-feed");
   const empty = document.getElementById("feed-empty");
   if (!feed) return;
 
   feed.innerHTML = "";
-  const jobs = matchedJobs(profile);
 
   if (!jobs.length) {
     if (empty) empty.hidden = false;
@@ -196,7 +201,7 @@ function typeLabel(type) {
   return { modeler: "model provider", print_shop: "print shop", studio: "hybrid studio" }[type] || type;
 }
 
-function showFeed(profile) {
+async function showFeed(profile) {
   document.getElementById("view-register").hidden = true;
   const feedView = document.getElementById("view-feed");
   feedView.hidden = false;
@@ -204,11 +209,13 @@ function showFeed(profile) {
   document.getElementById("feed-greeting").textContent =
     `Welcome, ${profile.name}.`;
 
-  const jobCount = matchedJobs(profile).length;
+  // One fetch, then both the count and the cards read the same array — asking
+  // twice used to mean two round trips that could disagree.
+  const jobs = await matchedJobs(profile);
   document.getElementById("feed-summary").textContent =
-    `${jobCount} job${jobCount !== 1 ? "s" : ""} match your profile as a ${typeLabel(profile.type)} working with ${profile.materials.join(", ")}.`;
+    `${jobs.length} job${jobs.length !== 1 ? "s" : ""} ${jobs.length === 1 ? "matches" : "match"} your profile as a ${typeLabel(profile.type)} working with ${profile.materials.join(", ")}.`;
 
-  renderFeed(profile);
+  renderFeed(profile, jobs);
 }
 
 function showForm() {
@@ -253,7 +260,7 @@ function handleFormSubmit(e) {
       return;
     }
     if (err) err.hidden = true;
-    showFeed(profile);
+    await showFeed(profile);
   };
 
   if (window.auth) {
@@ -275,7 +282,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   if (form) form.addEventListener("submit", handleFormSubmit);
 
   if (profile) {
-    showFeed(profile);
+    await showFeed(profile);
   } else {
     showForm();
   }

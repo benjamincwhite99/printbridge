@@ -463,7 +463,23 @@ document.addEventListener("DOMContentLoaded", async () => {
 
   // Auth guard — require sign-in to see dashboard
   if (window.auth) {
+    // Both onAuthChange and requireAuth below are wired to load(), and Supabase
+    // fires more than one auth event per sign-in, so load() gets called several
+    // times over. Keeping both registrations is deliberate — either one alone
+    // has a path where the tabs never leave their loading copy — so instead the
+    // overlapping calls collapse here into one round of queries.
+    let loading = false;
     const load = async () => {
+      if (loading) return;
+      loading = true;
+      try {
+        await loadOnce();
+      } finally {
+        loading = false;
+      }
+    };
+
+    const loadOnce = async () => {
       const user = window.auth.getUser();
       if (!user) {
         // The three tabs otherwise sit on "Loading your commissions…" forever
@@ -474,6 +490,15 @@ document.addEventListener("DOMContentLoaded", async () => {
         return;
       }
       clearSignedOutState();
+
+      // load() can run more than once for a single sign-in — Supabase emits both
+      // INITIAL_SESSION and SIGNED_IN. Every grid below appends, so without this
+      // the same commission renders two or three times (and worse the longer the
+      // page lives), which reads as duplicate orders on the screen where the
+      // buyer is about to pay.
+      ["commissions-grid", "bids-grid", "video-jobs-grid"].forEach((id) => {
+        document.getElementById(id)?.replaceChildren();
+      });
 
       // Load buyer commissions
       const commissionsGrid = document.getElementById("commissions-grid");
