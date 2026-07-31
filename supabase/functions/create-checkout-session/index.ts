@@ -18,6 +18,26 @@ const CORS = {
 // Hardcoded — never trust the Origin header for redirect URLs
 const SUCCESS_URL = "https://www.fotoscraft.com/dashboard.html";
 
+// Where a physical print may be shipped. Stripe requires an explicit list —
+// there is no "anywhere" — so this is the destination side of the four
+// maker_profiles.region buckets ('North America', 'Europe', 'Australia',
+// 'Rest of world'), which is what makers filter and quote on.
+//
+// Widening this list is the whole of the work to open a new market, so keep it
+// here as one named const rather than inline in the session call.
+const SHIPPING_COUNTRIES = [
+  // North America
+  "US", "CA", "MX",
+  // Europe
+  "GB", "IE", "FR", "DE", "NL", "BE", "LU", "ES", "PT", "IT", "AT", "CH",
+  "DK", "SE", "NO", "FI", "IS", "PL", "CZ", "SK", "HU", "SI", "HR", "RO",
+  "BG", "GR", "EE", "LV", "LT",
+  // Australia / NZ
+  "AU", "NZ",
+  // Rest of world — the larger markets we can actually reach
+  "JP", "KR", "SG", "HK", "AE", "IL", "ZA", "BR", "CL", "IN",
+] as const;
+
 // Each call creates a real Stripe session; cap it per user per minute.
 // deno-lint-ignore no-explicit-any
 async function underRateLimit(supa: any, userId: string): Promise<boolean> {
@@ -107,10 +127,13 @@ Deno.serve(async (req: Request) => {
     });
   }
 
-  // 5. Fetch bid price from DB — never use a client-supplied price
+  // 5. Fetch bid price from DB — never use a client-supplied price.
+  // `specialty` rides along on the same read for the same reason price does:
+  // it decides whether the buyer is asked for a home address, so it must come
+  // from the row the maker wrote at bid time, not from this request's body.
   const { data: bid, error: bidErr } = await supa
     .from("bids")
-    .select("id, price, bidder_name")
+    .select("id, price, bidder_name, specialty")
     .eq("id", bidId)
     .eq("job_id", jobId)
     .single();
@@ -121,9 +144,24 @@ Deno.serve(async (req: Request) => {
     });
   }
 
+  // A modeler ('model') delivers a file through Storage and never posts
+  // anything, so asking for a street address would collect PII with no purpose
+  // and add a checkout step for nothing. Print shops and studios ship.
+  //
+  // Defaulting to physical on an unrecognised/NULL specialty is the safe way
+  // round: the failure is one unnecessary address field, whereas defaulting to
+  // digital would take payment for a print nobody can post.
+  const physical = bid.specialty !== "model";
+
   try {
     const session = await stripe.checkout.sessions.create({
       payment_method_types: ["card"],
+      ...(physical
+        ? {
+            shipping_address_collection: { allowed_countries: [...SHIPPING_COUNTRIES] },
+            phone_number_collection: { enabled: true },
+          }
+        : {}),
       line_items: [{
         price_data: {
           currency: "usd",
@@ -141,7 +179,10 @@ Deno.serve(async (req: Request) => {
       metadata: { jobId, bidId },
     });
 
-    console.log(`[create-checkout-session] Created session for job=${jobId} bid=${bidId} user=${user.id}`);
+    console.log(
+      `[create-checkout-session] Created session for job=${jobId} bid=${bidId} ` +
+      `user=${user.id} specialty=${bid.specialty ?? "null"} shipping=${physical}`
+    );
     return new Response(JSON.stringify({ url: session.url }), {
       headers: { ...CORS, "Content-Type": "application/json" },
     });

@@ -130,7 +130,60 @@ Deno.serve(async (req: Request) => {
     return new Response("Data not found", { status: 404 });
   }
 
-  // 3. Record the payment. Until this migration nothing in the DB
+  // 3. Persist the shipping destination — BEFORE the payment write, which is
+  // not an ordering preference but a correctness requirement.
+  //
+  // The payment write below filters `.is("paid_at", null)` and treats zero rows
+  // as the DUPLICATE PAYMENT case, returning 200 early. So if this ran *after*
+  // it and failed, the 500 would buy nothing: Stripe's retry would find paid_at
+  // already set, take that early return, and never reach here again. The job
+  // would be paid, hired, and permanently unshippable. Running first means a
+  // failure here 500s while paid_at is still null, and the retry replays both
+  // steps cleanly — the payment write was already built to tolerate that.
+  //
+  // ON CONFLICT DO NOTHING (ignoreDuplicates) rather than a real upsert, for
+  // two reasons. A retry must not overwrite carrier/tracking_number/shipped_at
+  // that mark-shipped may have written in between — supabase-js upsert replaces
+  // the whole row and would reset them to NULL. And in the genuine
+  // double-charge case the second session must not rewrite the address the
+  // maker is already shipping to.
+  //
+  // Stripe moved this field: newer API versions expose it as
+  // collected_information.shipping_details, older ones as shipping_details.
+  // The pinned SDK is stripe@16 but the *account's* API version decides the
+  // payload shape, so read both rather than assume. Absent means a digital
+  // (specialty = 'model') commission where create-checkout-session never asked
+  // — write nothing rather than an empty row.
+  // deno-lint-ignore no-explicit-any
+  const anySession = session as any;
+  const ship = anySession.collected_information?.shipping_details
+            ?? anySession.shipping_details;
+  const addr = ship?.address;
+
+  if (addr) {
+    const { error: shipErr } = await supa
+      .from("job_shipments")
+      .upsert({
+        job_id: jobId,
+        recipient_name: ship.name ?? session.customer_details?.name ?? null,
+        line1: addr.line1 ?? null,
+        line2: addr.line2 ?? null,
+        city: addr.city ?? null,
+        state: addr.state ?? null,
+        postal_code: addr.postal_code ?? null,
+        country: addr.country ?? null,
+        phone: ship.phone ?? session.customer_details?.phone ?? null,
+      }, { onConflict: "job_id", ignoreDuplicates: true });
+
+    if (shipErr) {
+      console.error("[stripe-webhook] Failed to record shipping address:", shipErr.message);
+      return new Response("DB error", { status: 500 }); // 5xx → Stripe retries
+    }
+  } else {
+    console.log(`[stripe-webhook] no shipping details on session ${session.id} — digital commission`);
+  }
+
+  // 4. Record the payment. Until this migration nothing in the DB
   // distinguished a paid job from an abandoned checkout — the webhook only
   // sent mail. This is also what moves the job to in_progress; the client
   // used to do that optimistically before payment.
@@ -183,7 +236,7 @@ Deno.serve(async (req: Request) => {
     return new Response("ok", { status: 200 });
   }
 
-  // 4. Claim the event. This guards only the non-idempotent part — the email.
+  // 5. Claim the event. This guards only the non-idempotent part — the email.
   // A duplicate here means a retry after the payment was already recorded.
   const { error: seenErr } = await supa
     .from("processed_stripe_events")
@@ -197,7 +250,7 @@ Deno.serve(async (req: Request) => {
     return new Response("DB error", { status: 500 });
   }
 
-  // 5. Fetch maker email
+  // 6. Fetch maker email
   const { data: { user: maker } } = await supa.auth.admin.getUserById(bid.bidder_id);
   const makerEmail = maker?.email;
   if (!makerEmail) {
@@ -211,7 +264,7 @@ Deno.serve(async (req: Request) => {
     return new Response("Email config missing", { status: 500 });
   }
 
-  // 6. Send maker notification — file_url comes from DB, not from the caller.
+  // 7. Send maker notification — file_url comes from DB, not from the caller.
   // The bucket is private now, so mint a time-limited signed URL instead of
   // emailing a permanent public link that anyone could forward or scrape.
   //
@@ -243,11 +296,18 @@ Deno.serve(async (req: Request) => {
         <strong>${esc(job.title)}</strong>
       </p>
       <p>Price agreed: <strong>$${bid.price}</strong> &nbsp;·&nbsp; Timeline: <strong>${bid.days_estimate} days</strong></p>
-      <p>Payment has been confirmed. Download the print file below, complete the work, and mark the job as delivered in your dashboard.</p>
+      <p>Payment has been confirmed. Download the print file below and complete the work.</p>
       ${fileUrl
         ? `<a href="${esc(fileUrl)}" style="display:inline-block;margin-top:0.5rem;padding:0.6rem 1.25rem;background:#0f172a;color:white;border-radius:6px;text-decoration:none;font-weight:700;">Download print files →</a>
            <p style="font-size:0.8rem;color:#6b7280;">This download link expires in 7 days — your dashboard always has a fresh one.</p>`
-        : `<p style="background:#fef9c3;padding:0.75rem 1rem;border-radius:4px;border-left:3px solid #eab308;">The buyer will send you the print files directly — check your dashboard for their contact details.</p>`
+        : `<p style="background:#fef9c3;padding:0.75rem 1rem;border-radius:4px;border-left:3px solid #eab308;">The print files aren't attached to this commission yet — open your dashboard and the buyer's job page will have them once uploaded.</p>`
+      }
+      ${addr
+        // Deliberately not inlined into the email. The address is on the
+        // dashboard behind the maker's own login, which is one authenticated
+        // surface rather than a copy sitting in a mailbox forever.
+        ? `<p style="margin-top:1rem;">When it's printed, open your dashboard for the buyer's shipping address, then post it and enter the carrier and tracking number to close the job out.</p>`
+        : `<p style="margin-top:1rem;">This is a digital commission — deliver the file, then mark the job as delivered in your dashboard.</p>`
       }
       <a href="https://www.fotoscraft.com/dashboard.html" style="display:inline-block;margin-top:1rem;padding:0.6rem 1.25rem;background:#059669;color:white;border-radius:6px;text-decoration:none;font-weight:700;">View my dashboard →</a>
       <p style="margin-top: 2rem; font-size: 0.8rem; color: #9ca3af;">FotosCraft — 3D print commissioning marketplace</p>

@@ -152,12 +152,69 @@ async function startCheckout(job, bid) {
 
 // ── Bid row (inside a job card) ───────────────────────────────────────────────
 
+// Every state in which a maker has already been hired and paid for. Mirrors the
+// status list in migration 024's "Hired maker reads shipment" policy.
+const HIRED_STATUSES = ["in_progress", "shipped", "delivered", "complete"];
+
+// A job is finished as far as the buyer is concerned once the maker has either
+// posted it (physical) or handed over the file (digital). Both close to
+// `complete` through the same confirm button.
+const AWAITING_CONFIRMATION = ["shipped", "delivered"];
+
+// ── Shipping ──────────────────────────────────────────────────────────────────
+
+// The destination block, shown to both sides of the commission.
+//
+// Every field is user-and-Stripe-supplied and lands here via innerHTML, so all
+// of it goes through safeText() — the address arrives from a third party and
+// the maker's carrier/tracking is free text typed by another user entirely.
+//
+// A null shipment is the normal case, not an error: digital ('model')
+// commissions are never asked for an address, and nothing exists before
+// payment clears. Callers render nothing at all in that case.
+function buildShipBlock(shipment, { heading = "Ship to" } = {}) {
+  if (!shipment) return "";
+
+  const cityLine = [shipment.city, shipment.state, shipment.postal_code]
+    .filter(Boolean).join(", ");
+
+  const lines = [
+    shipment.recipient_name,
+    shipment.line1,
+    shipment.line2,
+    cityLine,
+    shipment.country,
+  ].filter(Boolean);
+
+  if (!lines.length) return "";
+
+  const tracking = shipment.tracking_number
+    ? `<div class="dash-ship-tracking">
+         <span class="dash-ship-label">Tracking</span>
+         <span>${safeText(shipment.carrier || "")} ${safeText(shipment.tracking_number)}</span>
+       </div>`
+    : "";
+
+  return `
+    <div class="dash-ship-block">
+      <span class="dash-ship-label">${safeText(heading)}</span>
+      <address class="dash-ship-address">${lines.map((l) => safeText(l)).join("<br>")}</address>
+      ${shipment.phone ? `<div class="dash-ship-phone">${safeText(shipment.phone)}</div>` : ""}
+      ${tracking}
+    </div>
+  `;
+}
+
 function buildBidRow(bid, job, isOwner) {
   const row = document.createElement("div");
   row.className = "dash-bid-row";
 
   const specialty = { model: "Modeler", print: "Print shop", studio: "Studio" }[bid.specialty] || bid.specialty || "";
-  const acceptBtn = isOwner && job.status !== "in_progress" && job.status !== "complete"
+  // Once a maker is hired the other bids are history, so no Accept button.
+  // Listing the hired states explicitly rather than excluding two of them:
+  // the old `!== "in_progress" && !== "complete"` test left `delivered`
+  // showing an Accept button, and 'shipped' would have been a third omission.
+  const acceptBtn = isOwner && !HIRED_STATUSES.includes(job.status)
     ? `<button class="button button-primary dash-accept-btn" data-bid-id="${bid.id}">Accept bid</button>`
     : "";
   const acceptedBadge = job.accepted_bid_id === bid.id
@@ -199,8 +256,17 @@ function buildJobCard(job) {
   const card = document.createElement("article");
   card.className = "dash-job-card";
 
-  const confirmBtn = job.status === "delivered"
+  // 'shipped' as well as 'delivered' — the physical path ends with the maker
+  // handing the parcel to a carrier, and only the buyer can say it arrived.
+  const confirmBtn = AWAITING_CONFIRMATION.includes(job.status)
     ? `<button class="button button-primary dash-confirm-delivery-btn" style="margin-top:0.75rem">Confirm delivery &amp; close job</button>`
+    : "";
+
+  // Only worth showing once a maker can actually see it too — before payment
+  // there is no shipment row at all, and the buyer typed the address into
+  // Stripe rather than into us, so this is a confirmation, not an input.
+  const shipBlock = HIRED_STATUSES.includes(job.status)
+    ? buildShipBlock(job.shipment, { heading: "Shipping to" })
     : "";
 
   card.innerHTML = `
@@ -215,6 +281,7 @@ function buildJobCard(job) {
         <span>${job.timeline_days ? `${job.timeline_days}d timeline` : ""}</span>
         ${(job.materials || []).map((m) => `<span class="dash-chip">${safeText(m)}</span>`).join("")}
       </div>
+      ${shipBlock}
       ${confirmBtn}
       <button class="dash-expand-btn" aria-expanded="false">
         ${bidCount} bid${bidCount !== 1 ? "s" : ""} <span class="dash-expand-arrow">▾</span>
@@ -249,7 +316,7 @@ function buildJobCard(job) {
     card.querySelector(".dash-job-header").insertBefore(buildShareCard(job), expandBtn);
   }
 
-  if (job.status === "delivered") {
+  if (AWAITING_CONFIRMATION.includes(job.status)) {
     card.querySelector(".dash-confirm-delivery-btn")?.addEventListener("click", async (e) => {
       const btn = e.currentTarget;
       btn.disabled = true;
@@ -290,10 +357,32 @@ function buildMakerBidCard(bid) {
   const downloadBtn = isAccepted && job.file_url
     ? `<button class="button button-ghost dash-download-btn" style="margin-top:0.75rem">Download print files</button>`
     : "";
-  const markDeliveredBtn = isAccepted && job.status === "in_progress"
+  // The shipment row is what makes this a physical commission: stripe-webhook
+  // only creates one when create-checkout-session asked for an address, which
+  // it does for every specialty except 'model'. Reading it off the data rather
+  // than off bid.specialty means the two can never disagree — if there is
+  // somewhere to post it to, this is a job that gets posted.
+  const shipment = isAccepted ? (job.shipment || null) : null;
+  const shipBlock = buildShipBlock(shipment);
+
+  // Physical work closes out through the tracking form; digital keeps the
+  // original one-click "Mark as delivered".
+  const shipForm = shipment && job.status === "in_progress"
+    ? `<form class="dash-ship-form" style="margin-top:0.75rem">
+         <label class="field-label" for="ship-carrier-${bid.id}">Carrier</label>
+         <input id="ship-carrier-${bid.id}" class="dash-ship-input" name="carrier"
+                type="text" maxlength="60" required placeholder="USPS, UPS, DHL…" autocomplete="off">
+         <label class="field-label" for="ship-tracking-${bid.id}">Tracking number</label>
+         <input id="ship-tracking-${bid.id}" class="dash-ship-input" name="tracking"
+                type="text" maxlength="100" required placeholder="e.g. 9400111899…" autocomplete="off">
+         <button class="button button-primary dash-mark-shipped-btn" type="submit">Mark as shipped</button>
+       </form>`
+    : "";
+
+  const markDeliveredBtn = isAccepted && !shipment && job.status === "in_progress"
     ? `<button class="button button-primary dash-mark-delivered-btn" style="margin-top:0.75rem">Mark as delivered</button>`
     : "";
-  const awaitingLabel = isAccepted && job.status === "delivered"
+  const awaitingLabel = isAccepted && AWAITING_CONFIRMATION.includes(job.status)
     ? `<p class="dash-bid-note-display" style="margin-top:0.75rem">Awaiting buyer confirmation</p>`
     : "";
 
@@ -314,7 +403,8 @@ function buildMakerBidCard(bid) {
         ${bid.specialty ? `<span class="dash-chip">${safeText(specialtyLabel)}</span>` : ""}
       </div>
       ${bid.note ? `<p class="dash-bid-note-display">"${safeText(bid.note)}"</p>` : ""}
-      ${downloadBtn}${markDeliveredBtn}${awaitingLabel}
+      ${shipBlock}
+      ${downloadBtn}${markDeliveredBtn}${shipForm}${awaitingLabel}
     </div>
   `;
 
@@ -325,6 +415,41 @@ function buildMakerBidCard(bid) {
     btn.disabled = false;
     if (!url) { showToast("Download not available yet"); return; }
     window.open(url, "_blank", "noopener,noreferrer");
+  });
+
+  card.querySelector(".dash-ship-form")?.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const form = e.currentTarget;
+    const btn = form.querySelector(".dash-mark-shipped-btn");
+    const carrier = form.carrier.value.trim();
+    const tracking = form.tracking.value.trim();
+    if (!carrier || !tracking) {
+      showToast("Carrier and tracking number are both required");
+      return;
+    }
+
+    btn.disabled = true;
+    btn.textContent = "Saving…";
+    const { error } = await window.db.markShipped(job.id, carrier, tracking);
+    if (error) {
+      btn.disabled = false;
+      btn.textContent = "Mark as shipped";
+      // Surface the server's own message — mark-shipped returns specific ones
+      // for a job that has already moved on or was never paid for.
+      showToast(error.message || "Error — please try again");
+      return;
+    }
+
+    form.replaceWith(Object.assign(document.createElement("p"), {
+      className: "dash-bid-note-display",
+      style: "margin-top:0.75rem",
+      textContent: "Awaiting buyer confirmation",
+    }));
+    const badge = card.querySelector(".job-status");
+    badge.textContent = STATUS_LABEL.shipped;
+    badge.className = `job-status ${STATUS_CLASS.shipped}`;
+    window.posthog?.capture("job_shipped", { job_id: job.id });
+    showToast("Marked as shipped — the buyer has been emailed the tracking number.");
   });
 
   if (isAccepted && job.status === "in_progress") {

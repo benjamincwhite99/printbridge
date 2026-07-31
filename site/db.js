@@ -142,6 +142,30 @@ const db = {
     return result;
   },
 
+  // Shipping destinations for a set of jobs, keyed by job_id.
+  //
+  // Migration 024's two SELECT policies decide who gets a row: the job's owner,
+  // and the hired maker once the job is paid and in a post-payment status.
+  // Everyone else — including someone who merely bid — matches no policy and
+  // gets nothing back. AN EMPTY RESULT IS SUCCESS, NOT AN ERROR: the same
+  // reasoning as the `files` read in getBidsByBidder below, and the reason
+  // callers must render "no address yet" rather than an error state.
+  //
+  // Digital (specialty 'model') commissions never get a row at all, because
+  // create-checkout-session never asks for an address.
+  async getShipments(jobIds) {
+    if (!_client || !jobIds?.length) return new Map();
+    const { data, error } = await _client
+      .from("job_shipments")
+      .select("*")
+      .in("job_id", jobIds);
+    if (error) {
+      console.warn("[db] getShipments:", error.message);
+      return new Map();
+    }
+    return new Map((data || []).map((s) => [s.job_id, s]));
+  },
+
   async getMyJobs(userId) {
     if (!_client || !userId) return { data: [], error: null };
     const result = await _client
@@ -149,7 +173,15 @@ const db = {
       .select("*, bids!bids_job_id_fkey(*)")
       .eq("owner_id", userId)
       .order("created_at", { ascending: false });
-    if (result.error) console.warn("[db] getMyJobs:", result.error.message);
+    if (result.error) {
+      console.warn("[db] getMyJobs:", result.error.message);
+      return result;
+    }
+
+    // `db.` rather than `this.` — these are called as bare references in
+    // places, and a destructured method would lose the receiver.
+    const shipments = await db.getShipments((result.data || []).map((j) => j.id));
+    for (const job of result.data || []) job.shipment = shipments.get(job.id) || null;
     return result;
   },
 
@@ -185,12 +217,17 @@ const db = {
     const jobIds = [...new Set((result.data || []).map((b) => b.job_id).filter(Boolean))];
     if (!jobIds.length) return result;
 
-    const [summaries, files] = await Promise.all([
+    const [summaries, files, shipments] = await Promise.all([
       _client.from("public_jobs").select("id, title, status, accepted_bid_id").in("id", jobIds),
       // Returns only the jobs this user is the owner or the hired maker of.
       // A plain bidder matches no SELECT policy here and simply gets no row,
       // which is the point — an empty result is success, not an error.
       _client.from("jobs").select("id, file_url").in("id", jobIds),
+      // Same shape, same reasoning, one table over: migration 024's "Hired
+      // maker reads shipment" is the only policy that can match here, so a
+      // losing bidder asking for every job they ever bid on gets an empty list
+      // rather than a stranger's home address.
+      db.getShipments(jobIds),
     ]);
     if (summaries.error) console.warn("[db] getBidsByBidder summaries:", summaries.error.message);
     if (files.error) console.warn("[db] getBidsByBidder files:", files.error.message);
@@ -200,6 +237,11 @@ const db = {
       const entry = byId.get(f.id) || { id: f.id };
       entry.file_url = f.file_url;
       byId.set(f.id, entry);
+    }
+    for (const [jobId, shipment] of shipments) {
+      const entry = byId.get(jobId) || { id: jobId };
+      entry.shipment = shipment;
+      byId.set(jobId, entry);
     }
     for (const bid of result.data || []) bid.jobs = byId.get(bid.job_id) || null;
     return result;
@@ -235,6 +277,47 @@ const db = {
       .single();
     if (result.error) console.warn("[db] updateJobStatus:", result.error.message);
     return result;
+  },
+
+  // Record carrier + tracking and move the job to `shipped`.
+  //
+  // Goes through the mark-shipped edge function rather than a direct write,
+  // because the maker holds NO write privilege on job_shipments at all —
+  // migration 024 gives that table SELECT policies and nothing else. The
+  // function re-verifies the caller is the hired maker on a paid, in-progress
+  // job and does the write under the service role. So unlike updateJobStatus
+  // above, the validation here is purely for the user's benefit; the authority
+  // is entirely server-side.
+  async markShipped(jobId, carrier, trackingNumber) {
+    if (!_client) return { error: { message: "DB not configured" } };
+    const cfg = window.FC_CONFIG || window.PB_CONFIG || {};
+    if (!cfg.supabaseUrl) return { error: { message: "Not configured" } };
+
+    const carrierText = String(carrier ?? "").trim();
+    const trackingText = String(trackingNumber ?? "").trim();
+    if (!carrierText) return { error: { message: "Carrier is required" } };
+    if (!trackingText) return { error: { message: "Tracking number is required" } };
+
+    const session = await _client.auth.getSession();
+    const token = session.data?.session?.access_token;
+    if (!token) return { error: { message: "Not signed in — please reload and try again." } };
+
+    try {
+      const res = await fetch(`${cfg.supabaseUrl}/functions/v1/mark-shipped`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ jobId, carrier: carrierText, trackingNumber: trackingText }),
+      });
+      const payload = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        console.warn("[db] markShipped:", payload.error || res.status);
+        return { error: { message: payload.error || "Could not save tracking" } };
+      }
+      return { data: payload, error: null };
+    } catch (err) {
+      console.warn("[db] markShipped:", err);
+      return { error: { message: "Network error — please try again." } };
+    }
   },
 
   // Returns the storage *path*, not a URL — the job-files bucket is private

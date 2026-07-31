@@ -111,6 +111,7 @@ const STATUS_LABEL = {
   needs_quote:    "Needs quote",
   routing:        "Routing to makers",
   in_progress:    "In progress",
+  shipped:        "Shipped",
   delivered:      "Delivered",
   complete:       "Complete",
 };
@@ -121,6 +122,7 @@ const STATUS_CLASS = {
   needs_quote:    "quote",
   routing:        "routing",
   in_progress:    "done",
+  shipped:        "done",
   delivered:      "done",
   complete:       "done",
 };
@@ -743,6 +745,12 @@ function initCreatePage() {
     const qty      = Number(refs.quantityValue.value);
     // The select's own option text is the maker-facing label — no second map to drift.
     const matLabel = refs.materialSelect?.selectedOptions[0]?.textContent || "PLA";
+    // "Shipping to" was a live control whose value was thrown away — every job
+    // stored 'North America' regardless of what was picked, so the region
+    // filter on the maker feed was sorting on a constant. Read the option's own
+    // text for the same reason matLabel does: the four labels are exactly the
+    // maker_profiles.region values, whereas the <option value> slugs are not.
+    const regionLabel = refs.regionSelect?.selectedOptions[0]?.textContent?.trim() || "North America";
     const budget   = parseInt(refs.quoteTotal.textContent, 10) || null;
     const id       = "pb-u-" + Date.now().toString(36);
 
@@ -763,7 +771,7 @@ function initCreatePage() {
       timeline_days: 6,
       materials:    [matLabel],
       complexity:   "moderate",
-      region:       "North America",
+      region:       regionLabel,
       created_at:   new Date().toISOString(),
       mesh_stats:   hasModel ? meshText : null,
       printability: refs.printabilityStatus?.textContent || "Pending",

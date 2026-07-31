@@ -185,6 +185,7 @@ All critical and high findings from a full-stack security audit have been fixed:
 - `stripe-webhook` — verifies Stripe signature via `stripe.webhooks.constructEventAsync()`, handles `checkout.session.completed`, sends maker email with file download link
 - `notify-bid-accepted` — JWT auth (Supabase Bearer token) + owner verification; CORS locked to `https://www.fotoscraft.com`; emails maker "Your bid was selected! Payment pending"; called from `dashboard.js` at bid-accept time (fire-and-forget before Stripe redirect)
 - `notify-bid-placed` — DB webhook only (no public callers); requires `x-webhook-secret: $DB_WEBHOOK_SECRET`; all user content HTML-escaped; POST only
+- `mark-shipped` — JWT auth; verifies the caller is `accepted_maker_id` on a **paid, in-progress** job before writing carrier/tracking and moving it to `shipped`; emails the buyer. Writes under the service role deliberately: `job_shipments` has SELECT policies and no write policy at all, so the maker holds no privilege that could rewrite the buyer's address. Rate-limited 1/min via `request_log`.
 
 **Frontend (site/):**
 - `safeText()` and `safeUrl()` helpers applied to all user-data `innerHTML` injections across dashboard.js, marketplace.js, makers.js — XSS fully mitigated
@@ -233,23 +234,35 @@ Buyer: dashboard.html → My Commissions
 → accepts bid in DB (status → in_progress, accepted_bid_id/maker set)
 → notify-bid-accepted emails maker "Your bid was selected! Payment pending" (fire-and-forget)
 → redirected to Stripe checkout
+→ Stripe collects the SHIPPING ADDRESS + phone (physical bids only — a
+  'model' specialty bid delivers a file and is never asked)
 → stripe-webhook fires on checkout.session.completed
+→ stripe-webhook writes job_shipments (address) then records the payment
 → stripe-webhook emails maker with file download link
 
 Maker: dashboard.html → My Bids
 → sees "Your bid accepted" badge
-→ "Download print files" button (links to Supabase Storage URL)
-→ prints and ships
-→ clicks "Mark as delivered" → status → delivered
+→ "Download print files" button (signed URL, minted at click time)
+→ sees the "Ship to" block: recipient name, address, phone
+→ prints and posts it
+
+  PHYSICAL (job_shipments row exists):
+  → enters carrier + tracking → mark-shipped → status → shipped
+  → mark-shipped emails the buyer the tracking number
+
+  DIGITAL (no job_shipments row):
+  → clicks "Mark as delivered" → status → delivered
 
 Buyer: dashboard.html → My Commissions
-→ sees "Delivered" status
+→ sees "Shipped" (with carrier + tracking) or "Delivered"
 → clicks "Confirm delivery & close job" → status → complete
 ```
 
 ### Job status labels (plain language in dashboard)
 
-`needs_quote` → "Awaiting quotes" · `needs_cleanup` → "Needs modeling" · `ready_to_print` → "Print-ready" · `routing` → "Open for bids" · `in_progress` → "In progress" · `delivered` → "Delivered" · `complete` → "Complete"
+`needs_quote` → "Awaiting quotes" · `needs_cleanup` → "Needs modeling" · `ready_to_print` → "Print-ready" · `routing` → "Open for bids" · `in_progress` → "In progress" · `shipped` → "Shipped" · `delivered` → "Delivered" · `complete` → "Complete"
+
+`shipped` and `delivered` are parallel, not sequential: `shipped` is the physical path (maker posted it, tracking attached), `delivered` the digital one (modeler handed over a file). Both are terminal for the maker and both close to `complete` through the buyer's confirm button.
 
 ---
 

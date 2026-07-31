@@ -737,6 +737,143 @@ else
   bad "unexpected response from stripe-webhook (http $sig_code): $(echo "$sig_resp" | head -c 160)"
 fi
 
+# ── #32 #33 (tenth audit, migration 024) ─────────────────────────────────────
+# job_shipments holds the buyer's home address. anon must see none of it, and —
+# separately — must hold no write privilege on it.
+#
+# The two are checked apart on purpose. RLS would refuse the writes anyway, so a
+# combined check goes green while the privilege is still held. That is exactly
+# how 015 hid for a day: `GRANT SELECT` read like a definition of the surface
+# when it was only an addition to it, and public_jobs stayed anon-writable
+# underneath a passing read test.
+#
+# Read-only in effect: every probe here asserts a refusal, and the DELETE is
+# deliberately unfiltered because that is the known-bad shape — 015's finding
+# was that `DELETE` with no filter emptied the table. A probe narrowed to a
+# non-existent id would pass against a table anyone can still truncate.
+echo
+echo "#32 anon must not read job_shipments"
+ship_anon=$(curl -s "$URL/rest/v1/job_shipments?select=*&limit=5" \
+  -H "apikey: $KEY" -H "Authorization: Bearer $KEY")
+if echo "$ship_anon" | grep -q '"line1"\|"postal_code"\|"recipient_name"'; then
+  bad "ANON CAN READ SHIPPING ADDRESSES — buyers' home addresses are public: $(echo "$ship_anon" | head -c 160)"
+elif [ "$ship_anon" = "[]" ] || echo "$ship_anon" | grep -q 'permission denied\|PGRST'; then
+  ok "anon gets nothing from job_shipments"
+else
+  bad "unexpected response reading job_shipments as anon: $(echo "$ship_anon" | head -c 160)"
+fi
+
+echo
+echo "#33 anon must hold no write privilege on job_shipments"
+ship_ins=$(curl -s -X POST "$URL/rest/v1/job_shipments" \
+  -H "apikey: $KEY" -H "Authorization: Bearer $KEY" -H "Content-Type: application/json" \
+  -d '{"job_id":"pb-probe-032","city":"probe"}')
+ship_del=$(curl -s -o /dev/null -w '%{http_code}' -X DELETE "$URL/rest/v1/job_shipments" \
+  -H "apikey: $KEY" -H "Authorization: Bearer $KEY")
+# 42501 is the RLS refusal; "permission denied for table" is the privilege one.
+# Either is a pass for the INSERT — the point of the DELETE half is that an
+# unfiltered delete must never come back 2xx.
+if echo "$ship_ins" | grep -q '"job_id"'; then
+  bad "ANON INSERTED A ROW INTO job_shipments — forged shipping addresses: $(echo "$ship_ins" | head -c 160)"
+elif [ "$ship_del" = "200" ] || [ "$ship_del" = "204" ]; then
+  bad "ANON DELETE ON job_shipments RETURNED $ship_del — an unfiltered delete drops every shipping address in the table"
+else
+  ok "anon INSERT and unfiltered DELETE on job_shipments both refused (delete http $ship_del)"
+fi
+
+# ── #34 #35 (tenth audit, migration 024) ─────────────────────────────────────
+# The same two questions one role up. `authenticated` is the role every signed-in
+# visitor holds, and migration 024 revokes everything but SELECT from it — so a
+# stranger with an account must see zero rows and be unable to write any.
+#
+# "A stranger" is the load-bearing case: the policies key off jobs.owner_id and
+# jobs.accepted_maker_id, and the failure mode worth catching is a policy that
+# matches on having merely bid, which is how 016's dropped policy leaked whole
+# job rows. FC_TEST_EMAIL is not the owner or hired maker of anything in
+# production, so it stands in for that stranger.
+#
+# Own sign-in, same reasoning as #29 — this needs nothing the earlier block built.
+if [ -z "${FC_TEST_EMAIL:-}" ] || [ -z "${FC_TEST_PASSWORD:-}" ]; then
+  echo
+  printf '  \033[33mSKIP\033[0m  #34 #35 #36 need FC_TEST_EMAIL + FC_TEST_PASSWORD (a throwaway account)\n'
+else
+  tok32=$(curl -s -X POST "$URL/auth/v1/token?grant_type=password" \
+    -H "apikey: $KEY" -H "Content-Type: application/json" \
+    -d "{\"email\":\"$FC_TEST_EMAIL\",\"password\":\"$FC_TEST_PASSWORD\"}" \
+    | python3 -c 'import sys,json;print(json.load(sys.stdin).get("access_token",""))')
+  if [ -z "$tok32" ]; then
+    echo; bad "could not sign in as $FC_TEST_EMAIL — #34 #35 #36 did not run"
+  else
+    SAUTH=(-H "apikey: $KEY" -H "Authorization: Bearer $tok32" -H "Content-Type: application/json")
+
+    echo
+    echo "#34 a signed-in stranger must not read anyone's shipping address"
+    ship_auth=$(curl -s "$URL/rest/v1/job_shipments?select=*&limit=5" "${SAUTH[@]}")
+    if echo "$ship_auth" | grep -q '"line1"\|"postal_code"\|"recipient_name"'; then
+      bad "A SIGNED-IN STRANGER CAN READ SHIPPING ADDRESSES — the SELECT policies are not scoping to owner/hired maker: $(echo "$ship_auth" | head -c 160)"
+    elif [ "$ship_auth" = "[]" ]; then
+      ok "signed-in stranger gets zero rows from job_shipments"
+    else
+      bad "unexpected response reading job_shipments as $FC_TEST_EMAIL: $(echo "$ship_auth" | head -c 160)"
+    fi
+
+    echo
+    echo "#35 a signed-in stranger must hold no write privilege on job_shipments"
+    sa_ins=$(curl -s -X POST "$URL/rest/v1/job_shipments" "${SAUTH[@]}" \
+      -d '{"job_id":"pb-probe-035","city":"probe"}')
+    # Unfiltered again, and for the same reason as #33: this is the shape that
+    # empties the table, so it is the shape worth pinning.
+    sa_del=$(curl -s -o /dev/null -w '%{http_code}' -X DELETE "$URL/rest/v1/job_shipments" "${SAUTH[@]}")
+    sa_upd=$(curl -s -o /dev/null -w '%{http_code}' -X PATCH "$URL/rest/v1/job_shipments" "${SAUTH[@]}" \
+      -d '{"tracking_number":"probe"}')
+    if echo "$sa_ins" | grep -q '"job_id"'; then
+      bad "A SIGNED-IN USER INSERTED INTO job_shipments — anyone can forge a shipping address on any job: $(echo "$sa_ins" | head -c 160)"
+    elif [ "$sa_del" = "200" ] || [ "$sa_del" = "204" ]; then
+      bad "SIGNED-IN UNFILTERED DELETE ON job_shipments RETURNED $sa_del — every shipping address in the table can be dropped"
+    elif [ "$sa_upd" = "200" ] || [ "$sa_upd" = "204" ]; then
+      bad "SIGNED-IN UNFILTERED PATCH ON job_shipments RETURNED $sa_upd — anyone can rewrite every tracking number"
+    else
+      ok "signed-in INSERT/DELETE/PATCH on job_shipments all refused (delete $sa_del, patch $sa_upd)"
+    fi
+
+    # ── #36 ──────────────────────────────────────────────────────────────────
+    # mark-shipped writes under the SERVICE ROLE — it sets tracking and moves a
+    # job to `shipped`, bypassing RLS entirely. Its own owner check is therefore
+    # the only thing standing between a signed-in stranger and marking someone
+    # else's paid commission as posted, which would let the buyer's confirm
+    # button close it out and the maker never get told.
+    #
+    # The target is a real in_progress job taken from the public feed, not a
+    # made-up id: a 404 on an id that does not exist proves only that the
+    # function can read the jobs table. If the feed has no in_progress job there
+    # is nothing to probe, and this SKIPs loudly rather than passing on nothing.
+    echo
+    echo "#36 mark-shipped must refuse a caller who is not the hired maker"
+    victim_job=$(curl -s "$URL/rest/v1/public_jobs?select=id&status=eq.in_progress&limit=1" \
+      -H "apikey: $KEY" -H "Authorization: Bearer $KEY" \
+      | python3 -c 'import sys,json;d=json.load(sys.stdin);print(d[0]["id"] if d else "")' 2>/dev/null)
+    if [ -z "$victim_job" ]; then
+      printf '  \033[33mSKIP\033[0m  no in_progress job in the public feed to probe against\n'
+    else
+      ms_code=$(curl -s -o /tmp/fc_ms_body -w '%{http_code}' -X POST "$URL/functions/v1/mark-shipped" \
+        "${SAUTH[@]}" \
+        -d "{\"jobId\":\"$victim_job\",\"carrier\":\"probe\",\"trackingNumber\":\"probe\"}")
+      ms_body=$(head -c 200 /tmp/fc_ms_body 2>/dev/null); rm -f /tmp/fc_ms_body
+      if [ "$ms_code" = "200" ]; then
+        bad "MARK-SHIPPED ACCEPTED A STRANGER — any signed-in user can mark job $victim_job shipped and write its tracking number"
+      elif [ "$ms_code" = "403" ]; then
+        ok "mark-shipped refused a non-hired caller (403)"
+      elif [ "$ms_code" = "429" ]; then
+        printf '  \033[33mSKIP\033[0m  rate-limited (429) — rerun in a minute\n'
+      elif [ "$ms_code" = "401" ]; then
+        bad "mark-shipped 401'd a valid JWT — the function is unreachable from the browser, so no maker can ever record tracking"
+      else
+        bad "unexpected response from mark-shipped (http $ms_code): $ms_body"
+      fi
+    fi
+  fi
+fi
+
 echo
 echo "────────────────────────────────────────"
 printf 'passed %d, failed %d\n' "$pass" "$fail"
