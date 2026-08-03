@@ -1,5 +1,20 @@
 // FotosCraft — Stripe webhook handler
-// Deploy:   supabase functions deploy stripe-webhook
+//
+// Deploy:   supabase functions deploy stripe-webhook --no-verify-jwt
+//
+// THE FLAG IS NOT OPTIONAL. Stripe cannot send a Supabase JWT, so deploying
+// without it makes the platform reject every delivery at the edge with
+// UNAUTHORIZED_NO_AUTH_HEADER before this file runs — payments silently stop
+// being recorded, and the Stripe dashboard shows 401s rather than anything
+// pointing here. This comment used to omit it, and following it broke exactly
+// that on 2026-08-03.
+//
+// It is safe because the signature check below IS the authentication: an
+// unsigned or wrongly-signed request gets 400 and never touches the database.
+// Verify after any deploy — a bad signature must come back 400 "Invalid
+// signature", not 401:
+//   curl -si -X POST .../functions/v1/stripe-webhook \
+//     -H 'stripe-signature: t=1,v1=deadbeef' -d '{}' | head -1
 // Register: Stripe Dashboard → Developers → Webhooks → Add endpoint
 //           URL: https://upzezsbapkcdpaezrmox.supabase.co/functions/v1/stripe-webhook
 //           Event to listen for: checkout.session.completed
