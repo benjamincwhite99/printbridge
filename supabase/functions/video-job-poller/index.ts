@@ -200,6 +200,33 @@ Deno.serve(async (req: Request) => {
     return new Response("DB error", { status: 500 });
   }
 
+  // A job whose status the worker will not give us, for longer than any real
+  // reconstruction takes. Terminal: mark stalled, refund, tell the customer.
+  //
+  // `updated_at` is only advanced by the `running` branch below, i.e. by a
+  // status the worker actually answered, so this clock measures time since the
+  // last successful contact rather than time since the job started.
+  // deno-lint-ignore no-explicit-any
+  async function giveUpIfStale(job: any, why: string): Promise<boolean> {
+    const staleMs = Date.now() - new Date(job.updated_at as string).getTime();
+    if (staleMs <= STALE_AFTER_MS) return false;
+    await supa.from("video_jobs").update({
+      status: "stalled",
+      error_message: why,
+      updated_at: new Date().toISOString(),
+    }).eq("id", job.id);
+    await refundCredit(supa, job.user_id as string, job.id as string, "stalled");
+    const { data: { user } } = await supa.auth.admin.getUserById(job.user_id as string);
+    if (user?.email) {
+      await sendEmail(user.email, "Your video reconstruction stalled", failedEmailHtml(
+        "We lost contact with the reconstruction worker and couldn't finish this job. " +
+        "Your model credit has been returned, so you can try again at no cost."
+      ));
+    }
+    console.error(`[video-job-poller] gave up on job ${job.id}: ${why}`);
+    return true;
+  }
+
   let checked = 0;
   for (const job of running ?? []) {
     checked++;
@@ -210,28 +237,26 @@ Deno.serve(async (req: Request) => {
       });
     } catch (err) {
       // Worker/tunnel unreachable — leave running unless it's been stuck too long
-      const staleMs = Date.now() - new Date(job.updated_at as string).getTime();
-      if (staleMs > STALE_AFTER_MS) {
-        await supa.from("video_jobs").update({
-          status: "stalled",
-          error_message: "Worker unreachable",
-          updated_at: new Date().toISOString(),
-        }).eq("id", job.id);
-        await refundCredit(supa, job.user_id as string, job.id as string, "stalled");
-        const { data: { user } } = await supa.auth.admin.getUserById(job.user_id as string);
-        if (user?.email) {
-          await sendEmail(user.email, "Your video reconstruction stalled", failedEmailHtml(
-            "We lost contact with the reconstruction worker and couldn't finish this job. " +
-            "Your model credit has been returned, so you can try again at no cost."
-          ));
-        }
-      }
+      await giveUpIfStale(job, "Worker unreachable");
       console.error(`[video-job-poller] job ${job.id} unreachable:`, err);
       continue;
     }
 
+    // A worker that *answers* and refuses used to be an unbounded retry: only
+    // a thrown fetch reached the staleness check, so a job the worker no longer
+    // knows about was polled forever. That is not hypothetical — the backend
+    // swap left `job-20260706-225045` in `running`, 404ing on every tick for
+    // four weeks, never terminated and never refunded. `prune_runs` deleting a
+    // run directory produces exactly the same 404, so this is a live path and
+    // not just history.
+    //
+    // Still not immediate: a job can 404 in the window between `start`
+    // returning an id and the orchestrator writing its first status, and
+    // terminating that would refund a run that is about to burn an A100. Three
+    // hours of a worker refusing to answer is a job that is not coming back.
     if (!statusResp.ok) {
       console.error(`[video-job-poller] job ${job.id} status check returned ${statusResp.status}`);
+      await giveUpIfStale(job, `Worker returned ${statusResp.status}`);
       continue;
     }
 
