@@ -54,6 +54,27 @@ async function secretMatches(supplied: string | null, expected: string): Promise
   return diff === 0;
 }
 
+// Return the generation credit a run consumed when that run did not produce a
+// usable model. Called on every terminal failure — worker error, stall, and the
+// worker's own quality gate rejecting the mesh (which arrives here as
+// status "failed", deliberately, so this one path covers all three).
+//
+// Idempotent by construction: refund_generation_credit claims a ledger row
+// under a partial unique index on (video_job_id, reason), so the poller running
+// again a minute later cannot pay a second time. That matters more than it
+// looks — this function has no memory and re-reads every running job each tick.
+// deno-lint-ignore no-explicit-any
+async function refundCredit(supa: any, userId: string, jobId: string, why: string) {
+  const { error } = await supa.rpc("refund_generation_credit",
+    { p_user_id: userId, p_video_job_id: jobId });
+  if (error) {
+    console.error(`[video-job-poller] REFUND FAILED job=${jobId} user=${userId} ` +
+                  `(${why}): ${error.message} — this account is owed a credit`);
+    return;
+  }
+  console.log(`[video-job-poller] refunded credit job=${jobId} user=${userId} (${why})`);
+}
+
 async function sendEmail(to: string, subject: string, html: string) {
   if (!RESEND_KEY) {
     console.error("[video-job-poller] RESEND_API_KEY not set, skipping email");
@@ -196,10 +217,12 @@ Deno.serve(async (req: Request) => {
           error_message: "Worker unreachable",
           updated_at: new Date().toISOString(),
         }).eq("id", job.id);
+        await refundCredit(supa, job.user_id as string, job.id as string, "stalled");
         const { data: { user } } = await supa.auth.admin.getUserById(job.user_id as string);
         if (user?.email) {
           await sendEmail(user.email, "Your video reconstruction stalled", failedEmailHtml(
-            "We lost contact with the reconstruction worker and couldn't finish this job. Please try submitting again."
+            "We lost contact with the reconstruction worker and couldn't finish this job. " +
+            "Your model credit has been returned, so you can try again at no cost."
           ));
         }
       }
@@ -254,11 +277,21 @@ Deno.serve(async (req: Request) => {
       await supa.from("video_jobs").update({
         status: "failed",
         error_message: String(message),
+        // Recorded even on failure: a rejection carries the score that caused
+        // it, and support cannot answer "why was this refunded" without it.
+        score: Number.isFinite(Number(snap.score)) ? Math.round(Number(snap.score)) : null,
+        badge: typeof snap.badge === "string" ? snap.badge.slice(0, 60) : null,
         updated_at: new Date().toISOString(),
       }).eq("id", job.id);
 
+      // Before the email, so a Resend outage cannot leave a customer charged
+      // for a failed run. The refund is idempotent; the email is not critical.
+      await refundCredit(supa, job.user_id as string, job.id as string, "failed");
+
       if (email) {
-        await sendEmail(email, "Your video reconstruction failed", failedEmailHtml(String(message)));
+        await sendEmail(email, "Your video reconstruction didn't work out",
+          failedEmailHtml(String(message) +
+            " Your model credit has been returned, so trying again costs nothing."));
       }
     }
   }

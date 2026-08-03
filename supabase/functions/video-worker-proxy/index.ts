@@ -47,6 +47,49 @@ async function ownsJob(supa: any, jobId: string, userId: string): Promise<boolea
   return !!data;
 }
 
+// A run id the worker will accept: `fc-` plus 32 hex characters. Generated
+// here rather than by the worker because the credit has to be debited against
+// it before the job exists — see the `start` branch below. The shape is pinned
+// on both sides; the worker refuses anything that does not match.
+function newRunId(): string {
+  return "fc-" + crypto.randomUUID().replace(/-/g, "");
+}
+
+// Platform-wide brake, independent of credits and of the per-user limiter.
+//
+// Credits are the intended control, but they are only as correct as the code
+// that grants them: a bug in the webhook branch, a Stripe test key left live, a
+// promo that grants instead of charges, and suddenly the paid gate is not a
+// gate. Each run is ~$1.20 of Modal compute that no credit balance can claw
+// back once spent.
+//
+// So this counts actual started jobs, not credits, and refuses past the cap
+// whatever the balances say. Sized well above any plausible real day at this
+// stage and well below a bill worth panicking about: 200 runs ≈ $240.
+const DAILY_JOB_CAP = 200;
+
+// deno-lint-ignore no-explicit-any
+async function underDailyCap(supa: any): Promise<boolean> {
+  const since = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
+  const { count, error } = await supa
+    .from("video_jobs")
+    .select("id", { count: "exact", head: true })
+    .gte("created_at", since);
+  if (error) {
+    console.error("[video-worker-proxy] daily cap check failed:", error.message);
+    // Fails CLOSED, unlike the rate limiter above. That one guards against
+    // nuisance; this one guards against an unbounded bill, and "the database
+    // is unreachable" is not a good reason to start spending freely.
+    return false;
+  }
+  if ((count ?? 0) >= DAILY_JOB_CAP) {
+    console.error(`[video-worker-proxy] DAILY CAP HIT: ${count} jobs in 24h ` +
+                  `(cap ${DAILY_JOB_CAP}) — refusing new reconstructions`);
+    return false;
+  }
+  return true;
+}
+
 // One call per user per action per minute. The PK on request_log does the
 // work — a duplicate insert means they already called this minute.
 // deno-lint-ignore no-explicit-any
@@ -102,6 +145,15 @@ Deno.serve(async (req: Request) => {
       if (!(await underRateLimit(supa, user.id, "start"))) {
         return jsonError(429, "Too many reconstructions started — try again in a minute");
       }
+      // Checked before the credit is debited, so hitting the cap costs the
+      // customer nothing and needs no refund.
+      if (!(await underDailyCap(supa))) {
+        return jsonError(503, "Reconstructions are paused right now — please try again later");
+      }
+      // The credit is taken further down, immediately before the worker call.
+      // Not here: everything between here and there can still fail, and a
+      // credit consumed for a job that was never started is money taken for
+      // nothing.
       workerPath = "/api/jobs";
       break;
     case "status":
@@ -134,20 +186,64 @@ Deno.serve(async (req: Request) => {
   const workerHeaders = new Headers({ "X-Worker-Key": WORKER_API_KEY });
   let body: BodyInit | undefined;
   let startTier = "preview";
+  let runId = "";
   if (workerMethod === "POST") {
     const contentType = req.headers.get("content-type");
     if (contentType) workerHeaders.set("content-type", contentType);
     if (action === "start") {
       const startBodyText = await req.text();
+      let parsed: Record<string, unknown> = {};
       try {
-        const parsed = JSON.parse(startBodyText);
-        if (parsed?.tier) startTier = parsed.tier;
+        parsed = JSON.parse(startBodyText);
+        if (parsed?.tier) startTier = String(parsed.tier);
       } catch {
         // ignore — fall back to default tier label
       }
-      body = startBodyText;
+      // The id is ours, not the client's: it keys the credit, the video_jobs
+      // row and the run directory on the worker's volume.
+      runId = newRunId();
+
+      // Debit BEFORE the worker call, keyed on that id. This is a single
+      // atomic UPDATE guarded by a non-negative CHECK, so two simultaneous
+      // starts cannot both spend the last credit — the second gets 402 rather
+      // than a free ~$1.20 of GPU time. Consuming after the fact would mean
+      // reading the balance, starting the job, and hoping; the read and the
+      // start are not one operation and the gap is exactly where a free run
+      // lives.
+      const { data: remaining, error: creditErr } = await supa.rpc(
+        "consume_generation_credit",
+        { p_user_id: user.id, p_video_job_id: runId },
+      );
+      if (creditErr) {
+        console.error("[video-worker-proxy] credit debit failed:", creditErr.message);
+        return jsonError(500, "Could not check your model credits");
+      }
+      if (remaining === null) {
+        // Fail closed. A logging outage may fail open (see underRateLimit);
+        // spending money must not.
+        return jsonError(402, "You need a model credit to start a reconstruction");
+      }
+      console.log(`[video-worker-proxy] debited 1 credit user=${user.id} run=${runId} remaining=${remaining}`);
+
+      body = JSON.stringify({ ...parsed, run_id: runId });
+      workerHeaders.set("content-type", "application/json");
     } else {
       body = req.body ?? undefined;
+    }
+  }
+
+  // Put a debited credit back when the job it paid for never started. Safe to
+  // call more than once: the ledger's partial unique index on
+  // (video_job_id, reason) makes the second one a no-op.
+  async function refundStart(why: string) {
+    if (action !== "start" || !runId) return;
+    const { error } = await supa.rpc("refund_generation_credit",
+      { p_user_id: user.id, p_video_job_id: runId });
+    if (error) {
+      console.error(`[video-worker-proxy] REFUND FAILED user=${user.id} run=${runId} ` +
+                    `after ${why}: ${error.message} — this account is owed a credit`);
+    } else {
+      console.log(`[video-worker-proxy] refunded credit user=${user.id} run=${runId} after ${why}`);
     }
   }
 
@@ -162,6 +258,7 @@ Deno.serve(async (req: Request) => {
     });
   } catch (err: unknown) {
     const msg = err instanceof Error ? err.message : String(err);
+    await refundStart("worker unreachable");
     return jsonError(502, `Worker unreachable: ${msg}`);
   }
 
@@ -172,7 +269,7 @@ Deno.serve(async (req: Request) => {
   // On a successful job start, record it in video_jobs so the scheduled
   // video-job-poller function can track it to completion without the
   // browser tab needing to stay open.
-  if (action === "start" && workerResp.ok) {
+  if (action === "start") {
     const bodyText = await workerResp.text();
     let jobId: string | undefined;
     try {
@@ -180,13 +277,35 @@ Deno.serve(async (req: Request) => {
     } catch {
       // worker didn't return JSON — nothing to record
     }
-    if (jobId) {
-      const { error: insertErr } = await supa
-        .from("video_jobs")
-        .insert({ id: jobId, user_id: user.id, tier: startTier, status: "running" });
-      if (insertErr) console.error("[video-worker-proxy] video_jobs insert failed:", insertErr.message);
+
+    // The worker refused, or answered with something we cannot track. Either
+    // way no reconstruction is running, so the credit goes back.
+    if (!workerResp.ok || !jobId) {
+      await refundStart(`worker returned ${workerResp.status}`);
+      console.error(`[video-worker-proxy] start failed user=${user.id} run=${runId} ` +
+                    `status=${workerResp.status}`);
+      return new Response(bodyText, { status: workerResp.status, headers: outHeaders });
     }
-    console.log(`[video-worker-proxy] action=start job=${jobId ?? ""} user=${user.id} status=${workerResp.status}`);
+
+    // The worker must have used the id we debited against. If it invented its
+    // own, the refund path and the poller would key on different strings and a
+    // failed run would silently never be refunded.
+    if (jobId !== runId) {
+      await refundStart(`worker returned id ${jobId}, expected ${runId}`);
+      return jsonError(502, "Worker returned an unexpected job id");
+    }
+
+    const { error: insertErr } = await supa
+      .from("video_jobs")
+      .insert({ id: jobId, user_id: user.id, tier: startTier, status: "running" });
+    if (insertErr) {
+      // The job IS running and is burning GPU time, so this does not refund —
+      // but without the row the poller will never see it, never email, and
+      // never refund on failure. It has to be loud.
+      console.error(`[video-worker-proxy] ORPHANED RUN ${jobId} user=${user.id}: ` +
+                    `video_jobs insert failed: ${insertErr.message}`);
+    }
+    console.log(`[video-worker-proxy] action=start job=${jobId} user=${user.id} status=${workerResp.status}`);
     return new Response(bodyText, { status: workerResp.status, headers: outHeaders });
   }
 

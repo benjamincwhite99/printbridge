@@ -104,17 +104,58 @@ Deno.serve(async (req: Request) => {
     return new Response("ok", { status: 200 });
   }
 
-  const { jobId, bidId } = (session.metadata ?? {}) as { jobId?: string; bidId?: string };
-
-  if (!jobId || !bidId) {
-    console.error("[stripe-webhook] Missing metadata in session:", session.id);
-    return new Response("Missing metadata", { status: 400 });
-  }
+  const metadata = (session.metadata ?? {}) as {
+    jobId?: string; bidId?: string;
+    kind?: string; userId?: string; quantity?: string;
+  };
 
   const supa = createClient(
     Deno.env.get("SUPABASE_URL") ?? "",
     Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? ""
   );
+
+  // ── Generation credits ─────────────────────────────────────────────────────
+  // A different product from a commission: no job, no bid, no maker, no
+  // shipping. Handled here and returned, before any of the commission logic
+  // below reads jobId.
+  //
+  // Idempotency is the database's job, not this function's. Stripe redelivers,
+  // and grant_generation_credits claims a ledger row keyed on
+  // stripe_session_id *before* moving the balance — a redelivery loses that
+  // race with itself and returns the existing balance unchanged. That is
+  // deliberately NOT the processed_stripe_events row used below: that one is
+  // keyed on the event id, and Stripe can emit two event ids for one session.
+  // Money must be keyed on the session.
+  if (metadata.kind === "credits") {
+    const quantity = Number(metadata.quantity);
+    if (!metadata.userId || !Number.isInteger(quantity) || quantity < 1) {
+      console.error("[stripe-webhook] bad credit metadata on session:", session.id, metadata);
+      return new Response("Missing metadata", { status: 400 });
+    }
+    const { data: balance, error: creditErr } = await supa.rpc("grant_generation_credits", {
+      p_user_id: metadata.userId,
+      p_quantity: quantity,
+      p_stripe_session_id: session.id,
+    });
+    if (creditErr) {
+      // 5xx so Stripe retries. A customer who paid and did not get the credit
+      // is the worst outcome available here, and it is fully recoverable by
+      // replay because the grant is idempotent on the session id.
+      console.error("[stripe-webhook] CREDIT GRANT FAILED — customer paid, balance not moved:",
+                    session.id, metadata.userId, creditErr.message);
+      return new Response("DB error", { status: 500 });
+    }
+    console.log(`[stripe-webhook] granted ${quantity} credit(s) to ${metadata.userId} ` +
+                `session=${session.id} balance=${balance}`);
+    return new Response("ok", { status: 200 });
+  }
+
+  const { jobId, bidId } = metadata;
+
+  if (!jobId || !bidId) {
+    console.error("[stripe-webhook] Missing metadata in session:", session.id);
+    return new Response("Missing metadata", { status: 400 });
+  }
 
   // 2. Fetch bid + job from DB. The bid is scoped to the job the same way
   // create-checkout-session does it — unreachable today (metadata is written
