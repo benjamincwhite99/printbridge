@@ -847,18 +847,10 @@ input[type="range"] {
   overflow: hidden;
 }
 
-.video-progress-fill {
-  height: 100%;
-  width: 0;
-  background: var(--color-accent);
-  transition: width 0.3s ease;
-}
-
-
-
-
-
-
+/* No base rule for .video-progress-fill on purpose. Every page carries
+   class="fs", so `.fs .video-progress-fill` in figure-sheet.css always wins,
+   and app.js drives it with transform, never width. A base rule here can only
+   be a lie about how the bar animates. */
 
 
 .model-links {
@@ -1034,19 +1026,6 @@ input[type="range"] {
   grid-template-columns: minmax(0, 0.78fr) minmax(320px, 0.9fr);
   gap: clamp(1.2rem, 5vw, 4rem);
   align-items: start;
-}
-
-.feature-list,
-.copy-stack {
-  display: grid;
-  gap: 0.8rem;
-}
-
-.feature-list p,
-.copy-stack p {
-  margin: 0;
-  border-left: 4px solid var(--color-accent);
-  padding: 0.2rem 0 0.2rem 1rem;
 }
 
 .maker-grid,
