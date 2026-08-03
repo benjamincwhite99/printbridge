@@ -381,6 +381,9 @@ function initCreatePage() {
     // Video (photogrammetry worker) panel
     videoWorkerPanel: $("#video-worker-panel"),
     runVideoButton: $("#run-video-button"),
+    creditBar: $("#credit-bar"),
+    creditBalance: $("#credit-balance"),
+    buyCreditsButton: $("#buy-credits-button"),
     videoProgress: $("#video-progress"),
     videoProgressFill: $("#video-progress-fill"),
     videoProgressLabel: $("#video-progress-label"),
@@ -520,11 +523,31 @@ function initCreatePage() {
     return fetch(url, { ...options, headers: { ...(options.headers || {}), Authorization: `Bearer ${token}` } });
   }
 
+  // Raised when the account has no model credit left, so the caller can offer
+  // to sell one instead of showing a failure.
+  class NeedsCreditError extends Error {}
+
+  // The video goes to Storage first and the worker is handed a signed URL.
+  // It used to stream through the edge function; ~90 MiB through Deno is the
+  // wrong shape and the first thing that breaks under real use.
+  //
+  // Two hours of validity: the worker fetches almost immediately, but the job
+  // is queued rather than synchronous and a cold container can take a minute.
+  // The URL is single-purpose and expires on its own.
   async function uploadVideoToWorker(file) {
-    const form = new FormData();
-    form.append("files", file, file.name);
-    const res = await videoProxyFetch({ action: "upload" }, { method: "POST", body: form });
-    const data = await res.json();
+    const { data: { user } } = (await window.db?._client?.auth.getUser()) || { data: {} };
+    if (!user) throw new Error("Sign in required");
+    const path = await window.db.uploadVideoInput(user.id, file);
+    if (!path) throw new Error("Could not upload your video");
+    const sourceUrl = await window.db.signedUrl(path, 7200);
+    if (!sourceUrl) throw new Error("Could not prepare your video for the worker");
+
+    const res = await videoProxyFetch({ action: "upload" }, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ source_url: sourceUrl }),
+    });
+    const data = await res.json().catch(() => ({}));
     if (!res.ok) throw new Error(data.error || `Upload failed (${res.status})`);
     return data;
   }
@@ -535,9 +558,52 @@ function initCreatePage() {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ upload_id: uploadResult.upload_id, input_path: uploadResult.input_path, tier, surface: "auto" }),
     });
-    const data = await res.json();
+    const data = await res.json().catch(() => ({}));
+    // 402 is not a failure to report, it is a thing to sell. The credit is
+    // debited server-side at exactly this call, so this is the only place the
+    // browser can learn the balance ran out.
+    if (res.status === 402) throw new NeedsCreditError(data.error || "You need a model credit");
     if (!res.ok) throw new Error(data.error || `Could not start job (${res.status})`);
     return data.id;
+  }
+
+  // ── Model credits ──────────────────────────────────────────────────────────
+
+  async function refreshCreditBalance() {
+    if (!refs.creditBar || !window.db?._client) return 0;
+    const { data: { user } } = (await window.db._client.auth.getUser()) || { data: {} };
+    if (!user) { refs.creditBar.hidden = true; return 0; }
+    const balance = await window.db.getCreditBalance(user.id);
+    refs.creditBar.hidden = false;
+    refs.creditBar.dataset.empty = String(balance === 0);
+    if (refs.creditBalance) {
+      refs.creditBalance.innerHTML = balance > 0
+        ? `<strong>${balance}</strong> model credit${balance === 1 ? "" : "s"} remaining`
+        : `<strong>No model credits.</strong> $8 per model — refunded if it fails.`;
+    }
+    return balance;
+  }
+
+  async function buyCredits(pack = "single") {
+    const token = await getAccessToken();
+    if (!token) { showToast("Sign in to buy model credits."); return; }
+    const supabaseUrl = (window.FC_CONFIG || {}).supabaseUrl;
+    if (!supabaseUrl) { showToast("Payments are not configured."); return; }
+    refs.buyCreditsButton && (refs.buyCreditsButton.disabled = true);
+    try {
+      const res = await fetch(`${supabaseUrl}/functions/v1/create-credit-checkout`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ pack }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.url) throw new Error(data.error || `Checkout failed (${res.status})`);
+      window.location.assign(data.url);
+    } catch (error) {
+      showToast(`Could not start checkout: ${error.message}`);
+    } finally {
+      refs.buyCreditsButton && (refs.buyCreditsButton.disabled = false);
+    }
   }
 
   // Reconstruction runs up to ~1.5 hours server-side, tracked by the
@@ -570,11 +636,22 @@ function initCreatePage() {
       if (refs.videoModelLinks) {
         refs.videoModelLinks.textContent = "You can close this tab. Check My Commissions on your Account page to view the finished model.";
       }
+      refreshCreditBalance();
     } catch (error) {
+      // Out of credits is a purchase prompt, not an error message. The debit
+      // happens server-side inside `start`, so nothing was spent here.
+      if (error instanceof NeedsCreditError) {
+        if (refs.videoProgress) refs.videoProgress.hidden = true;
+        await refreshCreditBalance();
+        showToast("You need a model credit to start a reconstruction.");
+        refs.buyCreditsButton?.focus();
+        return;
+      }
       if (refs.videoProgressLabel) refs.videoProgressLabel.textContent = `Failed: ${error.message}`;
       if (refs.videoModelLinks) {
-        refs.videoModelLinks.textContent = "Worker unreachable or job failed — check the tunnel is up and try again.";
+        refs.videoModelLinks.textContent = "Nothing was charged for this attempt. If you had a credit debited, it is returned automatically.";
       }
+      refreshCreditBalance();
     } finally {
       refs.runVideoButton.disabled = false;
     }
@@ -658,6 +735,7 @@ function initCreatePage() {
   refs.regionSelect?.addEventListener("change", () => updateQuote());
 
   refs.runVideoButton?.addEventListener("click", runVideoWorkerGeneration);
+  refs.buyCreditsButton?.addEventListener("click", () => buyCredits("single"));
 
   refs.approveButton.addEventListener("click", () => {
     refs.orderStatus.textContent = "Model approved";
@@ -828,6 +906,27 @@ function initCreatePage() {
 
   updateQuote();
   loadVideoJobFromQuery();
+  refreshCreditBalance();
+
+  // Coming back from Stripe. The webhook grants the credit, and it may land
+  // either side of this redirect, so poll briefly rather than reading once and
+  // telling a customer who just paid that they have nothing.
+  if (new URLSearchParams(window.location.search).get("credits") === "success") {
+    (async () => {
+      for (let attempt = 0; attempt < 10; attempt++) {
+        if (await refreshCreditBalance() > 0) {
+          showToast("Model credits added. Drop a video to start.");
+          return;
+        }
+        await new Promise((resolve) => setTimeout(resolve, 1500));
+      }
+      showToast("Payment received — your credits will appear shortly.");
+    })();
+  }
+
+  // The balance is per-account, so it has to follow sign-in and sign-out
+  // rather than being read once at page load.
+  window.db?._client?.auth.onAuthStateChange(() => refreshCreditBalance());
 }
 
 function initScrollReveals() {

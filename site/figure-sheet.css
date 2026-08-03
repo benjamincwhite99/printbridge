@@ -1418,6 +1418,11 @@
 .fs .generator-strip strong { font-family: var(--spec); font-size: var(--t-callout); color: var(--ink); }
 
 .fs .worker-panel { margin-top: var(--d2); padding-top: var(--d2); border-top: var(--hair) solid var(--rule); }
+/* Balance on the left, buy on the right; wraps to two rows on narrow screens
+   rather than letting the button shrink below its label. */
+.fs .credit-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--d1); }
+.fs .credit-bar .small-note { margin-top: 0; }
+.fs .credit-bar[data-empty="true"] .small-note strong { color: var(--warn, var(--ink)); }
 .fs .worker-actions { margin-top: var(--d2); }
 .fs .model-links { margin-top: var(--d1); display: flex; flex-wrap: wrap; gap: var(--d1); }
 .fs .video-progress { margin-top: var(--d2); }

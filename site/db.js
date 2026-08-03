@@ -353,6 +353,46 @@ const db = {
     return data?.signedUrl ?? null;
   },
 
+  // Put a walk-around video where the reconstruction worker can fetch it.
+  //
+  // The worker used to receive the bytes: browser -> Supabase Edge Function ->
+  // tunnel, ~90 MiB streamed through a Deno function that is not built for it.
+  // Now the browser uploads straight to Storage and the worker is handed a
+  // signed URL, so the edge function only ever passes a few hundred bytes of
+  // JSON.
+  //
+  // `video-input` as the second path segment, not a job id: Storage's
+  // accepted-maker read policy matches on that segment against jobs.id, and a
+  // raw customer video is not a job deliverable. Nothing a maker can hold
+  // should resolve here. contentType is pinned for the same reason
+  // uploadJobFile pins it — the bucket allows exactly one type, and nothing in
+  // it should ever render.
+  async uploadVideoInput(userId, file) {
+    if (!_client || !userId || !file) return null;
+    const stamp = (crypto.randomUUID?.() ?? String(Date.now())).replace(/-/g, "");
+    const path = `${userId}/video-input/${stamp}`;
+    const { error } = await _client.storage
+      .from("job-files")
+      .upload(path, file, { upsert: false, contentType: "application/octet-stream" });
+    if (error) { console.warn("[db] uploadVideoInput:", error.message); return null; }
+    return path;
+  },
+
+  // How many reconstructions this account has paid for and not yet spent.
+  // Returns 0 rather than null when there is no row: never having bought is
+  // the same balance as having spent everything, and the caller should not
+  // have to tell them apart.
+  async getCreditBalance(userId) {
+    if (!_client || !userId) return 0;
+    const { data, error } = await _client
+      .from("generation_credits")
+      .select("balance")
+      .eq("user_id", userId)
+      .maybeSingle();
+    if (error) { console.warn("[db] getCreditBalance:", error.message); return 0; }
+    return data?.balance ?? 0;
+  },
+
   async getMyVideoJobs(userId) {
     if (!_client || !userId) return { data: [], error: null };
     const result = await _client

@@ -822,6 +822,14 @@ input[type="range"] {
   padding-top: 0.9rem;
 }
 
+.credit-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+}
+
 
 
 
