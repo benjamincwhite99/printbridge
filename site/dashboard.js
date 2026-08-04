@@ -512,8 +512,19 @@ function buildVideoJobCard(job) {
   const errorLine = job.error_message
     ? `<p class="dash-bid-note-display">${safeText(job.error_message)}</p>`
     : "";
-  const viewBtn = isReady
-    ? `<a href="create.html?videoJob=${encodeURIComponent(job.id)}" class="button button-primary" style="margin-top:0.75rem;display:inline-block">View model →</a>`
+  // The printable file is the thing that was paid for, so it gets the primary
+  // action and it is gated on stl_path alone. Never on the preview: run
+  // fc-044b6368 finished with a good STL and a null glb_path (a volume-reload
+  // race on the worker), and the only route to the file ran through a viewer
+  // that refuses to open without a GLB — so a missing thumbnail withheld the
+  // deliverable. Signed at click time, same as the maker's download: the URL is
+  // short-lived and Storage RLS is what actually authorises it.
+  const stlBtn = isReady && job.stl_path
+    ? `<button class="button button-primary dash-stl-btn" style="margin-top:0.75rem">Download STL</button>`
+    : "";
+  // Secondary, and only when there is something for the viewer to show.
+  const viewBtn = isReady && job.glb_path
+    ? `<a href="create.html?videoJob=${encodeURIComponent(job.id)}" class="button button-ghost" style="margin-top:0.75rem;display:inline-block;margin-left:0.5rem">View model →</a>`
     : "";
 
   card.innerHTML = `
@@ -528,9 +539,18 @@ function buildVideoJobCard(job) {
       </div>
       ${progressLine}
       ${errorLine}
-      ${viewBtn}
+      ${stlBtn}${viewBtn}
     </div>
   `;
+
+  card.querySelector(".dash-stl-btn")?.addEventListener("click", async (e) => {
+    const btn = e.currentTarget;
+    btn.disabled = true;
+    const url = await window.db.signedUrl(job.stl_path);
+    btn.disabled = false;
+    if (!url) { showToast("Download not available yet"); return; }
+    window.open(url, "_blank", "noopener,noreferrer");
+  });
 
   return card;
 }

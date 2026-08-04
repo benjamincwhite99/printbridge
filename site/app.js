@@ -666,7 +666,11 @@ function initCreatePage() {
     if (!jobId || !window.db) return;
 
     const { data: job } = await window.db.getVideoJob(jobId);
-    if (!job || !job.glb_path) return;
+    // Gate on the STL, not the preview. This used to read `!job.glb_path` and
+    // silently returned on a finished job whose GLB was missing — leaving a
+    // paid-for, successfully stored STL unreachable because a thumbnail was
+    // absent. The preview is decoration; the printable file is the product.
+    if (!job || !job.stl_path) return;
 
     setMode("video");
     if (refs.videoProgress) refs.videoProgress.hidden = false;
@@ -686,9 +690,13 @@ function initCreatePage() {
     refs.orderStatus.textContent = "Model generated";
     refs.orderName.textContent = "Video reconstruction";
 
-    const glbUrl = await window.db.signedUrl(job.glb_path);
+    const glbUrl = job.glb_path ? await window.db.signedUrl(job.glb_path) : null;
     if (glbUrl) await setGeneratedPreview(glbUrl);
-    if (refs.videoModelLinks) refs.videoModelLinks.textContent = "Model loaded from your finished reconstruction — preview above.";
+    if (refs.videoModelLinks) {
+      refs.videoModelLinks.textContent = glbUrl
+        ? "Model loaded from your finished reconstruction — preview above."
+        : "Your printable file is ready. The 3D preview isn't available for this run, which doesn't affect the model itself.";
+    }
   }
 
   // --- Event listeners ---
