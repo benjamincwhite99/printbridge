@@ -56,6 +56,32 @@ function _applyFilters(jobs, { status, material, sort } = {}) {
 
 window.SEED_JOBS = SEED_JOBS;
 
+// Re-label a body as application/octet-stream for the two Storage uploads below.
+//
+// The `contentType` option on `storage.upload()` does NOT do what its name
+// suggests when the body is a Blob or a File. supabase-js 2.111 wraps such a
+// body in a FormData and appends it (`a.append("", n)`), so the multipart part
+// — and therefore the MIME the Storage API validates — is the Blob's own
+// `.type`. `contentType` is only consulted for non-Blob bodies. That pin has
+// never actually applied to an upload from the file picker.
+//
+// Nothing was exposed by that, because migration 018 pinned the job-files
+// bucket's allowed_mime_types to exactly {application/octet-stream} and the
+// server is the half that enforces. But it does mean the bucket refuses any
+// file the browser recognises, and a .mov is one: Chrome types it
+// video/quicktime, Storage answers "mime type video/quicktime is not
+// supported", and uploadVideoInput returns null — which the create page shows
+// as "could not upload your video". It went unnoticed because .stl/.glb/.obj
+// have no MIME the browser knows, so those arrive as octet-stream by default
+// and pass.
+//
+// `slice` with a type argument re-labels the same bytes without copying them,
+// which matters when the body is a phone video. Now both halves agree.
+const asOctetStream = (file) =>
+  typeof Blob !== "undefined" && file instanceof Blob
+    ? file.slice(0, file.size, "application/octet-stream")
+    : file;
+
 // ── Public API ───────────────────────────────────────────────────────────────
 
 const db = {
@@ -336,7 +362,7 @@ const db = {
     const path = `${userId}/${jobId}/${filename}`;
     const { error } = await _client.storage
       .from("job-files")
-      .upload(path, file, { upsert: true, contentType: "application/octet-stream" });
+      .upload(path, asOctetStream(file), { upsert: true, contentType: "application/octet-stream" });
     if (error) { console.warn("[db] uploadJobFile:", error.message); return null; }
     return path;
   },
@@ -373,7 +399,7 @@ const db = {
     const path = `${userId}/video-input/${stamp}`;
     const { error } = await _client.storage
       .from("job-files")
-      .upload(path, file, { upsert: false, contentType: "application/octet-stream" });
+      .upload(path, asOctetStream(file), { upsert: false, contentType: "application/octet-stream" });
     if (error) { console.warn("[db] uploadVideoInput:", error.message); return null; }
     return path;
   },
