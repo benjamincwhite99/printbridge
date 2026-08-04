@@ -277,11 +277,58 @@ Deno.serve(async (req: Request) => {
     const email = user?.email;
 
     if (status === "complete" || status === "complete_with_warnings") {
-      const [glbUrl, stlUrl, turntableUrl] = await Promise.all([
+      // The STL is the product, so it is fetched first and alone.
+      //
+      // Two reasons it is not in the Promise.all any more. It is ~95 MiB — the
+      // delivered run's was 100,000,084 bytes — and holding it alongside the
+      // GLB while both are ArrayBuffers put roughly 99 MiB of this edge
+      // function's memory ceiling in play at once for no benefit. And if it
+      // cannot be stored there is nothing to deliver, so fetching the previews
+      // afterwards is work the failure path should never do.
+      const stlUrl = await uploadResultFile(
+        supa, job.id as string, job.user_id as string, "exports/model.stl", "model.stl");
+
+      // A reconstruction that succeeded and then could not be stored is a
+      // failed delivery, and until now it was invisible: uploadResultFile
+      // returns null, nothing read it, and the row was marked complete with
+      // stl_path null while "Your 3D model is ready" went out. The customer
+      // paid $8, waited half an hour, got the mail, and found no printable
+      // file — with a GLB rendering in the viewer to suggest it had worked.
+      //
+      // This is not hypothetical. Storage refuses a standard upload over
+      // 50 MB, and the STL is ~95 MiB, so today this is the expected outcome
+      // rather than an edge case.
+      if (!stlUrl) {
+        const why = "We finished your model but could not store the printable file.";
+        await supa.from("video_jobs").update({
+          status: "failed",
+          error_message: "Deliverable upload failed: model.stl could not be written to storage",
+          score: Number.isFinite(Number(snap.score)) ? Math.round(Number(snap.score)) : null,
+          badge: typeof snap.badge === "string" ? snap.badge.slice(0, 60) : null,
+          updated_at: new Date().toISOString(),
+        }).eq("id", job.id);
+        // Refund before the email, matching the `failed` branch: a Resend
+        // outage must not leave someone charged for an undelivered model.
+        await refundCredit(supa, job.user_id as string, job.id as string, "delivery_failed");
+        if (email) {
+          await sendEmail(email, "Your video reconstruction didn't work out",
+            failedEmailHtml(why + " Your model credit has been returned, so trying again costs nothing."));
+        }
+        console.error(`[video-job-poller] job ${job.id} reconstructed but model.stl could not be stored`);
+        continue;
+      }
+
+      // Previews are best effort. They are small (~3.4 MiB and ~0.4 MiB) and
+      // losing one costs the viewer or the thumbnail, not the thing paid for —
+      // refunding a customer who is holding a good STL because a turntable PNG
+      // failed would be the wrong trade. Logged loudly so it is not silent the
+      // way the STL used to be.
+      const [glbUrl, turntableUrl] = await Promise.all([
         uploadResultFile(supa, job.id as string, job.user_id as string, "preview/model.glb", "model.glb"),
-        uploadResultFile(supa, job.id as string, job.user_id as string, "exports/model.stl", "model.stl"),
         uploadResultFile(supa, job.id as string, job.user_id as string, "preview/turntable.png", "turntable.png"),
       ]);
+      if (!glbUrl) console.error(`[video-job-poller] job ${job.id}: model.glb not stored — viewer will be empty`);
+      if (!turntableUrl) console.error(`[video-job-poller] job ${job.id}: turntable.png not stored`);
 
       await supa.from("video_jobs").update({
         status,
