@@ -389,6 +389,7 @@ function initCreatePage() {
     videoProgressLabel: $("#video-progress-label"),
     videoModelLinks: $("#video-model-links"),
     requestTitle: $("#request-title"),
+    quoteTitle: $(".quote-panel .panel-title h2"),
     heroTitle: $(".create-hero h1"),
     heroLead: $(".create-hero .lead"),
     // Generator strip (hidden but kept for internal workflow status)
@@ -424,6 +425,9 @@ function initCreatePage() {
 
   function setMode(mode) {
     currentMode = mode;
+    // Mode decides what counts as a finished brief, so the gate is re-read.
+    // Deferred because setMode runs during init, before the button is wired.
+    queueMicrotask(() => updateRouteAvailability());
     const details = modes[mode];
     refs.requestTitle.textContent = details.title;
     refs.uploadLabel.textContent = details.label;
@@ -699,6 +703,10 @@ function initCreatePage() {
     if (refs.meshStats) refs.meshStats.textContent = job.badge ? `Score ${job.score}/100 (${job.badge})` : "Model ready";
     if (refs.printabilityStatus) refs.printabilityStatus.textContent = job.badge || "Needs slicer check";
     if (refs.requestTitle) refs.requestTitle.textContent = "Your model";
+    // "How it works" described the reconstruction that already happened. With
+    // the steps gone the panel is a quote, so it says so — and the duplicate
+    // "Estimated cost" label under the total goes with it (CSS).
+    if (refs.quoteTitle) refs.quoteTitle.textContent = "Estimated cost";
     if (refs.heroTitle) refs.heroTitle.textContent = "Your model is ready.";
     if (refs.heroLead) {
       refs.heroLead.textContent = "Download the printable file, or set the print spec below and let verified makers bid on it.";
@@ -710,21 +718,45 @@ function initCreatePage() {
     // columns instead of leaving a column-shaped hole.
     revealOutput({ withPreview: false });
     renderDeliveredRecord(job);
+    updateRouteAvailability();
   }
 
-  // The delivered file, set as a title-block field: grade above, action below,
-  // in the sheet's own lettering.
+  // The delivered file, as the sheet's own title-block stamp. CSS lifts this to
+  // the head of the card: the grade is the first thing anyone wants to know
+  // about a model they have not seen yet, and it decides whether the rest of
+  // the page is worth filling in.
   function renderDeliveredRecord(job) {
     const host = refs.videoModelLinks;
     if (!host) return;
     host.textContent = "";
 
-    const grade = document.createElement("p");
-    grade.className = "signal-label";
-    grade.textContent = job.score != null
-      ? `Printability ${job.score}/100${job.badge ? ` · ${job.badge}` : ""}`
-      : "Reconstruction complete";
-    host.appendChild(grade);
+    const stamp = document.createElement("div");
+    stamp.className = "delivered-stamp";
+
+    const label = document.createElement("p");
+    label.className = "delivered-stamp-label";
+    label.textContent = "Printability";
+    stamp.appendChild(label);
+
+    const value = document.createElement("p");
+    value.className = "delivered-stamp-value";
+    if (job.score != null) {
+      value.textContent = String(job.score);
+      const outOf = document.createElement("span");
+      outOf.textContent = "/100";
+      value.appendChild(outOf);
+    } else {
+      value.textContent = "Ready";
+    }
+    stamp.appendChild(value);
+
+    if (job.badge) {
+      const badge = document.createElement("p");
+      badge.className = "delivered-stamp-badge";
+      badge.textContent = job.badge;
+      stamp.appendChild(badge);
+    }
+    host.appendChild(stamp);
 
     if (!currentStlUrl) return;
     // Built as a node, not markup: the href is a signed Storage URL.
@@ -735,6 +767,20 @@ function initCreatePage() {
     link.target = "_blank";
     link.rel = "noopener noreferrer";
     host.appendChild(link);
+  }
+
+  // Routing posts a public commission that makers bid against, so the button
+  // stays genuinely disabled until the brief is a brief — not enabled-then-
+  // scolded, which makes someone click to discover what they missed.
+  // firstMissingField() is the single source of truth and already names the
+  // gap, so the note repeats it where the button is.
+  function updateRouteAvailability() {
+    if (!refs.checkoutButton) return;
+    const missing = firstMissingField();
+    refs.checkoutButton.disabled = Boolean(missing);
+    if (!refs.routeNote) return;
+    refs.routeNote.textContent = missing ? missing[0] : "";
+    refs.routeNote.hidden = !missing;
   }
 
   // --- Event listeners ---
@@ -860,6 +906,22 @@ function initCreatePage() {
     if (!refs.regionSelect?.value) return ["Pick where it ships.", refs.regionSelect];
     return null;
   }
+
+  // The note lives with the button rather than in the markup so it cannot be
+  // left behind on a page that has no checkout.
+  if (refs.checkoutButton) {
+    refs.routeNote = document.createElement("p");
+    refs.routeNote.className = "small-note route-note";
+    refs.routeNote.setAttribute("aria-live", "polite");
+    refs.routeNote.hidden = true;
+    refs.checkoutButton.insertAdjacentElement("afterend", refs.routeNote);
+    refs.checkoutButton.disabled = true;
+  }
+  // Delegated: the brief's fields are split across the form and the quote aside,
+  // and both bubble to here.
+  document.addEventListener("input", updateRouteAvailability);
+  document.addEventListener("change", updateRouteAvailability);
+  updateRouteAvailability();
 
   refs.checkoutButton.addEventListener("click", () => {
     const missing = firstMissingField();
