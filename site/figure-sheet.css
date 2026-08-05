@@ -2331,10 +2331,33 @@
 }
 
 /* Why the route button is off. Sits with the button, not in a toast someone
-   has to click to summon. */
+   has to click to summon. It inherits .small-note, whose tracked uppercase is
+   the title-block alphabet — correct for a field label, far too loud for a
+   sentence telling someone what to do next. */
 .fs .route-note {
   margin-top: var(--d1);
-  color: var(--ink-muted);
+  font-family: var(--spec);
+  font-weight: var(--w-spec);
   font-size: var(--t-small);
+  text-transform: none;
+  letter-spacing: normal;
+  color: var(--ink-muted);
 }
-.fs .button:disabled { cursor: not-allowed; }
+
+/* Disabled has to stay legible. The stock 0.46 opacity put white lettering on
+   a washed blueline at roughly 1.9:1 — unreadable, and it read as broken
+   rather than as waiting. Off is a state, not a whisper. */
+.fs #checkout-button:disabled {
+  opacity: 1;
+  background: var(--sheet);
+  border-color: var(--rule);
+  color: var(--ink-muted);
+  cursor: not-allowed;
+}
+
+/* The panel title already rules off above this, and a stamp border directly
+   under it read as a mistake rather than as a field. */
+.fs.is-delivered-model .delivered-stamp {
+  border-top: 0;
+  padding-top: 0;
+}
