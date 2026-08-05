@@ -414,6 +414,7 @@ function initCreatePage() {
   let modelViewerPromise = null;
   let modelViewer = null;
   let currentStlUrl = null;       // STL URL returned by the worker
+  let currentStlPath = null;      // storage path behind it, so it can be re-signed
   let currentUploadedFile = null; // File object from model-mode upload
   let currentVideoFile = null;    // File object from video-mode upload
   let glbPreviewed = false;       // true once the GLB viewer has successfully loaded a model
@@ -681,6 +682,7 @@ function initCreatePage() {
 
     // glb_path/stl_path hold private-bucket storage paths (migration-006),
     // so both need signing before anything can fetch them.
+    currentStlPath = job.stl_path || null;
     currentStlUrl = job.stl_path ? await window.db.signedUrl(job.stl_path) : null;
     currentUploadedFile = null;
     if (refs.engineStatus) refs.engineStatus.textContent = "Video reconstruction worker";
@@ -692,10 +694,29 @@ function initCreatePage() {
 
     const glbUrl = job.glb_path ? await window.db.signedUrl(job.glb_path) : null;
     if (glbUrl) await setGeneratedPreview(glbUrl);
+
+    // setGeneratedPreview() is what normally reveals the output panel, so a run
+    // with no GLB used to land on a page with no quote, no checkout and no way
+    // to route the model to makers — which is the entire reason to come back
+    // here. The panel belongs to the model, not to the preview.
+    revealOutput();
+
     if (refs.videoModelLinks) {
       refs.videoModelLinks.textContent = glbUrl
         ? "Model loaded from your finished reconstruction — preview above."
         : "Your printable file is ready. The 3D preview isn't available for this run, which doesn't affect the model itself.";
+      if (currentStlUrl) {
+        // Built as a node rather than markup: the href is a signed Storage URL
+        // and this div is otherwise textContent-only.
+        const link = document.createElement("a");
+        link.href = currentStlUrl;
+        link.textContent = "Download STL";
+        link.className = "button button-ghost";
+        link.target = "_blank";
+        link.rel = "noopener noreferrer";
+        link.style.cssText = "margin-top:0.75rem;display:inline-block";
+        refs.videoModelLinks.appendChild(link);
+      }
     }
   }
 
@@ -708,6 +729,7 @@ function initCreatePage() {
     const file = refs.fileInput.files[0];
     refs.fileName.textContent = file.name;
     currentStlUrl = null;
+    currentStlPath = null;
     currentUploadedFile = null;
     glbPreviewed = false;
 
@@ -801,8 +823,17 @@ function initCreatePage() {
     if (currentMode === "video") {
       // No focus target for the file cases: the real input is the 1px hidden
       // one behind the drop zone, and focusing that lands the ring nowhere.
-      if (!currentVideoFile) return ["Upload a walk-around video first.", null];
-      if (!glbPreviewed) return ["Wait for the reconstruction to finish before routing to makers.", null];
+      // The precondition is a printable file, not a video file and not a
+      // rendered preview. A job opened from the dashboard has neither — it was
+      // reconstructed hours ago in another session — so requiring either one
+      // made every finished reconstruction unroutable, telling people to
+      // "upload a walk-around video" for a model that already exists. The STL
+      // is the only thing a maker actually needs.
+      if (!currentStlUrl) {
+        return [currentVideoFile
+          ? "Wait for the reconstruction to finish before routing to makers."
+          : "Upload a walk-around video first.", null];
+      }
     } else if (!currentUploadedFile) {
       return ["Upload a model file first.", null];
     }
@@ -871,7 +902,17 @@ function initCreatePage() {
       if (window.db?._client && job.owner_id) {
         try {
           if (currentStlUrl) {
-            const res = await fetch(currentStlUrl);
+            // Re-sign rather than reuse. The URL minted at page load expires in
+            // an hour, and this page is one someone can sit on while they write
+            // a description — a stale link fetches nothing, file_url stays
+            // unset, and the commission posts with no model for makers to bid
+            // on. Falls back to the load-time URL when there is no path to
+            // re-sign from.
+            const stlUrl = currentStlPath
+              ? (await window.db.signedUrl(currentStlPath)) || currentStlUrl
+              : currentStlUrl;
+            const res = await fetch(stlUrl);
+            if (!res.ok) console.warn("[create] STL fetch failed, posting without a file:", res.status);
             if (res.ok) {
               const blob = await res.blob();
               job.file_url = await window.db.uploadJobFile(job.owner_id, id, blob, "model.stl");
