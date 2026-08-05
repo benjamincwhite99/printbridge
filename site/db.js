@@ -367,6 +367,25 @@ const db = {
     return path;
   },
 
+  // Duplicate an object that is already in the bucket, server-side.
+  //
+  // The alternative, and what routing used to do, is fetch the object into the
+  // browser and upload it straight back. For a reconstruction STL that is
+  // ~95 MiB down and ~95 MiB up — roughly 190 MiB on a button click, over a
+  // home connection, with the whole file held in memory in between. Source and
+  // destination are both in `job-files`, so Storage can do it without the bytes
+  // ever leaving the server.
+  //
+  // Returns null rather than throwing so the caller can fall back to the copy
+  // that does work everywhere.
+  async copyJobFile(fromPath, userId, jobId, filename) {
+    if (!_client || !fromPath || !userId) return null;
+    const toPath = `${userId}/${jobId}/${filename}`;
+    const { error } = await _client.storage.from("job-files").copy(fromPath, toPath);
+    if (error) { console.warn("[db] copyJobFile:", error.message); return null; }
+    return toPath;
+  },
+
   // Mint a short-lived URL for a stored file. Accepts either a bare path or a
   // legacy full public URL from before the bucket was locked down.
   async signedUrl(pathOrUrl, expiresIn = 3600) {

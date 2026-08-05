@@ -983,13 +983,20 @@ function initCreatePage() {
       // Upload the print file to Supabase Storage so the maker can download it after acceptance
       if (window.db?._client && job.owner_id) {
         try {
-          if (currentStlUrl) {
-            // Re-sign rather than reuse. The URL minted at page load expires in
-            // an hour, and this page is one someone can sit on while they write
-            // a description — a stale link fetches nothing, file_url stays
-            // unset, and the commission posts with no model for makers to bid
-            // on. Falls back to the load-time URL when there is no path to
-            // re-sign from.
+          // The model is already in this bucket, so ask Storage to duplicate it
+          // rather than moving ~190 MiB through the browser to put a copy
+          // beside it. This is the whole reason routing a reconstruction took
+          // over a minute.
+          if (currentStlPath) {
+            job.file_url = await window.db.copyJobFile(currentStlPath, job.owner_id, id, "model.stl");
+          }
+          if (!job.file_url && currentStlUrl) {
+            // Fallback for a copy that was refused, and the only path when the
+            // STL came from somewhere other than storage. Re-sign rather than
+            // reuse: the URL minted at page load expires in an hour, and this
+            // is a page someone can sit on while they write a description — a
+            // stale link fetches nothing, file_url stays unset, and the
+            // commission posts with no model for makers to bid on.
             const stlUrl = currentStlPath
               ? (await window.db.signedUrl(currentStlPath)) || currentStlUrl
               : currentStlUrl;
@@ -1028,10 +1035,31 @@ function initCreatePage() {
       showCommissionSuccess(id, title);
     };
 
+    // Routing is a network round trip that posts a public commission, so the
+    // button has to say it is working and stop accepting clicks. It said
+    // nothing until the whole thing had finished — "Routing to makers" is
+    // written after the last await — which read as a dead button and could be
+    // clicked twice into two commissions.
+    const routeWithPending = async () => {
+      const btn = refs.checkoutButton;
+      const label = btn?.textContent;
+      if (btn) { btn.disabled = true; btn.textContent = "Routing…"; }
+      try {
+        await doRoute();
+      } finally {
+        if (btn) {
+          btn.textContent = label;
+          // Re-read the brief rather than assume: if routing failed the form is
+          // still complete and the button should come back live.
+          updateRouteAvailability();
+        }
+      }
+    };
+
     if (window.auth) {
-      window.auth.requireAuth(doRoute);
+      window.auth.requireAuth(routeWithPending);
     } else {
-      doRoute();
+      routeWithPending();
     }
   });
 
