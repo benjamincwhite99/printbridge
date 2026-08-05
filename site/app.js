@@ -376,7 +376,6 @@ function initCreatePage() {
     cleanupSelect: $("#q-cleanup-select"),
     regionSelect: $("#q-region"),
     // Controls
-    approveButton: $("#approve-button"),
     checkoutButton: $("#checkout-button"),
     // Video (photogrammetry worker) panel
     videoWorkerPanel: $("#video-worker-panel"),
@@ -830,11 +829,6 @@ function initCreatePage() {
   refs.runVideoButton?.addEventListener("click", runVideoWorkerGeneration);
   refs.buyCreditsButton?.addEventListener("click", () => buyCredits("single"));
 
-  refs.approveButton.addEventListener("click", () => {
-    refs.orderStatus.textContent = "Model approved";
-    refs.viewerBadge.textContent = "Approved";
-  });
-
   function showCommissionSuccess(jobId, jobTitle) {
     const overlay = document.createElement("div");
     overlay.className = "auth-overlay is-open";
@@ -932,10 +926,19 @@ function initCreatePage() {
       return;
     }
 
-    const isApproved = refs.orderStatus.textContent === "Model approved";
     const meshText   = refs.meshStats?.textContent;
     const hasModel   = meshText && meshText !== "No model yet" && meshText !== "No model";
-    const status     = isApproved ? "ready_to_print" : "needs_cleanup";
+    // This drives the maker-facing badge — "Ready to print" or "Needs cleanup"
+    // — on every commission in the marketplace. It used to read a label set by
+    // an "Approve draft" button that gated nothing, so the badge recorded
+    // whether someone had clicked a button, not anything about the model, and
+    // anyone could self-certify their own upload as print-ready.
+    //
+    // The cleanup select is the same claim with something behind it: the buyer
+    // has already stated, in the brief a maker bids against, how much cleanup
+    // this needs. "None — already print-ready" is that claim; anything else
+    // isn't.
+    const status = refs.cleanupSelect?.value === "none" ? "ready_to_print" : "needs_cleanup";
 
     const brief    = refs.ideaText.value.trim();
     const qty      = Number(refs.quantityValue.value);
