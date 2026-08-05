@@ -2409,3 +2409,165 @@
   border-top: 0;
   padding-top: 0;
 }
+
+/* ── Intake ───────────────────────────────────────────────────────────────────
+   create.html before anything exists. The sheet used to open on the whole
+   commissioning form — brief, quantity, material, cleanup, destination, a quote
+   for nothing — beside a drop zone, and every one of those fields is an answer
+   about a model the visitor does not have yet. Worse, in video mode they are
+   answered, the reconstruction runs for up to an hour in another session, and
+   the answers are re-asked on the delivered sheet anyway.
+
+   So the sheet opens on one thing: the field to drop into, and the sequence
+   that drop starts. Everything else waits for a model. `revealOutput()` is what
+   says there is one — model mode reaches it on upload, the delivered sheet on
+   load — and it drops this class.
+
+   The plate is the delivered card's plate: two states of the same page, drawn
+   as the same object at two moments. */
+.fs.is-intake .studio-layout,
+.fs.is-intake .studio-layout:not(.has-output) {
+  grid-template-columns: 1fr;
+  gap: 0;
+  width: min(860px, calc(100% - var(--gut) * 2));
+  border: var(--hair) solid var(--ink);
+  border-radius: var(--radius);
+  background: var(--sheet);
+  padding-block: 0;
+  margin-block: var(--d4) var(--d5);
+  align-items: stretch;
+}
+/* The register pair, at card scale: the figure field on the left, the
+   specification that cites it on the right, one rule between them. 720 is where
+   the steps stop wrapping to three lines in their own column. */
+@media (min-width: 720px) {
+  .fs.is-intake .studio-layout,
+  .fs.is-intake .studio-layout:not(.has-output) { grid-template-columns: 1.15fr 0.85fr; }
+}
+.fs.is-intake .control-panel,
+.fs.is-intake .quote-panel {
+  position: static;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  padding: var(--d3);
+}
+.fs.is-intake .studio-layout > * { grid-column: auto; }
+
+/* The one rule that survives, and it has to come after the reset above or the
+   reset's `border: 0` takes it back at equal specificity. Vertical while the
+   two cells sit side by side, horizontal once they stack. */
+@media (min-width: 720px) {
+  .fs.is-intake .quote-panel { border-left: var(--hair) solid var(--rule); }
+}
+@media (max-width: 719px) {
+  .fs.is-intake .quote-panel { border-top: var(--hair) solid var(--rule); padding-top: var(--d2); }
+}
+
+/* The hero was sized as a title sheet: three lines at --t-h1 plus a lead put
+   the drop zone — the one thing this page is for — below the fold on a 1000px
+   window. It is a task surface, so it announces at plate-cap size and gets out
+   of the way, the same trade the delivered sheet already makes. The lead also
+   gets its module back: display leading is 0.94, so a heading set at it butts
+   straight into the sentence under it. */
+.fs.is-intake .create-hero { padding-block: var(--d4) var(--d3); }
+.fs.is-intake .create-hero h1 { font-size: var(--t-h2); }
+.fs .create-hero h1 { margin-bottom: var(--d2); }
+
+/* The print spec, held back. Not `hidden` in the markup: these fields are the
+   same nodes the delivered sheet and model mode both use, and the state that
+   reveals them is one class removal rather than six. */
+.fs.is-intake .control-panel .field-label,
+.fs.is-intake #idea-text,
+.fs.is-intake .qty-row,
+.fs.is-intake .q-selects,
+.fs.is-intake #quote-block,
+.fs.is-intake #checkout-button,
+.fs.is-intake .route-note,
+.fs.is-intake .quote-panel .small-note { display: none; }
+
+/* Nothing follows the steps in this column, so their trailing module is a
+   module of empty stock at the bottom of the card. */
+.fs.is-intake .route-steps { margin-bottom: 0; }
+
+/* The drop zone is the page now, so it is drawn as what it is: the sheet's
+   empty figure field. Registration ticks at the corners, a dashed rule for a
+   field with nothing in it, and the crosshair target at the centre. */
+.fs.is-intake .upload-zone {
+  position: relative;
+  justify-content: center;
+  min-height: 220px;
+  padding: var(--d4) var(--d3);
+  /* --rule-strong is a 1.4:1 hairline: fine for a divider, not for the boundary
+     of the one control this page exists to offer (WCAG 1.4.11 wants 3:1). Drawn
+     in muted ink it is 6.8:1 and reads as what it is — a field ruled on the
+     sheet with nothing in it yet. */
+  border-color: var(--ink-muted);
+}
+.fs.is-intake .upload-zone::before,
+.fs.is-intake .upload-zone::after {
+  content: "";
+  position: absolute;
+  width: 14px; height: 14px;
+  border: var(--hair) solid var(--ink);
+  opacity: 0.5;
+  pointer-events: none;
+}
+.fs.is-intake .upload-zone::before { top: 7px; left: 7px; border-right: none; border-bottom: none; }
+.fs.is-intake .upload-zone::after { bottom: 7px; right: 7px; border-left: none; border-top: none; }
+
+/* A registration target, which is the one circle a drawing sheet has. It fills
+   on approach — the page's single authored moment, and the only feedback a drop
+   target can give before the drop.
+
+   `background: none` is load-bearing: styles.css fills this glyph with
+   --color-primary, so the mark was blueline on near-black at about 1.9:1 — the
+   one element on the page anyone aims at, and the least legible thing on it.
+   Blueline on sheet stock is 6:1, and inverting on approach keeps it there. */
+.fs.is-intake .upload-glyph {
+  display: grid;
+  place-items: center;
+  width: 3.2rem;
+  height: 3.2rem;
+  border: var(--hair) solid var(--blueline);
+  border-radius: 50%;
+  background: none;
+  color: var(--blueline);
+  font-size: 1.75rem;
+  font-weight: var(--w-strong);
+  transition: background 0.18s var(--draw), color 0.18s var(--draw), transform 0.18s var(--draw);
+}
+.fs.is-intake .upload-zone:hover .upload-glyph,
+.fs.is-intake .upload-zone:focus-within .upload-glyph { background: var(--blueline); color: var(--sheet); }
+
+/* The real input is a 1px node behind the label, so a keyboard focus ring on it
+   lands nowhere. The field it stands for takes the ring instead. */
+.fs .upload-zone:focus-within { outline: 2px solid var(--blueline); outline-offset: 2px; }
+
+/* The one action on the card, so it takes the cell — the same square blueline
+   field the delivered sheet gives its download. */
+.fs.is-intake .worker-actions .button { display: block; width: 100%; }
+
+/* Disabled has to stay legible and has to look switched off. Same slab the
+   route button uses: muted ink on the rule grey is 5.8:1, and it is plainly
+   waiting to turn blue rather than pretending to be an outlined button. */
+.fs #run-video-button:disabled {
+  opacity: 1;
+  background: var(--rule);
+  border-color: var(--rule);
+  color: var(--ink-muted);
+  cursor: not-allowed;
+}
+
+/* Dragging over: the field is armed. Solid rule and the proof wash — the state
+   a drawing sheet uses for a region the blueline layer owns. */
+.fs .upload-zone.is-dragging {
+  border-style: solid;
+  border-color: var(--blueline);
+  background: var(--blueline-wash);
+}
+.fs .upload-zone.is-dragging .upload-glyph {
+  background: var(--blueline);
+  color: var(--sheet);
+  transform: scale(1.08);
+}

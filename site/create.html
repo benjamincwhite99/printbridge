@@ -16,9 +16,15 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;700&family=Barlow+Semi+Condensed:wght@600;700;800&display=swap">
     <link rel="stylesheet" href="styles.css?v=19">
-    <link rel="stylesheet" href="figure-sheet.css?v=26">
+    <link rel="stylesheet" href="figure-sheet.css?v=27">
   </head>
-  <body data-page="create" class="fs">
+  <!-- `is-intake` is the page before anything has been reconstructed: one card,
+       the drop zone and the sequence it starts. Every control that describes a
+       print — brief, quantity, material, cleanup, destination, the quote — is
+       an answer about a model, so it waits until there is one. app.js drops the
+       class the moment a model exists (revealOutput) and removes it up front on
+       a ?videoJob= sheet so the delivered card never flashes intake first. -->
+  <body data-page="create" class="fs is-intake">
     <header class="site-header">
       <a class="brand" href="index.html" aria-label="FotosCraft home"><img src="assets/logo-horizontal.svg" alt="FotosCraft" width="121" height="26" class="brand-logo"></a>
       <nav class="nav-links" aria-label="Primary">
@@ -38,7 +44,7 @@
       <section class="create-hero">
         <div>
           <h1>Upload a video. We handle the rest.</h1>
-          <p class="lead">Walk around your object with your phone camera, then describe what you need — material, cleanup, how many. Makers will review the brief and bid.</p>
+          <p class="lead">Walk around your object with your phone camera. We reconstruct it, check it prints clean, and email you when the model is ready — you set the print spec then.</p>
         </div>
       </section>
 
@@ -120,11 +126,14 @@
             </div>
           </div>
 
+          <!-- Step 3 is why this page is only a drop zone: the print spec is an
+               answer about a specific model, and it is asked once there is one. -->
           <ol class="route-steps">
-            <li><strong>1</strong> Upload a video or model</li>
-            <li><strong>2</strong> We reconstruct it and check it prints clean</li>
-            <li><strong>3</strong> Verified makers bid on your brief</li>
-            <li><strong>4</strong> You approve a bid — nothing is charged before that</li>
+            <li><strong>1</strong> Upload a walk-around video, or your own model file</li>
+            <li><strong>2</strong> We reconstruct it and check it prints clean — you get an email when it lands</li>
+            <li><strong>3</strong> Set the print spec: material, cleanup, how many</li>
+            <li><strong>4</strong> Verified makers bid on your brief</li>
+            <li><strong>5</strong> You approve a bid — nothing is charged before that</li>
           </ol>
 
           <div class="quote-block" id="quote-block" hidden>
@@ -197,7 +206,7 @@
     <script src="vendor/supabase/supabase.js?v=2.112.0"></script>
     <script src="db.js?v=9"></script>
     <script src="auth.js?v=5"></script>
-    <script src="app.js?v=29"></script>
+    <script src="app.js?v=30"></script>
     <script src="figure-sheet.js?v=1" defer></script>
   </body>
 </html>

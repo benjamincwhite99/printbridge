@@ -351,6 +351,14 @@ function initMotionCanvases() {
 function initCreatePage() {
   if (page !== "create") return;
 
+  // The delivered sheet is a different page and must not flash the intake card
+  // on its way in. The job is fetched asynchronously; the query parameter is
+  // here now, so the class goes synchronously and comes back below if the job
+  // turns out not to be finished.
+  if (new URLSearchParams(window.location.search).get("videoJob")) {
+    document.body.classList.remove("is-intake");
+  }
+
   const refs = {
     requestTitle: $("#request-title"),
     uploadLabel: $("#upload-label"),
@@ -445,6 +453,10 @@ function initCreatePage() {
   // `withPreview: false` reveals the quote and checkout without claiming the
   // middle column — a delivered model has no viewer to put there.
   function revealOutput({ withPreview = true } = {}) {
+    // There is a model now, so the print spec has something to be about. This
+    // is the single exit from the intake card — model mode reaches it on
+    // upload, the delivered sheet on load.
+    document.body.classList.remove("is-intake");
     refs.outputPanel.hidden = !withPreview;
     refs.studioLayout?.classList.toggle("has-output", withPreview);
     refs.quoteBlock.hidden = false;
@@ -646,6 +658,11 @@ function initCreatePage() {
         refs.videoModelLinks.textContent = "You can close this tab. Check My Commissions on your Account page to view the finished model.";
       }
       refreshCreditBalance();
+      // The button stays disabled from here. The credit is debited server-side
+      // inside `start`, so a second click on the same video is a second $8 for
+      // a reconstruction the customer already has running — and the copy above
+      // has just told them to close the tab. Re-arming is therefore per-outcome
+      // rather than in a `finally`, which fires on this path too.
     } catch (error) {
       // Out of credits is a purchase prompt, not an error message. The debit
       // happens server-side inside `start`, so nothing was spent here.
@@ -654,6 +671,7 @@ function initCreatePage() {
         await refreshCreditBalance();
         showToast("You need a model credit to start a reconstruction.");
         refs.buyCreditsButton?.focus();
+        refs.runVideoButton.disabled = false;
         return;
       }
       if (refs.videoProgressLabel) refs.videoProgressLabel.textContent = `Failed: ${error.message}`;
@@ -661,7 +679,6 @@ function initCreatePage() {
         refs.videoModelLinks.textContent = "Nothing was charged for this attempt. If you had a credit debited, it is returned automatically.";
       }
       refreshCreditBalance();
-    } finally {
       refs.runVideoButton.disabled = false;
     }
   }
@@ -680,11 +697,19 @@ function initCreatePage() {
   // viewer stuck on "Loading model…".
   async function loadVideoJobFromQuery() {
     const jobId = new URLSearchParams(window.location.search).get("videoJob");
-    if (!jobId || !window.db) return;
+    if (!jobId) return;
+    // Every exit from here that is not a delivered model has to put the intake
+    // card back — init removed it on sight of the parameter so the delivered
+    // sheet would not flash, and a page left in neither state is the old
+    // three-panel form asking for a print spec with no model behind it.
+    const backToIntake = () => document.body.classList.add("is-intake");
+    if (!window.db) { backToIntake(); return; }
 
-    const { data: job } = await window.db.getVideoJob(jobId);
+    // `.catch` rather than a bare await: this is called un-awaited, so a
+    // rejected lookup would otherwise strand the page in that neither state.
+    const { data: job } = await window.db.getVideoJob(jobId).catch(() => ({}));
     // Gate on the STL, never the preview: the printable file is the product.
-    if (!job || !job.stl_path) return;
+    if (!job || !job.stl_path) { backToIntake(); return; }
 
     document.body.classList.add("is-delivered-model");
     setMode("video");
@@ -797,6 +822,7 @@ function initCreatePage() {
 
     if (currentMode === "video") {
       currentVideoFile = file;
+      if (refs.runVideoButton) refs.runVideoButton.disabled = false;
       if (refs.videoModelLinks) refs.videoModelLinks.textContent = "Video loaded. Click \"Start reconstruction\" to run the worker.";
     } else {
       // Model file uploaded in model mode — load GLB in viewer, show badge for other formats
@@ -817,6 +843,56 @@ function initCreatePage() {
     }
   });
 
+  // The zone has said "Drop a walk-around video" since it shipped and only ever
+  // browsed: a <label> does not accept a file drop, so anyone who actually
+  // dragged a video onto it lost the tab to Chrome's video player. Now the drop
+  // lands, and it goes through the same change handler as the file picker so
+  // there is one intake path rather than two that drift.
+  const uploadZone = $(".upload-zone");
+  if (uploadZone) {
+    const setDragging = (on) => uploadZone.classList.toggle("is-dragging", on);
+
+    uploadZone.addEventListener("dragover", (event) => {
+      event.preventDefault();
+      // Without this the cursor reads "move", which is a promise to take the
+      // file out of wherever it came from.
+      if (event.dataTransfer) event.dataTransfer.dropEffect = "copy";
+      setDragging(true);
+    });
+    uploadZone.addEventListener("dragenter", () => setDragging(true));
+    // dragleave also fires crossing onto a child, which flickered the armed
+    // state the whole way in. Only a pointer that has left the zone counts.
+    uploadZone.addEventListener("dragleave", (event) => {
+      if (!uploadZone.contains(event.relatedTarget)) setDragging(false);
+    });
+    uploadZone.addEventListener("dragend", () => setDragging(false));
+
+    uploadZone.addEventListener("drop", (event) => {
+      event.preventDefault();
+      setDragging(false);
+      const file = event.dataTransfer?.files?.[0];
+      if (!file) return;
+      // `accept` is a file-picker filter; a drop walks straight past it. Same
+      // allowlist, read off `modes` so there is no second copy to drift.
+      const allowed = modes[currentMode].accept.split(",").map((ext) => ext.trim().toLowerCase());
+      if (!allowed.some((ext) => file.name.toLowerCase().endsWith(ext))) {
+        showToast(`That one is not ${modes[currentMode].file} — try another file.`);
+        return;
+      }
+      const transfer = new DataTransfer();
+      transfer.items.add(file);
+      refs.fileInput.files = transfer.files;
+      refs.fileInput.dispatchEvent(new Event("change"));
+    });
+
+    // A file dropped anywhere but the zone navigates the tab to it, which for a
+    // 90 MiB walk-around video means losing the page to a video player with no
+    // way back to the upload in progress.
+    ["dragover", "drop"].forEach((type) =>
+      document.addEventListener(type, (event) => event.preventDefault())
+    );
+  }
+
   refs.quantityRange.addEventListener("input", () => updateQuote());
   refs.quantityValue.addEventListener("input", () => {
     const raw = Math.round(Number(refs.quantityValue.value));
@@ -826,6 +902,10 @@ function initCreatePage() {
   refs.cleanupSelect?.addEventListener("change", () => updateQuote());
   refs.regionSelect?.addEventListener("change", () => updateQuote());
 
+  // Nothing to reconstruct until something is dropped. It used to be live and
+  // answer a click with "Drop a walk-around video first" — enabled-then-scolded,
+  // the same thing the route button was fixed out of. Off, then on with the file.
+  if (refs.runVideoButton) refs.runVideoButton.disabled = true;
   refs.runVideoButton?.addEventListener("click", runVideoWorkerGeneration);
   refs.buyCreditsButton?.addEventListener("click", () => buyCredits("single"));
 
