@@ -2390,12 +2390,14 @@
   color: var(--ink-muted);
 }
 
-/* Disabled has to stay legible. The stock 0.46 opacity put white lettering on
-   a washed blueline at roughly 1.9:1 — unreadable, and it read as broken
-   rather than as waiting. Off is a state, not a whisper. */
+/* Disabled has to stay legible and has to look switched off. The stock 0.46
+   opacity put white lettering on a washed blueline at roughly 1.9:1; filling
+   with --sheet fixed the contrast but left it reading as an outlined button
+   rather than an inactive one. Filled with the rule grey it is plainly a slab
+   waiting to turn blue. Muted ink on --rule is 5.8:1. */
 .fs #checkout-button:disabled {
   opacity: 1;
-  background: var(--sheet);
+  background: var(--rule);
   border-color: var(--rule);
   color: var(--ink-muted);
   cursor: not-allowed;
