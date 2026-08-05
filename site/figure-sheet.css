@@ -2213,3 +2213,43 @@
 .fs .legal-body ul { margin: 0 0 var(--d2); padding-left: 1.2em; color: var(--ink-muted); line-height: var(--lh-spec); }
 .fs .legal-body li { margin-bottom: var(--d1); max-width: 66ch; }
 .fs .legal-body li:last-child { margin-bottom: 0; }
+
+/* ── Delivered model ──────────────────────────────────────────────────────────
+   create.html reached as ?videoJob=<id>. The reconstruction happened in another
+   session, so every control that starts one is dead weight on this sheet: the
+   mode tabs, the drop zone, the credit bar, "Start reconstruction", the progress
+   track. What remains is the print brief — what it is, how many, material,
+   cleanup, destination — and the delivered file itself.
+
+   The preview card goes with them. Reconstructions no longer produce a GLB, so
+   the viewer had nothing to load; it is hidden by `revealOutput({withPreview:
+   false})` leaving the panel's own [hidden], and `:not(.has-output)` above then
+   lays the sheet out in two columns. "How it works" goes too: steps 1 and 2 are
+   already behind the visitor, and a page cannot instruct someone to do what
+   they have done. */
+.fs.is-delivered-model .mode-tabs,
+.fs.is-delivered-model .upload-zone,
+.fs.is-delivered-model #credit-bar,
+.fs.is-delivered-model .worker-actions,
+.fs.is-delivered-model #video-progress,
+.fs.is-delivered-model .route-steps { display: none; }
+
+/* The worker panel is now only the delivered record, so its rule would be a
+   line under nothing. */
+.fs.is-delivered-model .worker-panel { margin-top: 0; padding-top: 0; border-top: 0; }
+
+.fs.is-delivered-model .model-links {
+  display: block;
+  margin-top: var(--d2);
+  padding-top: var(--d2);
+  border-top: var(--hair) solid var(--rule);
+}
+
+/* Full-width because it is the one action this column offers, and the sheet's
+   actions are square-cornered blueline fields. */
+.fs.is-delivered-model .model-links .button {
+  display: block;
+  width: 100%;
+  text-align: center;
+  text-decoration: none;
+}

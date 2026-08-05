@@ -388,6 +388,9 @@ function initCreatePage() {
     videoProgressFill: $("#video-progress-fill"),
     videoProgressLabel: $("#video-progress-label"),
     videoModelLinks: $("#video-model-links"),
+    requestTitle: $("#request-title"),
+    heroTitle: $(".create-hero h1"),
+    heroLead: $(".create-hero .lead"),
     // Generator strip (hidden but kept for internal workflow status)
     engineStatus: $("#engine-status"),
     meshStats: $("#mesh-stats"),
@@ -436,9 +439,11 @@ function initCreatePage() {
 
   // Output panel and price both stay out of the way until there is an actual
   // model — an empty viewer and a quote for nothing are just noise.
-  function revealOutput() {
-    refs.outputPanel.hidden = false;
-    refs.studioLayout?.classList.add("has-output");
+  // `withPreview: false` reveals the quote and checkout without claiming the
+  // middle column — a delivered model has no viewer to put there.
+  function revealOutput({ withPreview = true } = {}) {
+    refs.outputPanel.hidden = !withPreview;
+    refs.studioLayout?.classList.toggle("has-output", withPreview);
     refs.quoteBlock.hidden = false;
     updateQuote();
   }
@@ -658,66 +663,78 @@ function initCreatePage() {
     }
   }
 
-  // Reached from dashboard.html's "View model" action on a completed video
-  // job (create.html?videoJob=<id>) — loads the already-uploaded glb/stl
-  // straight from Storage (no worker/tunnel dependency at this point) and
-  // re-enables the normal checkout flow exactly as if just generated.
+  // Reached from the dashboard's "Open model →" on a finished video job
+  // (create.html?videoJob=<id>). The reconstruction already happened — in
+  // another session, usually on another day — so this is not the generator with
+  // a result pinned to it. It is a different page: a delivered model and the
+  // print brief that routes it to makers.
+  //
+  // `is-delivered-model` is what says so. Everything that starts a
+  // reconstruction (mode tabs, drop zone, credit bar, Start reconstruction, the
+  // progress track) is dead weight here and CSS removes it. No GLB is fetched
+  // or signed on this path at all: reconstructions no longer produce one, and
+  // asking for a file that does not exist bought a wasted round trip and a
+  // viewer stuck on "Loading model…".
   async function loadVideoJobFromQuery() {
     const jobId = new URLSearchParams(window.location.search).get("videoJob");
     if (!jobId || !window.db) return;
 
     const { data: job } = await window.db.getVideoJob(jobId);
-    // Gate on the STL, not the preview. This used to read `!job.glb_path` and
-    // silently returned on a finished job whose GLB was missing — leaving a
-    // paid-for, successfully stored STL unreachable because a thumbnail was
-    // absent. The preview is decoration; the printable file is the product.
+    // Gate on the STL, never the preview: the printable file is the product.
     if (!job || !job.stl_path) return;
 
+    document.body.classList.add("is-delivered-model");
     setMode("video");
-    if (refs.videoProgress) refs.videoProgress.hidden = false;
-    if (refs.videoProgressLabel) {
-      refs.videoProgressLabel.textContent = `Done — score ${job.score ?? "?"}/100 (${job.badge ?? "n/a"})`;
-    }
-    setVideoProgress(refs.videoProgressFill, 100);
 
-    // glb_path/stl_path hold private-bucket storage paths (migration-006),
-    // so both need signing before anything can fetch them.
-    currentStlPath = job.stl_path || null;
-    currentStlUrl = job.stl_path ? await window.db.signedUrl(job.stl_path) : null;
+    // stl_path is a private-bucket path (migration-006) and needs signing.
+    currentStlPath = job.stl_path;
+    currentStlUrl = await window.db.signedUrl(job.stl_path);
     currentUploadedFile = null;
-    if (refs.engineStatus) refs.engineStatus.textContent = "Video reconstruction worker";
+    refs.orderStatus.textContent = "Model ready";
+    refs.orderName.textContent = "Video reconstruction";
+    // Hidden on this page but not decorative: the checkout payload reads its
+    // `mesh_stats` and `printability` straight off these two nodes, and leaving
+    // them at their markup defaults posts a commission that tells makers "No
+    // model yet" about a finished model.
     if (refs.meshStats) refs.meshStats.textContent = job.badge ? `Score ${job.score}/100 (${job.badge})` : "Model ready";
     if (refs.printabilityStatus) refs.printabilityStatus.textContent = job.badge || "Needs slicer check";
-    if (refs.textureStatus) refs.textureStatus.textContent = "Baked atlas";
-    refs.orderStatus.textContent = "Model generated";
-    refs.orderName.textContent = "Video reconstruction";
-
-    const glbUrl = job.glb_path ? await window.db.signedUrl(job.glb_path) : null;
-    if (glbUrl) await setGeneratedPreview(glbUrl);
-
-    // setGeneratedPreview() is what normally reveals the output panel, so a run
-    // with no GLB used to land on a page with no quote, no checkout and no way
-    // to route the model to makers — which is the entire reason to come back
-    // here. The panel belongs to the model, not to the preview.
-    revealOutput();
-
-    if (refs.videoModelLinks) {
-      refs.videoModelLinks.textContent = glbUrl
-        ? "Model loaded from your finished reconstruction — preview above."
-        : "Your printable file is ready. The 3D preview isn't available for this run, which doesn't affect the model itself.";
-      if (currentStlUrl) {
-        // Built as a node rather than markup: the href is a signed Storage URL
-        // and this div is otherwise textContent-only.
-        const link = document.createElement("a");
-        link.href = currentStlUrl;
-        link.textContent = "Download STL";
-        link.className = "button button-ghost";
-        link.target = "_blank";
-        link.rel = "noopener noreferrer";
-        link.style.cssText = "margin-top:0.75rem;display:inline-block";
-        refs.videoModelLinks.appendChild(link);
-      }
+    if (refs.requestTitle) refs.requestTitle.textContent = "Your model";
+    if (refs.heroTitle) refs.heroTitle.textContent = "Your model is ready.";
+    if (refs.heroLead) {
+      refs.heroLead.textContent = "Download the printable file, or set the print spec below and let verified makers bid on it.";
     }
+
+    // The quote and checkout live behind revealOutput(), which also claims the
+    // middle column for the preview. There is no preview, so it is asked for
+    // the panel only — `:not(.has-output)` then lays the sheet out in two
+    // columns instead of leaving a column-shaped hole.
+    revealOutput({ withPreview: false });
+    renderDeliveredRecord(job);
+  }
+
+  // The delivered file, set as a title-block field: grade above, action below,
+  // in the sheet's own lettering.
+  function renderDeliveredRecord(job) {
+    const host = refs.videoModelLinks;
+    if (!host) return;
+    host.textContent = "";
+
+    const grade = document.createElement("p");
+    grade.className = "signal-label";
+    grade.textContent = job.score != null
+      ? `Printability ${job.score}/100${job.badge ? ` · ${job.badge}` : ""}`
+      : "Reconstruction complete";
+    host.appendChild(grade);
+
+    if (!currentStlUrl) return;
+    // Built as a node, not markup: the href is a signed Storage URL.
+    const link = document.createElement("a");
+    link.href = currentStlUrl;
+    link.textContent = "Download STL";
+    link.className = "button button-primary";
+    link.target = "_blank";
+    link.rel = "noopener noreferrer";
+    host.appendChild(link);
   }
 
   // --- Event listeners ---

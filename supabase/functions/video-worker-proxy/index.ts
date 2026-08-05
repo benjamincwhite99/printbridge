@@ -30,8 +30,10 @@ function jsonError(status: number, error: string) {
 }
 
 // The only result files the worker serves. Anything else is a traversal probe.
+// Mirrors omegaworker's WEB_FILES — if they drift, a deliverable becomes
+// unreachable and the only symptom is a 400 from here. `preview/model.glb` was
+// removed from both on 2026-08-04; reconstructions no longer produce one.
 const WORKER_FILES = new Set([
-  "preview/model.glb",
   "exports/model.stl",
   "preview/turntable.png",
 ]);

@@ -318,16 +318,18 @@ Deno.serve(async (req: Request) => {
         continue;
       }
 
-      // Previews are best effort. They are small (~3.4 MiB and ~0.4 MiB) and
-      // losing one costs the viewer or the thumbnail, not the thing paid for —
-      // refunding a customer who is holding a good STL because a turntable PNG
-      // failed would be the wrong trade. Logged loudly so it is not silent the
-      // way the STL used to be.
-      const [glbUrl, turntableUrl] = await Promise.all([
-        uploadResultFile(supa, job.id as string, job.user_id as string, "preview/model.glb", "model.glb"),
-        uploadResultFile(supa, job.id as string, job.user_id as string, "preview/turntable.png", "turntable.png"),
-      ]);
-      if (!glbUrl) console.error(`[video-job-poller] job ${job.id}: model.glb not stored — viewer will be empty`);
+      // The turntable is best effort: losing it costs a thumbnail, not the
+      // thing paid for, and refunding someone who is holding a good STL because
+      // a PNG failed would be the wrong trade. Logged loudly so it is never
+      // silent the way the STL used to be.
+      //
+      // No GLB is fetched. Reconstructions stopped producing one — the site has
+      // no viewer for them, so it was ~40s of worker time and a 3.4 MiB round
+      // trip per run to fill a column nothing rendered. `glb_path` is left
+      // untouched rather than dropped: old rows keep their preview, and nothing
+      // reads the column on the delivery path any more.
+      const turntableUrl = await uploadResultFile(
+        supa, job.id as string, job.user_id as string, "preview/turntable.png", "turntable.png");
       if (!turntableUrl) console.error(`[video-job-poller] job ${job.id}: turntable.png not stored`);
 
       await supa.from("video_jobs").update({
@@ -335,7 +337,6 @@ Deno.serve(async (req: Request) => {
         pct: 100,
         score: snap.score ?? null,
         badge: snap.badge ?? null,
-        glb_path: glbUrl,
         stl_path: stlUrl,
         turntable_path: turntableUrl,
         updated_at: new Date().toISOString(),
