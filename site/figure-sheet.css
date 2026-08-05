@@ -2265,9 +2265,53 @@
 }
 
 /* The grade leads. `.control-panel` is a flex column, so the record is lifted
-   above the brief without moving a line of markup. */
+   above the brief without moving a line of markup. "Your model" is gone with
+   it: the hero already says it, the stamp says what it is, and a heading that
+   repeats the page title is a line of dead height on a card that had too many.
+   The quote panel keeps its heading — that one names a section. */
 .fs.is-delivered-model .worker-panel { order: -1; }
-.fs.is-delivered-model .control-panel .panel-title { order: -2; }
+.fs.is-delivered-model .control-panel .panel-title { display: none; }
+
+/* The card must sit off the hero rule, not against it. `padding-block` on
+   .studio-layout became *interior* padding the moment the grid became the card,
+   which both welded the top edge to the rule above and opened ~45px of empty
+   sheet over the first element. Margin outside, panel padding inside. */
+.fs.is-delivered-model .studio-layout {
+  padding-block: 0;
+  margin-block: var(--d4) var(--d5);
+}
+
+/* A brief, not an essay. Six rows of empty textarea was the tallest thing on
+   the card and the least earned — three is still more than most briefs use,
+   and it grows. */
+.fs.is-delivered-model #idea-text {
+  min-height: 5.4rem;
+  height: auto;
+  resize: vertical;
+}
+
+/* Material, cleanup and destination are three short answers, not three
+   sections. Stacked they were ~255px of label-over-select; as columns they are
+   one band. `grid-auto-flow: column` over two rows pairs each label with its
+   own select without touching the markup order. */
+@media (min-width: 720px) {
+  .fs.is-delivered-model .q-selects {
+    display: grid;
+    grid-template-rows: auto auto;
+    grid-auto-flow: column;
+    grid-auto-columns: 1fr;
+    column-gap: var(--d2);
+    row-gap: 0.35rem;
+    align-items: end;
+  }
+  .fs.is-delivered-model .q-selects .field-label { margin: 0; }
+}
+
+/* The hero is sized for a landing page. This is a task surface someone
+   arrived at from their dashboard, already knowing what it is, so it announces
+   and gets out of the way. */
+.fs.is-delivered-model .create-hero { padding-block: var(--d4) var(--d3); }
+.fs.is-delivered-model .create-hero h1 { font-size: var(--t-h2); }
 
 /* "Estimated cost" is the panel heading now, so the label under the total is
    the same words twice. */
@@ -2355,8 +2399,8 @@
   cursor: not-allowed;
 }
 
-/* The panel title already rules off above this, and a stamp border directly
-   under it read as a mistake rather than as a field. */
+/* First element in the card now, so nothing rules above it and the card's own
+   border is the boundary. */
 .fs.is-delivered-model .delivered-stamp {
   border-top: 0;
   padding-top: 0;
