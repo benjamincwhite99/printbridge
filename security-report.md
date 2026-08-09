@@ -173,7 +173,15 @@ real target. Note it is **Pro-plan only** — the password *minimum* (already se
   `request_log` error that is not `23505`, and they all share one table — so they fail open
   *together*, and the fail-open branch logs as an ordinary `console.error` rather than something
   alertable.
-- **Stripe test mode is deliberate, not a finding.** `site/config.js` ships `pk_test_…` and
+- **⚠️ SUPERSEDED 2026-08-09 — this entry became WRONG and was the reason a live CRITICAL went
+  unreported for a week. See `docs/audit-2026-08-08/SUMMARY.md`.** It was correct when written
+  (2026-07-27): a test-mode payment then only marked a fake job paid, which cost nothing real.
+  Paid generation credits shipped 2026-08-02 and turned the same path into a faucet for real
+  Modal GPU time (~$1.20/run, unrecoverable), live on the public site. **"Test mode is deliberate"
+  does not mean "test-mode payments are harmless" — re-derive the consequence whenever what a
+  payment BUYS changes.** Now gated by `TEST_MODE_ALLOW_EMAILS` in `stripe-webhook`.
+- **(original, retained for the reasoning) Stripe test mode is deliberate, not a finding.**
+  `site/config.js` ships `pk_test_…` and
   `HANDOFF.md` still lists the `pk_live_` swap as open. Confirmed with the user: **not live yet, test
   mode is intentional pre-launch.** Re-check at actual launch, and check `STRIPE_SECRET_KEY` — not
   the publishable key, which is dead config that nothing in the JS reads (checkout is a top-level

@@ -297,6 +297,17 @@ Buyer: dashboard.html → My Commissions
       enforced (a bogus signature gets 400, not 503/401). Verified live on 2026-07-30 —
       a real sandbox payment drove `paid_at`, `stripe_session_id`, `accepted_maker_id`
       and `status=in_progress`. Any earlier note saying this was never registered is stale.
+- [ ] **Remove the test-mode allowlist at launch** — `TEST_MODE_ALLOW_EMAILS` (added 2026-08-09)
+      lets the owner's own accounts receive value from *test-mode* Stripe payments so pre-launch
+      E2E works. In live mode `event.livemode` is true and the allowlist is never consulted, so
+      leaving it set is harmless — but `supabase secrets unset TEST_MODE_ALLOW_EMAILS` once live,
+      because a test-mode endpoint left registered alongside the live one would reopen the path.
+      Background: `docs/audit-2026-08-08/SUMMARY.md`.
+- [ ] **Subscribe the reversal events** — `charge.refunded`, `charge.dispute.created`,
+      `checkout.session.async_payment_succeeded` on endpoint `we_1Tz3QPJyxvg6iKfnuW8EbFCr`.
+      The clawback code is DEPLOYED but Stripe does not deliver these, so it never runs and
+      never errors — it looks healthy while doing nothing. Without it, a customer can buy
+      credits, spend them on GPU time, and charge back with no control at all.
 - [ ] **Stripe live key** — get `pk_live_...` from Stripe Dashboard → Developers → API keys → update `stripeKey` in `site/config.js` → push.
       Note `site/config.js`'s `stripeKey` is currently **dead config** — the site redirects
       to Stripe Checkout and never loads Stripe.js, so nothing reads it. The value that
