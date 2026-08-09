@@ -18,6 +18,16 @@ const CORS = {
 // Hardcoded — never trust the Origin header for redirect URLs
 const SUCCESS_URL = "https://www.fotoscraft.com/dashboard.html";
 
+// The buyer-side platform fee, added to the maker's bid as its own line item.
+//
+// Must stay in step with PLATFORM_FEE_RATE in site/pricing.js (0.12), which is
+// what the pricing calculator quotes a buyer before they ever reach checkout.
+// Deliberately not imported: edge functions and the static site share no build
+// step, and a copied number that is documented is safer than a fetch at
+// checkout time. If the marketing rate changes, change it in both places —
+// grep PLATFORM_FEE_RATE.
+const PLATFORM_FEE_RATE = 0.12;
+
 // Where a physical print may be shipped. Stripe requires an explicit list —
 // there is no "anywhere" — so this is the destination side of the four
 // maker_profiles.region buckets ('North America', 'Europe', 'Australia',
@@ -102,7 +112,7 @@ Deno.serve(async (req: Request) => {
   // 4. Fetch job from DB and verify the caller is the owner
   const { data: job, error: jobErr } = await supa
     .from("jobs")
-    .select("id, title, owner_id, paid_at")
+    .select("id, title, owner_id, paid_at, stripe_session_id")
     .eq("id", jobId)
     .single();
 
@@ -125,6 +135,57 @@ Deno.serve(async (req: Request) => {
     return new Response(JSON.stringify({ error: "This commission is already paid" }), {
       status: 409, headers: { ...CORS, "Content-Type": "application/json" },
     });
+  }
+
+  // The paid_at guard above cannot fire during the window that actually
+  // matters. paid_at is null until a webhook lands, so the ordinary
+  // abandoned-checkout retry — open the accept modal, leave the tab, come back
+  // a minute later (the rate limiter is 1/user/minute, so a minute is all it
+  // costs) — used to mint a SECOND live session on the same unpaid job. If the
+  // buyer then completed both, the first webhook wrote paid_at and the second
+  // matched zero rows on `.is("paid_at", null)`, took the DUPLICATE PAYMENT
+  // branch and returned 200: the money stayed in the Stripe balance and the
+  // only trace was a `REFUND REQUIRED` log line waiting for a human to read it.
+  // In practice that ends as a dispute — the full bid price back, plus the $15
+  // dispute fee, plus the hit to the dispute rate.
+  //
+  // So claim the checkout on the job row instead. A session that is still
+  // `open` for THIS bid is the same intent as the request being made, so hand
+  // back its URL rather than minting a rival to it.
+  //
+  // Two deliberate narrowings:
+  //   * `prior.status === "open"` only. An expired or already-complete session
+  //     has no usable URL, and reusing it would strand the buyer on a dead
+  //     Stripe page with no way to pay at all.
+  //   * the prior session's metadata.bidId must equal this bidId. Without that
+  //     test, a buyer who reserved bid A and then clicked through on bid B
+  //     would be redirected to A's checkout and charged A's price for A's
+  //     maker — a wrong-payment bug traded for a double-payment one. Mismatch
+  //     falls through to a fresh session, which is exactly today's behaviour.
+  //
+  // The service role bypasses jobs_guard_maker_update (`auth.uid() IS NULL`
+  // → RETURN NEW, migration 20260727100000), so writing stripe_session_id from
+  // here is permitted where an owner PATCH of the same column would raise.
+  if (job.stripe_session_id) {
+    try {
+      const prior = await stripe.checkout.sessions.retrieve(job.stripe_session_id as string);
+      if (prior.status === "open" && prior.url && prior.metadata?.bidId === bidId) {
+        console.log(
+          `[create-checkout-session] Reusing open session ${prior.id} for job=${jobId} bid=${bidId}`
+        );
+        return new Response(JSON.stringify({ url: prior.url }), {
+          headers: { ...CORS, "Content-Type": "application/json" },
+        });
+      }
+    } catch (err: unknown) {
+      // A stale/unretrievable id must not block a real purchase — fall through
+      // and create a new session. Worst case is the pre-existing behaviour.
+      const msg = err instanceof Error ? err.message : String(err);
+      console.error(
+        `[create-checkout-session] could not retrieve prior session ` +
+        `job=${jobId} session=${job.stripe_session_id}: ${msg}`
+      );
+    }
   }
 
   // 5. Fetch bid price from DB — never use a client-supplied price.
@@ -172,12 +233,60 @@ Deno.serve(async (req: Request) => {
           unit_amount: Math.round(bid.price * 100),
         },
         quantity: 1,
+      }, {
+        // The platform fee terms.html has promised all along and nothing ever
+        // charged. Until now this session carried exactly one line item — the
+        // maker's raw bid — so the take rate on every commission was 0% before
+        // Stripe's own 2.9% + $0.30, i.e. the platform lost ~$3.20 on a $100
+        // job while the published terms told the buyer they were being charged
+        // for it.
+        //
+        // The model is not a judgement call: terms.html:73 says "the maker's
+        // price plus a platform fee, shown as a line item before you confirm",
+        // and faq.html:98 and pricing.html:257 agree. Buyer-side, additive, its
+        // own line — so the maker is paid their full bid and the receipt shows
+        // the buyer what pricing.js already quoted them.
+        //
+        // Computed here from the DB-fetched bid.price, never from the client,
+        // for the same reason the price itself is (see #5 above). The 0.12 is
+        // duplicated from PLATFORM_FEE_RATE in site/pricing.js — that copy is a
+        // marketing estimate and this one is the charge; if they ever diverge,
+        // this is the one that takes money and the quote is the one that lied.
+        price_data: {
+          currency: "usd",
+          product_data: {
+            name: "FotosCraft platform fee",
+            description: "Payment processing, file hosting, and buyer protection",
+          },
+          unit_amount: Math.round(bid.price * 100 * PLATFORM_FEE_RATE),
+        },
+        quantity: 1,
       }],
       mode: "payment",
       success_url: `${SUCCESS_URL}?payment=success&job=${encodeURIComponent(jobId)}`,
       cancel_url: SUCCESS_URL,
       metadata: { jobId, bidId },
     });
+
+    // Claim the checkout on the job. This is what the reuse check above reads
+    // on the next attempt, so it is the whole of the double-charge fix — the
+    // session is worthless as a guard until it is written down. Failure here is
+    // logged and swallowed rather than 500'd: the session already exists and
+    // the buyer is one redirect from paying, so aborting would be strictly
+    // worse than degrading to the old (retry-can-duplicate) behaviour.
+    //
+    // stripe-webhook overwrites this column with the session that actually
+    // paid, so nothing downstream reads a stale value.
+    const { error: claimErr } = await supa
+      .from("jobs")
+      .update({ stripe_session_id: session.id })
+      .eq("id", jobId);
+    if (claimErr) {
+      console.error(
+        `[create-checkout-session] could not record session ${session.id} ` +
+        `on job=${jobId}: ${claimErr.message}`
+      );
+    }
 
     console.log(
       `[create-checkout-session] Created session for job=${jobId} bid=${bidId} ` +
@@ -188,7 +297,22 @@ Deno.serve(async (req: Request) => {
     });
   } catch (err: unknown) {
     const msg = err instanceof Error ? err.message : String(err);
-    return new Response(JSON.stringify({ error: msg }), {
+    // Stripe's own exception text goes to the log, never to the buyer. It
+    // carries request ids, account-level constraint wording, and on an auth
+    // failure the partially-redacted key ("Invalid API Key provided:
+    // sk_test_51****") — which discloses the key's mode and last four to
+    // anyone who can provoke a Stripe error. That is cheap to provoke:
+    // bids.price has a floor of 1 and no ceiling, so a bid large enough to
+    // exceed Stripe's unit_amount limit throws right here.
+    //
+    // This branch also used to log nothing at all, which was backwards — a
+    // Stripe misconfiguration was maximally verbose to the client and
+    // invisible to us. create-credit-checkout already logs before returning;
+    // the two now match.
+    console.error(
+      `[create-checkout-session] stripe failed job=${jobId} bid=${bidId}: ${msg}`
+    );
+    return new Response(JSON.stringify({ error: "Could not start checkout" }), {
       status: 500, headers: { ...CORS, "Content-Type": "application/json" },
     });
   }

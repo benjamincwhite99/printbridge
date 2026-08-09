@@ -13,6 +13,12 @@ function fmtPrice(min, max) {
   return `$${min}–$${max}`;
 }
 
+// Buyer-side platform fee, added on top of the maker's bid at checkout.
+// Third copy of this number (site/pricing.js:80 quotes it, and
+// create-checkout-session charges it) — grep PLATFORM_FEE_RATE before changing
+// it, because the one in the edge function is the only one that moves money.
+const PLATFORM_FEE_RATE = 0.12;
+
 // ── Accept bid modal ──────────────────────────────────────────────────────────
 
 let _acceptModal = null;
@@ -39,17 +45,32 @@ function openAcceptModal({ job, bid, onConfirm }) {
   const { overlay, modal } = _acceptModal;
   const makerLabel = bid.bidder_name || "this maker";
 
+  // The buyer sees the same three numbers Stripe will show them. This modal
+  // used to show the maker's bid alone and then hand off to a checkout that
+  // charged more — terms.html has always said the total "includes the maker's
+  // price plus a platform fee", so the fee was disclosed in the terms and
+  // nowhere the buyer was actually deciding.
+  //
+  // Mirrors the second line item in create-checkout-session, which is the one
+  // that takes the money; this is display only. Both round half-up at cents,
+  // so they agree to the penny.
+  const makerPrice = Number(bid.price) || 0;
+  const platformFee = Math.round(makerPrice * 100 * PLATFORM_FEE_RATE) / 100;
+  const buyerTotal = makerPrice + platformFee;
+
   modal.innerHTML = `
     <p class="signal-label" style="margin-bottom:0.5rem">Accept bid</p>
     <h2 class="accept-title">Hire ${safeText(makerLabel)}?</h2>
     <div class="accept-details">
       <div class="accept-row"><span>Commission</span><strong>${safeText(job.title)}</strong></div>
       <div class="accept-row"><span>Maker</span><strong>${safeText(makerLabel)}</strong></div>
-      <div class="accept-row"><span>Price</span><strong>$${safeText(String(bid.price))}</strong></div>
+      <div class="accept-row"><span>Maker's price</span><strong>$${safeText(makerPrice.toFixed(2))}</strong></div>
+      <div class="accept-row"><span>Platform fee (${Math.round(PLATFORM_FEE_RATE * 100)}%)</span><strong>$${safeText(platformFee.toFixed(2))}</strong></div>
+      <div class="accept-row accept-total"><span>Total</span><strong>$${safeText(buyerTotal.toFixed(2))}</strong></div>
       <div class="accept-row"><span>Timeline</span><strong>${safeText(String(bid.days_estimate))} day${bid.days_estimate !== 1 ? "s" : ""}</strong></div>
       ${bid.note ? `<div class="accept-row accept-note"><span>Note</span><span>${safeText(bid.note)}</span></div>` : ""}
     </div>
-    <p class="accept-info">Accepting locks in this maker and starts the payment process. You'll be taken to a secure checkout page.</p>
+    <p class="accept-info">The maker receives their full price; the platform fee covers payment processing, file hosting and buyer protection. Accepting locks in this maker and starts the payment process. You'll be taken to a secure checkout page.</p>
     <div class="accept-actions">
       <button class="button button-ghost" id="accept-cancel">Cancel</button>
       <button class="button button-primary" id="accept-confirm">Go to payment →</button>

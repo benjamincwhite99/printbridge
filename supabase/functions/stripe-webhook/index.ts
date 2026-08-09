@@ -105,8 +105,57 @@ Deno.serve(async (req: Request) => {
     return new Response("Invalid signature", { status: 400 });
   }
 
-  // Only process completed payments
-  if (event.type !== "checkout.session.completed") {
+  // Money going backwards. Handled before the `completed` gate below, which
+  // previously 200'd every other event type — so a refund or a chargeback was
+  // silently a no-op and the credits it paid for stayed spendable.
+  //
+  // Both event types are handled because they are not the same thing: a
+  // `charge.refunded` is us (or Stripe) returning the money, a
+  // `charge.dispute.created` is the cardholder taking it. Either way the credits
+  // were not paid for. The RPC is idempotent per session, so a charge that
+  // fires both only claws back once.
+  //
+  // NOTE: these must also be subscribed on the endpoint in the Stripe dashboard
+  // (or via `stripe listen --events`), otherwise they are never delivered and
+  // this branch is unreachable. The endpoint is currently registered for
+  // `checkout.session.completed` only.
+  if (event.type === "charge.refunded" || event.type === "charge.dispute.created") {
+    const charge = event.data.object as Stripe.Charge;
+    const pi = typeof charge.payment_intent === "string" ? charge.payment_intent : null;
+    if (!pi) return new Response("ok", { status: 200 });
+
+    const supaRev = createClient(
+      Deno.env.get("SUPABASE_URL") ?? "",
+      Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "",
+    );
+    // The ledger keys on the checkout session, but a dispute arrives keyed on
+    // the charge — walk back through the PaymentIntent to find it.
+    const sessions = await stripe.checkout.sessions.list({ payment_intent: pi, limit: 1 });
+    const sid = sessions.data[0]?.id;
+    if (!sid) {
+      console.warn(`[stripe-webhook] ${event.type}: no checkout session for ${pi}`);
+      return new Response("ok", { status: 200 });
+    }
+
+    const { data: balance, error: revErr } = await supaRev.rpc(
+      "revoke_generation_credits", { p_stripe_session_id: sid });
+    if (revErr) {
+      // 5xx so Stripe retries: leaving credits granted against reversed money
+      // is the failure worth being loud about.
+      console.error(`[stripe-webhook] CLAWBACK FAILED session=${sid} (${event.type}):`, revErr.message);
+      return new Response("DB error", { status: 500 });
+    }
+    console.warn(`[stripe-webhook] ${event.type} session=${sid} — credits revoked, balance=${balance}`);
+    return new Response("ok", { status: 200 });
+  }
+
+  // Only process completed payments. `async_payment_succeeded` rides along
+  // because a session that completes unpaid (delayed capture, some 3DS flows)
+  // fires that later instead — without it the customer is charged and never
+  // granted. The grant is idempotent on the session id, so a session that emits
+  // both events still grants exactly once.
+  if (event.type !== "checkout.session.completed" &&
+      event.type !== "checkout.session.async_payment_succeeded") {
     return new Response("ok", { status: 200 });
   }
 
@@ -116,6 +165,31 @@ Deno.serve(async (req: Request) => {
   // the funds are still pending. Only "paid" hands the job over.
   if (session.payment_status !== "paid") {
     console.log(`[stripe-webhook] session ${session.id} completed but unpaid (${session.payment_status})`);
+    return new Response("ok", { status: 200 });
+  }
+
+  // `paid` in test mode is not paid. A test-mode session reaches this line with
+  // payment_status "paid" after a `4242 4242 4242 4242` that moved no money —
+  // and everything below hands out real value: a credit is ~$1.20 of Modal GPU
+  // time that cannot be clawed back, and a commission marks a job hired and
+  // emails a maker a signed link to the print file.
+  //
+  // Test mode being on is deliberate pre-launch, and that was harmless while a
+  // fake payment only marked a fake job paid. It stopped being harmless when
+  // credits started buying GPU time: the "Buy model credits" button on
+  // create.html is live on www.fotoscraft.com, so until this gate existed any
+  // signed-up visitor could mint credits with a test card and spend real money.
+  //
+  // Default-deny, because the failure is silent and expensive in exactly one
+  // direction. To run an end-to-end test against the sandbox:
+  //   supabase secrets set STRIPE_ALLOW_TEST_MODE=1
+  // and unset it when finished. At launch `livemode` is true and this is moot.
+  if (!event.livemode && Deno.env.get("STRIPE_ALLOW_TEST_MODE") !== "1") {
+    console.warn(`[stripe-webhook] REFUSING test-mode session ${session.id} ` +
+                 `(kind=${(session.metadata ?? {}).kind ?? "commission"}) — ` +
+                 `no value granted. Set STRIPE_ALLOW_TEST_MODE=1 to allow.`);
+    // 200, not 4xx: the event is validly signed and Stripe retrying cannot
+    // change the decision.
     return new Response("ok", { status: 200 });
   }
 

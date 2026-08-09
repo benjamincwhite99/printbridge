@@ -92,6 +92,43 @@ async function underDailyCap(supa: any): Promise<boolean> {
   return true;
 }
 
+// Per-account brake, which the platform cap above is not.
+//
+// DAILY_JOB_CAP bounds the bill but not who spends it: one account could
+// legitimately consume the entire 200 and 503 every other customer. And the
+// per-minute limiter bounds *rate*, not *volume* — 1/min sustained is ~1,440
+// starts/day, well past the platform cap.
+//
+// The loop this closes: a run that completes but fails the quality gate is
+// reported "failed", and the poller refunds it (deliberately — see migration
+// 026). So credits alone never bounded run count. Migration 026 caps refunds;
+// this caps starts. Either one alone leaves a gap, because a user can also just
+// buy more credits.
+//
+// Six is above any honest day (a reconstruction is ~37 minutes, so six is most
+// of a working day of them) and far below the platform cap.
+const DAILY_USER_JOB_CAP = 6;
+
+// deno-lint-ignore no-explicit-any
+async function underUserDailyCap(supa: any, userId: string): Promise<boolean> {
+  const since = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
+  const { count, error } = await supa
+    .from("video_jobs")
+    .select("id", { count: "exact", head: true })
+    .eq("user_id", userId)
+    .gte("created_at", since);
+  if (error) {
+    console.error("[video-worker-proxy] per-user cap check failed:", error.message);
+    return false; // fail CLOSED, same reasoning as underDailyCap
+  }
+  if ((count ?? 0) >= DAILY_USER_JOB_CAP) {
+    console.warn(`[video-worker-proxy] per-user cap hit: user=${userId} ` +
+                 `${count} runs in 24h (cap ${DAILY_USER_JOB_CAP})`);
+    return false;
+  }
+  return true;
+}
+
 // One call per user per action per minute. The PK on request_log does the
 // work — a duplicate insert means they already called this minute.
 // deno-lint-ignore no-explicit-any
@@ -102,6 +139,18 @@ async function underRateLimit(supa: any, userId: string, action: string): Promis
   if (error.code === "23505") return false; // unique violation → already called
   console.error("[video-worker-proxy] rate limit check failed:", error.message);
   return true; // fail open: a logging outage must not block real work
+}
+
+// N calls per user per action per minute, built out of the same PK collision.
+// Each caller claims one of N numbered slots for the current minute; the first
+// free slot wins and all N taken means the limit is reached. Same fail-open
+// posture as underRateLimit — this guards nuisance, not money.
+// deno-lint-ignore no-explicit-any
+async function underRateLimitN(supa: any, userId: string, action: string, n: number): Promise<boolean> {
+  for (let slot = 0; slot < n; slot++) {
+    if (await underRateLimit(supa, userId, `${action}:${slot}`)) return true;
+  }
+  return false;
 }
 
 Deno.serve(async (req: Request) => {
@@ -152,6 +201,13 @@ Deno.serve(async (req: Request) => {
       if (!(await underDailyCap(supa))) {
         return jsonError(503, "Reconstructions are paused right now — please try again later");
       }
+      // Same, per account. Ordered after the platform cap so a saturated
+      // platform reads as "paused" rather than blaming the customer.
+      if (!(await underUserDailyCap(supa, user.id))) {
+        return jsonError(429,
+          `You've started ${DAILY_USER_JOB_CAP} reconstructions in the last 24 hours, ` +
+          `which is our daily limit per account. Try again tomorrow.`);
+      }
       // The credit is taken further down, immediately before the worker call.
       // Not here: everything between here and there can still fail, and a
       // credit consumed for a job that was never started is money taken for
@@ -163,12 +219,33 @@ Deno.serve(async (req: Request) => {
       // Verifying the token proves *a* user, not *this* job's user. Without
       // this check any account could read anyone else's job by guessing ids.
       if (!(await ownsJob(supa, job, user.id))) return jsonError(404, "Not found");
+      // Cheap per call, but every call occupies a worker request slot, and the
+      // poller's once-a-minute status read is what decides whether a run is
+      // alive or "stalled" (which refunds). Neither this action nor `file` is
+      // reached by the site at all — app.js only calls `upload` and `start` —
+      // so anything hitting them in volume is not the product.
+      if (!(await underRateLimitN(supa, user.id, "status", 10))) {
+        return jsonError(429, "Too many status checks — try again in a minute");
+      }
       workerPath = `/api/jobs/${encodeURIComponent(job)}`;
       workerMethod = "GET";
       break;
     case "file": {
       if (!job || !relpath) return jsonError(400, "Missing job or path");
       if (!(await ownsJob(supa, job, user.id))) return jsonError(404, "Not found");
+      // `file` was the one action with no limiter at all, and it is the
+      // expensive one to leave open: each call streams a whole STL (up to
+      // ~95 MiB) out of the worker. Unmetered, an owner replaying it in a loop
+      // saturates the tunnel and the worker's request slots, which starves the
+      // once-a-minute status polls the poller depends on — and a job the poller
+      // cannot reach goes "stalled", which refunds it. So an egress flood turns
+      // into free credits for everyone whose run was in flight.
+      //
+      // Deliberately more permissive than 1/min: a legitimate download is one
+      // call, but a resumed/retried browser download is a handful.
+      if (!(await underRateLimitN(supa, user.id, "file", 5))) {
+        return jsonError(429, "Too many file requests — try again in a minute");
+      }
       // `relpath` used to be interpolated raw while `job` was encoded, so
       // ?path=../../../../etc/passwd walked straight out of the job dir.
       // These three are the only files the worker ever exposes.
@@ -197,9 +274,49 @@ Deno.serve(async (req: Request) => {
       let parsed: Record<string, unknown> = {};
       try {
         parsed = JSON.parse(startBodyText);
-        if (parsed?.tier) startTier = String(parsed.tier);
       } catch {
-        // ignore — fall back to default tier label
+        return jsonError(400, "Invalid JSON body");
+      }
+
+      // `tier` is client-supplied and lands in a TEXT NOT NULL column carrying
+      // CHECK (tier IN ('preview','print','studio')) from migration 019. It used
+      // to be relayed as-is, so any value outside that set — `"x"`, or `"preview"`
+      // with a NUL byte — passed the worker (which ignores tier entirely) and
+      // then failed the video_jobs INSERT *after* the run had started. That is
+      // the ORPHANED RUN branch: the GPU is burning, but no row exists, so
+      // underDailyCap() cannot see it and the 200/day platform cap is disarmed
+      // at will. Validate here, before anything is spent.
+      const TIERS = new Set(["preview", "print", "studio"]);
+      if (parsed.tier !== undefined) {
+        const t = String(parsed.tier);
+        if (!TIERS.has(t)) return jsonError(400, "Invalid tier");
+        startTier = t;
+      }
+
+      // Blind SSRF, closed by pinning the origin rather than the scheme.
+      //
+      // The worker fetches `input_path` server-side, and its whole validation is
+      // `startsWith("https://")` — but urllib's default opener follows redirects,
+      // so one 302 reaches http://169.254.169.254/ or an RFC1918 address from
+      // inside the Modal container. `upload` is also skippable: nothing checked
+      // that input_path came from an upload response or belonged to the caller.
+      //
+      // The only legitimate value is a Supabase Storage signed URL for this
+      // user's own object, and both halves of that are known here.
+      const SUPA_HOST = new URL(Deno.env.get("SUPABASE_URL") ?? "https://invalid.invalid").host;
+      let inputUrl: URL;
+      try {
+        inputUrl = new URL(String(parsed.input_path ?? ""));
+      } catch {
+        return jsonError(400, "Invalid input_path");
+      }
+      if (
+        inputUrl.protocol !== "https:" ||
+        inputUrl.host !== SUPA_HOST ||
+        !inputUrl.pathname.startsWith(`/storage/v1/object/sign/job-files/${user.id}/`)
+      ) {
+        console.warn(`[video-worker-proxy] rejected input_path user=${user.id} host=${inputUrl.host}`);
+        return jsonError(400, "Invalid input_path");
       }
       // The id is ours, not the client's: it keys the credit, the video_jobs
       // row and the run directory on the worker's volume.
@@ -227,7 +344,14 @@ Deno.serve(async (req: Request) => {
       }
       console.log(`[video-worker-proxy] debited 1 credit user=${user.id} run=${runId} remaining=${remaining}`);
 
-      body = JSON.stringify({ ...parsed, run_id: runId });
+      // Send an explicit object, never `{...parsed}`. Spreading the client's
+      // body forwarded every key it chose to include straight to the worker;
+      // `/api/jobs` happens to read only `input_path` and `run_id` today, so
+      // nothing was exploitable through it — but that is a property of the
+      // worker's current parser, not a guarantee, and the two repos deploy
+      // independently. An allowlist here means a knob added to the worker
+      // later cannot become client-controlled by default.
+      body = JSON.stringify({ input_path: inputUrl.toString(), tier: startTier, run_id: runId });
       workerHeaders.set("content-type", "application/json");
     } else {
       body = req.body ?? undefined;
@@ -261,7 +385,13 @@ Deno.serve(async (req: Request) => {
   } catch (err: unknown) {
     const msg = err instanceof Error ? err.message : String(err);
     await refundStart("worker unreachable");
-    return jsonError(502, `Worker unreachable: ${msg}`);
+    // The message stays in the log, not in the response. Deno's fetch errors
+    // embed the target URL, so returning it handed every authenticated caller
+    // the worker's tunnel hostname — the one value this function exists to keep
+    // on the server side. With the host known, only X-Worker-Key stands between
+    // an attacker and the GPU box directly, bypassing every control here.
+    console.error(`[video-worker-proxy] worker unreachable action=${action}: ${msg}`);
+    return jsonError(502, "The reconstruction worker is unavailable right now");
   }
 
   const outHeaders = new Headers(CORS);

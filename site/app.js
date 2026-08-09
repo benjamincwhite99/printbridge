@@ -83,6 +83,12 @@ function safeText(str) {
   return d.innerHTML;
 }
 
+// Currently unwired — nothing calls this today (2026-08-08 audit). Kept on
+// purpose rather than deleted: every href built from interpolated data right
+// now uses encodeURIComponent() on a server-generated UUID, which is safe, but
+// the first href built from a user-supplied string (a maker's portfolio link,
+// a website field) needs exactly this. Reach for it there instead of assuming
+// the absence of call sites means the escaping is handled elsewhere.
 function safeUrl(str) {
   try {
     const u = new URL(String(str ?? ""));

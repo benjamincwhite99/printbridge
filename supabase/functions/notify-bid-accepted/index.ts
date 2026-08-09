@@ -92,10 +92,12 @@ Deno.serve(async (req: Request) => {
   }
   if (!jobId || !bidId) return new Response("Missing jobId or bidId", { status: 400, headers: CORS });
 
-  // Verify the caller owns the job
+  // Verify the caller owns the job.
+  // `accepted_bid_id` rides along on the same read because owning the job is
+  // NOT the same fact as having accepted this bid — see the state check below.
   const { data: job } = await supa
     .from("jobs")
-    .select("title, owner_id")
+    .select("title, owner_id, accepted_bid_id")
     .eq("id", jobId)
     .single();
 
@@ -107,6 +109,32 @@ Deno.serve(async (req: Request) => {
   if (job.owner_id !== user.id) {
     return new Response(JSON.stringify({ error: "Forbidden" }), {
       status: 403, headers: { ...CORS, "Content-Type": "application/json" },
+    });
+  }
+
+  // An email that says "your bid was selected" has to be gated on the bid
+  // actually being selected. Until this check existed the only gates were
+  // "you own the job" and "the bid is on that job", which every losing bid on
+  // your own job also satisfies — so a buyer could walk their own bid list and
+  // send each maker a hiring notice, from our SPF/DKIM/DMARC-verified domain,
+  // for a job they never accepted and never paid for. The 1/min limiter only
+  // set the pace; it did not stop it. Makers have no way to tell that email
+  // from a real one, and its own text ("the buyer is completing payment now")
+  // makes the lie hold for as long as they are willing to wait for filament
+  // they will never be paid for.
+  //
+  // 409, not 403: the caller is legitimately the owner, the request is simply
+  // out of order with the job's state. It leaks nothing — the owner can read
+  // accepted_bid_id off their own row anyway.
+  //
+  // Deliberately NOT also requiring paid_at. startCheckout() in dashboard.js
+  // fires this immediately after acceptBid() and BEFORE the Stripe redirect
+  // (dashboard.js:137-146), so "reserved but not yet paid" is the normal state
+  // at this point in the flow; a paid_at requirement would silence the real
+  // notification for every commission.
+  if (job.accepted_bid_id !== bidId) {
+    return new Response(JSON.stringify({ error: "That bid has not been accepted" }), {
+      status: 409, headers: { ...CORS, "Content-Type": "application/json" },
     });
   }
 

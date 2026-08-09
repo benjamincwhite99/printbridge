@@ -64,15 +64,31 @@ async function secretMatches(supplied: string | null, expected: string): Promise
 // again a minute later cannot pay a second time. That matters more than it
 // looks — this function has no memory and re-reads every running job each tick.
 // deno-lint-ignore no-explicit-any
-async function refundCredit(supa: any, userId: string, jobId: string, why: string) {
-  const { error } = await supa.rpc("refund_generation_credit",
+// Returns true only if a credit actually moved back.
+//
+// This used to check `error` alone and log success otherwise — but the RPC
+// signals refusal with a NULL return, not an error, so a refused refund was
+// logged as a refund AND the customer was emailed "your credit has been
+// returned". Since migration 026 added a 5-per-24h cap, refusal is a state that
+// really occurs, so the caller has to be able to see it. (Fourth instance in
+// this repo of trusting a call that succeeded without checking what it did.)
+async function refundCredit(supa: any, userId: string, jobId: string, why: string): Promise<boolean> {
+  const { data, error } = await supa.rpc("refund_generation_credit",
     { p_user_id: userId, p_video_job_id: jobId });
   if (error) {
     console.error(`[video-job-poller] REFUND FAILED job=${jobId} user=${userId} ` +
                   `(${why}): ${error.message} — this account is owed a credit`);
-    return;
+    return false;
   }
-  console.log(`[video-job-poller] refunded credit job=${jobId} user=${userId} (${why})`);
+  if (data === null || data === undefined) {
+    // No consume row, or the refund cap was reached. Not an error, and not
+    // something a retry will change — do not claim it happened.
+    console.warn(`[video-job-poller] refund REFUSED job=${jobId} user=${userId} (${why}) ` +
+                 `— cap reached or no matching consume row; customer not credited`);
+    return false;
+  }
+  console.log(`[video-job-poller] refunded credit job=${jobId} user=${userId} (${why}) balance=${data}`);
+  return true;
 }
 
 async function sendEmail(to: string, subject: string, html: string) {
@@ -215,12 +231,14 @@ Deno.serve(async (req: Request) => {
       error_message: why,
       updated_at: new Date().toISOString(),
     }).eq("id", job.id);
-    await refundCredit(supa, job.user_id as string, job.id as string, "stalled");
+    const credited = await refundCredit(supa, job.user_id as string, job.id as string, "stalled");
     const { data: { user } } = await supa.auth.admin.getUserById(job.user_id as string);
     if (user?.email) {
       await sendEmail(user.email, "Your video reconstruction stalled", failedEmailHtml(
-        "We lost contact with the reconstruction worker and couldn't finish this job. " +
-        "Your model credit has been returned, so you can try again at no cost."
+        "We lost contact with the reconstruction worker and couldn't finish this job. " + (credited
+          ? "Your model credit has been returned, so you can try again at no cost."
+          : "You've reached the limit on automatic credit returns for today — reply to " +
+            "this email and we'll sort it out.")
       ));
     }
     console.error(`[video-job-poller] gave up on job ${job.id}: ${why}`);
@@ -309,10 +327,13 @@ Deno.serve(async (req: Request) => {
         }).eq("id", job.id);
         // Refund before the email, matching the `failed` branch: a Resend
         // outage must not leave someone charged for an undelivered model.
-        await refundCredit(supa, job.user_id as string, job.id as string, "delivery_failed");
+        const credited = await refundCredit(supa, job.user_id as string, job.id as string, "delivery_failed");
         if (email) {
           await sendEmail(email, "Your video reconstruction didn't work out",
-            failedEmailHtml(why + " Your model credit has been returned, so trying again costs nothing."));
+            failedEmailHtml(why + (credited
+              ? " Your model credit has been returned, so trying again costs nothing."
+              : " You've reached the limit on automatic credit returns for today —" +
+                " reply to this email and we'll sort it out.")));
         }
         console.error(`[video-job-poller] job ${job.id} reconstructed but model.stl could not be stored`);
         continue;
@@ -359,12 +380,17 @@ Deno.serve(async (req: Request) => {
 
       // Before the email, so a Resend outage cannot leave a customer charged
       // for a failed run. The refund is idempotent; the email is not critical.
-      await refundCredit(supa, job.user_id as string, job.id as string, "failed");
+      const credited = await refundCredit(supa, job.user_id as string, job.id as string, "failed");
 
       if (email) {
+        // The copy has to follow the refund, not assume it. Past the 5-per-24h
+        // cap (migration 026) no credit moves, and promising one that did not
+        // is worse than saying nothing — the customer checks the balance.
         await sendEmail(email, "Your video reconstruction didn't work out",
-          failedEmailHtml(String(message) +
-            " Your model credit has been returned, so trying again costs nothing."));
+          failedEmailHtml(String(message) + (credited
+            ? " Your model credit has been returned, so trying again costs nothing."
+            : " This run used a model credit. You've reached the limit on automatic" +
+              " credit returns for today — reply to this email and we'll sort it out.")));
       }
     }
   }

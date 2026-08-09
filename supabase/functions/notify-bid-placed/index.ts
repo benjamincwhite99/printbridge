@@ -105,7 +105,32 @@ Deno.serve(async (req: Request) => {
     return new Response("Owner email not found", { status: 404 });
   }
 
-  const priceText = bid.price ? `$${bid.price}` : "a price";
+  // price and days_estimate are the only two values in this template that do
+  // not go through esc(), and they used to be interpolated raw on the reasoning
+  // that bids.price is numeric(10,2) and bids.days_estimate is integer — a
+  // string cannot be stored in either. But that reasoning belongs to a value
+  // read from the table, and this function never reads the bids row: `bid` is
+  // the POST body verbatim (`bid = record`, above). The column type is not in
+  // the code path at all, so anyone who can reach this endpoint with the
+  // webhook secret could put arbitrary HTML — a phishing link dressed as a
+  // payout confirmation — into a mail sent from our own DKIM-signed domain to
+  // any job owner. The secret is sound and this is not exploitable without it;
+  // the point is that one leaked env var should not be worth that much.
+  //
+  // Coerced rather than escaped, because these are numbers. Number() on
+  // anything non-numeric yields NaN, which fails Number.isFinite and falls back
+  // to the same placeholder an absent value already used — so a hostile value
+  // cannot reach the template at all, escaped or otherwise. toFixed(2) also
+  // fixes the display: the webhook payload delivers numeric as a string, and a
+  // hand-built one may deliver "45" where the dashboard shows "45.00".
+  //
+  // The `> 0` tests preserve the previous truthiness behaviour for 0/null
+  // (bids_price_positive already requires price >= 1, so a real bid never
+  // reaches the fallback).
+  const price = Number(bid.price);
+  const priceText = Number.isFinite(price) && price > 0 ? `$${price.toFixed(2)}` : "a price";
+  const days = Number(bid.days_estimate);
+  const daysText = Number.isFinite(days) && days > 0 ? `${Math.round(days)} days` : "TBD";
   const makerName = esc(bid.bidder_name || "A maker");
   const html = `
     <div style="font-family: sans-serif; max-width: 520px; margin: 0 auto;">
@@ -115,7 +140,7 @@ Deno.serve(async (req: Request) => {
         <strong>${esc(job.title)}</strong>
       </p>
       ${bid.note ? `<p style="color: #6b7280; font-style: italic;">"${esc(bid.note)}"</p>` : ""}
-      <p>Timeline: ${bid.days_estimate ? `${bid.days_estimate} days` : "TBD"}</p>
+      <p>Timeline: ${daysText}</p>
       <a href="https://www.fotoscraft.com/dashboard.html" style="display:inline-block;margin-top:1rem;padding:0.6rem 1.25rem;background:#059669;color:white;border-radius:6px;text-decoration:none;font-weight:700;">
         Review bids →
       </a>

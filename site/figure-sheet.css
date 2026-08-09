@@ -1651,6 +1651,12 @@
 .fs .accept-row { display: flex; justify-content: space-between; gap: var(--d2); padding: var(--d1); border-bottom: var(--hair) solid var(--rule); font-family: var(--spec); font-size: var(--t-small); color: var(--ink-muted); }
 .fs .accept-row:last-child { border-bottom: none; }
 .fs .accept-row strong { color: var(--ink); font-family: var(--letter); }
+/* The amount actually charged, so it outweighs the two rows it sums. Heavier
+   rule above rather than a colour change: this sits directly under the fee
+   line, and the eye should read them as a subtotal group ending in a total. */
+.fs .accept-total { border-top: 2px solid var(--ink); border-bottom: none; padding-top: var(--d1); }
+.fs .accept-total > span { color: var(--ink); }
+.fs .accept-total strong { font-size: var(--t-body); }
 .fs .accept-note { flex-direction: column; }
 .fs .accept-info { font-family: var(--spec); font-size: var(--t-callout); color: var(--ink-muted); }
 .fs .accept-actions { display: flex; gap: var(--d1); margin-top: var(--d2); }
