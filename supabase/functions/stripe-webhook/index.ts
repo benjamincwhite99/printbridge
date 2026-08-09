@@ -74,6 +74,51 @@ async function signedUrl(supa: any, pathOrUrl: string | null): Promise<string | 
   return data?.signedUrl ?? null;
 }
 
+// Accounts permitted to receive value from a TEST-MODE Stripe payment.
+// Comma-separated emails, matched case-insensitively against the Supabase auth
+// account. Empty/unset — the correct production state — denies every test-mode
+// grant. This exists so pre-launch E2E does not require opening the door for
+// everyone; see the gate in the handler for why it is not a global boolean.
+const TEST_MODE_ALLOW_EMAILS = new Set(
+  (Deno.env.get("TEST_MODE_ALLOW_EMAILS") ?? "")
+    .split(",")
+    .map((s) => s.trim().toLowerCase())
+    .filter(Boolean),
+);
+
+// Resolve the session's owning Supabase account and decide whether it may be
+// paid in test mode. Fails CLOSED on every uncertainty — an unresolvable owner,
+// a missing email, a lookup error — because the only thing on the other side of
+// a `true` here is real GPU spend against a payment that moved no money.
+async function testModeAllowedFor(session: Stripe.Checkout.Session): Promise<boolean> {
+  if (TEST_MODE_ALLOW_EMAILS.size === 0) return false;
+
+  const md = (session.metadata ?? {}) as { userId?: string; jobId?: string };
+  const supa = createClient(
+    Deno.env.get("SUPABASE_URL") ?? "",
+    Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "",
+  );
+
+  // Credit purchases carry the buyer directly. Commission payments carry only
+  // the job, so the account is its owner — the buyer, which is who is being
+  // handed value (a maker hired, a signed print-file link mailed out).
+  let userId = md.userId;
+  if (!userId && md.jobId) {
+    const { data: job } = await supa
+      .from("jobs").select("owner_id").eq("id", md.jobId).single();
+    userId = (job?.owner_id as string | undefined) ?? undefined;
+  }
+  if (!userId) return false;
+
+  const { data, error } = await supa.auth.admin.getUserById(userId);
+  if (error) {
+    console.error(`[stripe-webhook] test-mode allowlist lookup failed for ${userId}:`, error.message);
+    return false;
+  }
+  const email = data?.user?.email?.toLowerCase();
+  return !!email && TEST_MODE_ALLOW_EMAILS.has(email);
+}
+
 Deno.serve(async (req: Request) => {
   if (req.method !== "POST") return new Response("Method not allowed", { status: 405 });
 
@@ -180,17 +225,37 @@ Deno.serve(async (req: Request) => {
   // create.html is live on www.fotoscraft.com, so until this gate existed any
   // signed-up visitor could mint credits with a test card and spend real money.
   //
-  // Default-deny, because the failure is silent and expensive in exactly one
-  // direction. To run an end-to-end test against the sandbox:
-  //   supabase secrets set STRIPE_ALLOW_TEST_MODE=1
-  // and unset it when finished. At launch `livemode` is true and this is moot.
-  if (!event.livemode && Deno.env.get("STRIPE_ALLOW_TEST_MODE") !== "1") {
-    console.warn(`[stripe-webhook] REFUSING test-mode session ${session.id} ` +
-                 `(kind=${(session.metadata ?? {}).kind ?? "commission"}) — ` +
-                 `no value granted. Set STRIPE_ALLOW_TEST_MODE=1 to allow.`);
-    // 200, not 4xx: the event is validly signed and Stripe retrying cannot
-    // change the decision.
-    return new Response("ok", { status: 200 });
+  // Default-deny, with a per-ACCOUNT exception rather than a global switch.
+  //
+  // The first version of this gate was one env var, STRIPE_ALLOW_TEST_MODE=1,
+  // flipped on to test and off afterwards. That is the wrong shape: while it is
+  // on the hole is open to everyone, and the step that closes it is a thing a
+  // human has to remember. A toggle that is dangerous when left on will
+  // eventually be left on.
+  //
+  // So instead: test-mode payments grant value only for accounts named in
+  // TEST_MODE_ALLOW_EMAILS (comma-separated). The owner's own account tests
+  // forever with nothing to toggle, and every other account — including any
+  // visitor who finds the "Buy model credits" button on the live site — gets
+  // nothing from a `4242 4242 4242 4242`.
+  //
+  // Matched on the SUPABASE account email, not `customer_details.email`: the
+  // latter is typed into Stripe's form by whoever is paying and is not proof of
+  // identity. `metadata.userId` is written server-side from the caller's own
+  // verified session, so resolving that id to an email is the authoritative
+  // check. Unset (the production default) means no test-mode grant, ever.
+  if (!event.livemode) {
+    const allowed = await testModeAllowedFor(session);
+    if (!allowed) {
+      console.warn(`[stripe-webhook] REFUSING test-mode session ${session.id} ` +
+                   `(kind=${(session.metadata ?? {}).kind ?? "commission"}) — ` +
+                   `no value granted. Add the account to TEST_MODE_ALLOW_EMAILS to allow.`);
+      // 200, not 4xx: the event is validly signed and Stripe retrying cannot
+      // change the decision.
+      return new Response("ok", { status: 200 });
+    }
+    console.warn(`[stripe-webhook] test-mode session ${session.id} ALLOWED ` +
+                 `for an allowlisted test account — granting sandbox value`);
   }
 
   const metadata = (session.metadata ?? {}) as {
