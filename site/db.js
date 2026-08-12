@@ -204,9 +204,28 @@ const db = {
       return result;
     }
 
+    // Only jobs that can actually have a shipment row. stripe-webhook creates
+    // the row and moves the job to `in_progress` in the same invocation, so a
+    // job in any earlier status provably has none — and dashboard.js already
+    // discards a shipment on a pre-payment status when it renders (it gates the
+    // block on the same status list). Asking for them anyway meant one
+    // guaranteed-empty round trip, serialised inside this function, for every
+    // buyer with no paid commission.
+    //
+    // This NARROWS an already-scoped read: the `.in()` list gets shorter and
+    // nothing else changes. The RLS policies on job_shipments are still what
+    // decides who gets a row — see getShipments above.
+    //
+    // Must stay in step with HIRED_STATUSES in dashboard.js. Post-payment is a
+    // closed set: stripe-webhook writes `in_progress`, mark-shipped writes
+    // `shipped`, and updateJobStatus below accepts only `delivered`/`complete`.
+    //
     // `db.` rather than `this.` — these are called as bare references in
     // places, and a destructured method would lose the receiver.
-    const shipments = await db.getShipments((result.data || []).map((j) => j.id));
+    const HIRED = ["in_progress", "shipped", "delivered", "complete"];
+    const shipments = await db.getShipments(
+      (result.data || []).filter((j) => HIRED.includes(j.status)).map((j) => j.id)
+    );
     for (const job of result.data || []) job.shipment = shipments.get(job.id) || null;
     return result;
   },

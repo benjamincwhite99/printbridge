@@ -126,17 +126,11 @@ Deno.serve(async (req: Request) => {
   // The address row is created by stripe-webhook at payment. Its absence means
   // this is a digital commission that was never asked for one — those close out
   // through "Mark as delivered", not through here.
-  const { data: shipment } = await supa
-    .from("job_shipments")
-    .select("job_id")
-    .eq("job_id", jobId)
-    .maybeSingle();
-
-  if (!shipment) {
-    return json({ error: "This commission has no shipping address — mark it delivered instead" }, 409);
-  }
-
-  const { error: shipErr } = await supa
+  // One statement rather than a read then a write. job_id is the PRIMARY KEY of
+  // job_shipments (migration 024), so zero rows returned means exactly one
+  // thing — no row exists — which is the same 409 the separate SELECT produced,
+  // without the round trip or the window between the two.
+  const { data: shippedRows, error: shipErr } = await supa
     .from("job_shipments")
     .update({
       carrier,
@@ -144,11 +138,16 @@ Deno.serve(async (req: Request) => {
       shipped_at: new Date().toISOString(),
       updated_at: new Date().toISOString(),
     })
-    .eq("job_id", jobId);
+    .eq("job_id", jobId)
+    .select("job_id");
 
   if (shipErr) {
     console.error("[mark-shipped] Failed to record tracking:", shipErr.message);
     return json({ error: "Could not save tracking" }, 500);
+  }
+
+  if (!shippedRows?.length) {
+    return json({ error: "This commission has no shipping address — mark it delivered instead" }, 409);
   }
 
   // Status second. If this fails the tracking is already stored, so a retry is

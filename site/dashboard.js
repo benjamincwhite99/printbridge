@@ -653,6 +653,29 @@ document.addEventListener("DOMContentLoaded", async () => {
         document.getElementById(id)?.replaceChildren();
       });
 
+      // All three tabs at once. They share no data — one reads jobs the user
+      // owns, one reads bids the user placed, one reads their reconstructions —
+      // but they used to be awaited one after another, so first paint was as
+      // deep as the three added together. getMyJobs and getBidsByBidder are
+      // each internally two levels deep (a read, then the scoped shipment/file
+      // reads that depend on its ids), so serially this page was five network
+      // waits from sign-in; concurrently it is two.
+      //
+      // This is scheduling only. Each call is the same query with the same
+      // scope as before — nothing is merged, no filter is dropped, and in
+      // particular the three scoped reads inside getBidsByBidder stay exactly
+      // as they are (see the comment at db.js:214 for why they are not one
+      // embed). Rendering stays in the original order below.
+      const [
+        { data: jobs, error: jobErr },
+        { data: bids, error: bidErr },
+        { data: videoJobs, error: videoJobErr },
+      ] = await Promise.all([
+        window.db.getMyJobs(user.id),
+        window.db.getBidsByBidder(user.id),
+        window.db.getMyVideoJobs(user.id),
+      ]);
+
       // Load buyer commissions
       const commissionsGrid = document.getElementById("commissions-grid");
       const commissionsEmpty = document.getElementById("commissions-empty");
@@ -660,7 +683,6 @@ document.addEventListener("DOMContentLoaded", async () => {
 
       if (commissionsLoading) commissionsLoading.hidden = true;
 
-      const { data: jobs, error: jobErr } = await window.db.getMyJobs(user.id);
       if (jobErr || !jobs || jobs.length === 0) {
         if (commissionsEmpty) commissionsEmpty.hidden = false;
       } else {
@@ -678,7 +700,6 @@ document.addEventListener("DOMContentLoaded", async () => {
 
       if (bidsLoading) bidsLoading.hidden = true;
 
-      const { data: bids, error: bidErr } = await window.db.getBidsByBidder(user.id);
       if (bidErr || !bids || bids.length === 0) {
         if (bidsEmpty) bidsEmpty.hidden = false;
       } else {
@@ -696,7 +717,6 @@ document.addEventListener("DOMContentLoaded", async () => {
 
       if (videoJobsLoading) videoJobsLoading.hidden = true;
 
-      const { data: videoJobs, error: videoJobErr } = await window.db.getMyVideoJobs(user.id);
       if (videoJobErr || !videoJobs || videoJobs.length === 0) {
         if (videoJobsEmpty) videoJobsEmpty.hidden = false;
       } else {

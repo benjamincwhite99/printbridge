@@ -32,7 +32,13 @@ function filteredJobs() {
   if (activeSort === "price_asc") {
     list = list.sort((a, b) => (a.price_min || 9999) - (b.price_min || 9999));
   } else if (activeSort === "bids_desc") {
-    list = list.sort((a, b) => b.bids - a.bids);
+    // `bids_count`, not `bids`. public_jobs has no `bids` column (006a projects
+    // bids_count), so this read undefined on both sides, the comparator returned
+    // NaN, and the sort was a no-op that looked correct only because getJobs()
+    // had already ordered by bids_count server-side. It broke silently the
+    // moment anything reordered the list first — and the localStorage fallback
+    // rows carry bids_count too.
+    list = list.sort((a, b) => (b.bids_count || 0) - (a.bids_count || 0));
   } else {
     list = list.sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
   }

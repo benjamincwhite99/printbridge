@@ -143,14 +143,54 @@ async function underRateLimit(supa: any, userId: string, action: string): Promis
 
 // N calls per user per action per minute, built out of the same PK collision.
 // Each caller claims one of N numbered slots for the current minute; the first
-// free slot wins and all N taken means the limit is reached. Same fail-open
-// posture as underRateLimit — this guards nuisance, not money.
+// free slot wins and all N taken means the limit is reached.
+//
+// Fail-open on a transient error, like underRateLimit — but NOT fail-open on a
+// missing limiter, and the distinction is at the bottom of this function. This
+// header used to say it "guards nuisance, not money"; that is wrong for the
+// `file` action, whose own comment below traces an egress flood through starved
+// status polls to a `stalled` job, and a stalled job is REFUNDED.
+//
+// The slot scan runs inside Postgres (claim_minute_slot, migration 028) rather
+// than as a loop of round trips here. It used to restart at slot 0 on every
+// call, so the k-th call in a minute cost k INSERTs — 55 of them to serve 10
+// `status` calls — and every call past the limit cost a flat n failed writes
+// before answering 429. That inverts a limiter: each refused request cost the
+// caller one request and cost us n write attempts.
+//
+// Same algorithm and the same row shape (`action = "status:3"`), so the PK does
+// the work exactly as before and prune_request_log() still collects it.
 // deno-lint-ignore no-explicit-any
 async function underRateLimitN(supa: any, userId: string, action: string, n: number): Promise<boolean> {
-  for (let slot = 0; slot < n; slot++) {
-    if (await underRateLimit(supa, userId, `${action}:${slot}`)) return true;
+  const minute = new Date(Math.floor(Date.now() / 60000) * 60000).toISOString();
+  const { data, error } = await supa.rpc("claim_minute_slot", {
+    p_user: userId, p_action: action, p_minute: minute, p_limit: n,
+  });
+  if (error) {
+    // "The function does not exist" is not a transient error, and it is the one
+    // error a fail-open limiter must not forgive. This function and its
+    // migration deploy separately, so between a deploy and a `db push` — or
+    // after a migration that was never run — every call would land here and be
+    // waved through, silently and permanently, with nothing but a log line.
+    //
+    // That is not a nuisance window. The `file` limiter below exists because an
+    // unmetered `file` action saturates the tunnel and starves the poller's
+    // status polls, and a job the poller cannot reach goes `stalled`, which
+    // REFUNDS it — an egress flood turning into free credits.
+    //
+    // PGRST202 is PostgREST failing to resolve the function in its schema
+    // cache; 42883 is Postgres's own undefined_function. The cache reload lags
+    // the migration, so both are reachable even with correct deploy order.
+    const missing = error.code === "PGRST202" || error.code === "42883";
+    if (missing) {
+      console.error(`[video-worker-proxy] claim_minute_slot is MISSING (${error.code}) — ` +
+                    `refusing ${action}. Push migration 20260809000000.`);
+      return false; // fail CLOSED: an absent limiter is not an open door
+    }
+    console.error("[video-worker-proxy] rate limit check failed:", error.message);
+    return true; // fail open, unchanged: a logging outage must not block real work
   }
-  return false;
+  return data === true;
 }
 
 Deno.serve(async (req: Request) => {

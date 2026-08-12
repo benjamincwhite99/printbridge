@@ -715,7 +715,14 @@ function initCreatePage() {
     // rejected lookup would otherwise strand the page in that neither state.
     const { data: job } = await window.db.getVideoJob(jobId).catch(() => ({}));
     // Gate on the STL, never the preview: the printable file is the product.
-    if (!job || !job.stl_path) { backToIntake(); return; }
+    //
+    // And on a terminal status, not on stl_path alone. The poller checkpoints
+    // stl_path as soon as the file is stored, before it moves the job off
+    // `running` — so the path can now be present on a job that is still
+    // finishing, and this used to treat that as delivered. Matches
+    // dashboard.js's `isReady`, which already checked both.
+    const ready = job?.status === "complete" || job?.status === "complete_with_warnings";
+    if (!job || !job.stl_path || !ready) { backToIntake(); return; }
 
     document.body.classList.add("is-delivered-model");
     setMode("video");

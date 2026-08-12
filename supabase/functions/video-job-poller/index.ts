@@ -206,9 +206,14 @@ Deno.serve(async (req: Request) => {
     Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? ""
   );
 
+  // `stl_path` is read for the checkpoint in the `complete` branch below, not
+  // for anything a client sees: a row still `running` that already carries a
+  // path is one whose deliverable was stored but whose terminal transition did
+  // not land, and re-fetching 95 MiB to rediscover that is the whole cost this
+  // avoids. Service role, so this widens no grant.
   const { data: running, error: fetchErr } = await supa
     .from("video_jobs")
-    .select("id, user_id, updated_at")
+    .select("id, user_id, updated_at, stl_path")
     .eq("status", "running");
 
   if (fetchErr) {
@@ -303,7 +308,15 @@ Deno.serve(async (req: Request) => {
       // function's memory ceiling in play at once for no benefit. And if it
       // cannot be stored there is nothing to deliver, so fetching the previews
       // afterwards is work the failure path should never do.
-      const stlUrl = await uploadResultFile(
+      //
+      // Reused from the row when a previous tick already stored it. The
+      // terminal UPDATE at the bottom of this branch is what moves the job off
+      // `running`; if that statement fails, the worker keeps answering
+      // `200 complete` and this branch runs again next minute. Without the
+      // checkpoint below that meant re-fetching ~95 MiB from the tunnel and
+      // re-uploading it to Storage every 60s, indefinitely — `upsert: true`
+      // made each repeat a no-op that still paid full freight for the bytes.
+      const stlUrl = (job.stl_path as string | null) ?? await uploadResultFile(
         supa, job.id as string, job.user_id as string, "exports/model.stl", "model.stl");
 
       // A reconstruction that succeeded and then could not be stored is a
@@ -349,19 +362,62 @@ Deno.serve(async (req: Request) => {
       // trip per run to fill a column nothing rendered. `glb_path` is left
       // untouched rather than dropped: old rows keep their preview, and nothing
       // reads the column on the delivery path any more.
+
+      // Checkpoint the deliverable the moment it is stored, before anything
+      // that can fail. The bytes are the expensive half; recording where they
+      // went is one narrow statement. See the `stlUrl` comment above for what
+      // this is defending against.
+      if (!job.stl_path) {
+        const { error: ckErr } = await supa
+          .from("video_jobs").update({ stl_path: stlUrl }).eq("id", job.id);
+        if (ckErr) {
+          console.error(`[video-job-poller] job ${job.id}: stl_path checkpoint failed: ` +
+                        `${ckErr.message} — a retry will re-transfer the STL`);
+        }
+      }
+
       const turntableUrl = await uploadResultFile(
         supa, job.id as string, job.user_id as string, "preview/turntable.png", "turntable.png");
       if (!turntableUrl) console.error(`[video-job-poller] job ${job.id}: turntable.png not stored`);
 
-      await supa.from("video_jobs").update({
+      // `score` and `badge` are coerced here for the same reason the two failure
+      // branches coerce them: `snap` is the worker's JSON and nothing validates
+      // it, `video_jobs.score` is INT, and this repo deploys independently of
+      // the worker. This branch was the only one of the three still writing
+      // both raw — and the only one standing in front of a 95 MiB round trip.
+      //
+      // The result is checked rather than discarded, which is the sixth
+      // instance of the same lesson here. An unchecked failure on this exact
+      // statement left `status` at `running`, so the next tick re-entered this
+      // whole branch against a worker still answering `200 complete` — the
+      // 3-hour staleness escape is unreachable on that path because nothing
+      // throws. That is a permanent per-minute re-delivery loop, and the email
+      // below went with it every time.
+      //
+      // `.eq("status", "running")` makes the transition atomic, matching
+      // mark-shipped and stripe-webhook: two overlapping ticks, one winner, one
+      // email.
+      const { data: doneRows, error: doneErr } = await supa.from("video_jobs").update({
         status,
         pct: 100,
-        score: snap.score ?? null,
-        badge: snap.badge ?? null,
+        score: Number.isFinite(Number(snap.score)) ? Math.round(Number(snap.score)) : null,
+        badge: typeof snap.badge === "string" ? snap.badge.slice(0, 60) : null,
         stl_path: stlUrl,
         turntable_path: turntableUrl,
         updated_at: new Date().toISOString(),
-      }).eq("id", job.id);
+      }).eq("id", job.id).eq("status", "running").select("id");
+
+      if (doneErr || !doneRows?.length) {
+        // Deliberately no email. The STL is stored and the checkpoint above
+        // records it, so the next tick is cheap and will retry the transition —
+        // but "your model is ready" must not go out once per minute until it
+        // succeeds. Zero rows is not swallowed: it means another tick already
+        // moved this job, and that tick sent the mail.
+        console.error(`[video-job-poller] job ${job.id} DELIVERED BUT NOT RECORDED ` +
+                      `(${doneErr?.message ?? "zero rows — already moved by another tick"}) ` +
+                      `stl=${stlUrl} — not emailing`);
+        continue;
+      }
 
       if (email) {
         await sendEmail(email, "Your 3D model is ready", readyEmailHtml(snap.score ?? null, snap.badge ?? null));
