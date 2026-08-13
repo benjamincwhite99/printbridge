@@ -82,6 +82,42 @@ const asOctetStream = (file) =>
     ? file.slice(0, file.size, "application/octet-stream")
     : file;
 
+// ── Maker subscriptions (Phase 5 of the monetization change) ─────────────────
+//
+// Whether a maker_subscriptions row currently confers bidding rights.
+//
+// DISPLAY ONLY, and that is not a hedge — this function decides what
+// makers.js and dashboard.js draw and nothing else. The actual gate is the
+// `bids_require_subscription` trigger (migration 20260812010000), which calls
+// has_active_maker_sub() itself, server-side, on every insert into `bids`,
+// and does not read this function or anything else running in the browser.
+// A maker who is refused bids past this check anyway — because the client is
+// out of date, because a webhook update hasn't reached this tab yet, or
+// because the answer here is simply wrong — gets rejected by Postgres with
+// `a maker subscription is required to bid` (P0001, HINT points back at
+// makers.html#plans). That rejection is the real wall; this is a sign
+// pointing at it before the round trip.
+//
+// Mirrors has_active_maker_sub() (migration 20260812000000 §2) exactly,
+// including its two judgement calls, so this sign says the same thing the
+// wall does:
+//   * 'past_due' counts. A bid costs nothing, and a failed renewal already
+//     stops the credit allowance grant (grant_subscription_credits runs off
+//     invoice.paid, which a past_due account isn't generating), so excluding
+//     it here would hide a maker's own bid button while Stripe is simply
+//     mid-retry on their card.
+//   * current_period_end === null passes rather than expiring. That is the
+//     shape of a grandfathered plan = 'legacy' row (no billing period,
+//     status = 'active') and must not be treated as lapsed.
+// If has_active_maker_sub()'s status list ever changes, change this one to
+// match — the two are not allowed to drift apart.
+function isActiveMakerSub(sub) {
+  if (!sub) return false;
+  if (!["active", "trialing", "past_due"].includes(sub.status)) return false;
+  if (sub.current_period_end && new Date(sub.current_period_end).getTime() <= Date.now()) return false;
+  return true;
+}
+
 // ── Public API ───────────────────────────────────────────────────────────────
 
 const db = {
@@ -455,6 +491,25 @@ const db = {
       .maybeSingle();
     if (error) { console.warn("[db] getCreditBalance:", error.message); return 0; }
     return data?.balance ?? 0;
+  },
+
+  // This maker's subscription row — plan, billing status, and the allowance
+  // it grants. Modeled on getCreditBalance just above, including its failure
+  // posture: a maker who has never subscribed has no row, which is the
+  // ordinary case, not an error, so this warns and returns a safe `null`
+  // rather than throwing. Callers should treat `null` the same as an
+  // inactive subscription (see isActiveMakerSub above) — never as "unknown,
+  // ask again", since select-own RLS guarantees this can only ever be the
+  // signed-in user's own row or nothing.
+  async getMakerSubscription(userId) {
+    if (!_client || !userId) return null;
+    const { data, error } = await _client
+      .from("maker_subscriptions")
+      .select("plan, status, current_period_end, cancel_at_period_end, monthly_credits")
+      .eq("user_id", userId)
+      .maybeSingle();
+    if (error) { console.warn("[db] getMakerSubscription:", error.message); return null; }
+    return data;
   },
 
   async getMyVideoJobs(userId) {

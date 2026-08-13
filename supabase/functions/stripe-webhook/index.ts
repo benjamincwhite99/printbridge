@@ -17,8 +17,42 @@
 //     -H 'stripe-signature: t=1,v1=deadbeef' -d '{}' | head -1
 // Register: Stripe Dashboard → Developers → Webhooks → Add endpoint
 //           URL: https://upzezsbapkcdpaezrmox.supabase.co/functions/v1/stripe-webhook
-//           Event to listen for: checkout.session.completed
+//           Events: checkout.session.completed
+//                   checkout.session.async_payment_succeeded
+//                   charge.refunded
+//                   charge.dispute.created
+//                   invoice.paid
+//                   customer.subscription.updated
+//                   customer.subscription.deleted
+//
+// All seven, not just the first. Each of the other six is the sole trigger for
+// a branch below, so an unsubscribed event does not fail — it makes that branch
+// dead code that logs nothing and never errors. That is how the clawback path
+// sat inert for four days after being deployed. The test-mode endpoint
+// (we_1Tz3QPJyxvg6iKfnuW8EbFCr) was corrected on 2026-08-12; the LIVE endpoint
+// is a separate object and must be created with the same seven.
+//
+// The last three arrived with maker subscriptions (migration 029) and each has
+// a specific, silent failure if it is left unsubscribed:
+//   * invoice.paid — the ONLY path that grants a monthly credit allowance.
+//     Without it makers are billed every month and receive nothing, and the
+//     symptom is a support ticket rather than an error anywhere.
+//   * customer.subscription.updated — the only thing that notices a plan
+//     change, a scheduled cancellation, or a card that started failing.
+//     Without it maker_subscriptions.status sits at 'active' forever and the
+//     only thing eventually revoking a cancelled maker's right to bid is
+//     current_period_end lapsing (migration 029 §2, which exists precisely
+//     because this event can be missed).
+//   * customer.subscription.deleted — same, one billing period sooner.
 // Secret:   supabase secrets set STRIPE_WEBHOOK_SECRET=whsec_...
+//
+// Subscription plans are priced in Stripe, not here. The three Price ids are
+// read from the environment by create-subscription-checkout; this file maps
+// them back to a plan name so a portal-side plan switch grants the right
+// allowance (see PLAN_CREDITS / planFromPriceId below):
+//   supabase secrets set STRIPE_PRICE_HOBBY=price_... \
+//                        STRIPE_PRICE_SHOP=price_... \
+//                        STRIPE_PRICE_STUDIO=price_...
 
 import Stripe from "npm:stripe@16";
 import { createClient } from "npm:@supabase/supabase-js@2";
@@ -74,6 +108,142 @@ async function signedUrl(supa: any, pathOrUrl: string | null): Promise<string | 
   return data?.signedUrl ?? null;
 }
 
+// ── Maker subscriptions ──────────────────────────────────────────────────────
+//
+// The allowance each plan grants per renewal. Duplicated from PLANS in
+// create-subscription-checkout, deliberately and with the same reasoning as
+// PLATFORM_FEE_RATE: edge functions share no build step, and a copied number
+// that is documented beats a runtime fetch on the money path. Grep
+// monthlyCredits before changing either.
+//
+// 'legacy' is a grandfathered maker (migration 029 §1): no Stripe subscription,
+// no invoice, no allowance. It appears here only so a lookup on it returns 0
+// rather than undefined.
+const PLAN_CREDITS: Record<string, number> = {
+  hobby: 10,
+  shop: 28,
+  studio: 85,
+  legacy: 0,
+};
+
+// Price id → plan name, built from the same env vars create-subscription-checkout
+// reads.
+//
+// This exists because subscription METADATA can be stale and the price cannot.
+// The plan name is written into subscription_data.metadata at checkout and then
+// never updated: if a maker switches hobby → studio in the billing portal,
+// Stripe swaps the price on the subscription and leaves the metadata saying
+// "hobby" forever. Granting from metadata alone would under-grant that maker
+// every month for the life of the account, and the log would look correct.
+//
+// So: the price is consulted first and metadata is the fallback for when the
+// env vars are unset or the price is one we do not recognise (a coupon-bearing
+// custom price, a legacy price kept alive for early subscribers).
+function planFromPriceId(priceId: string | null | undefined): string | null {
+  if (!priceId) return null;
+  const map: Record<string, string> = {
+    [Deno.env.get("STRIPE_PRICE_HOBBY")?.trim() ?? ""]: "hobby",
+    [Deno.env.get("STRIPE_PRICE_SHOP")?.trim() ?? ""]: "shop",
+    [Deno.env.get("STRIPE_PRICE_STUDIO")?.trim() ?? ""]: "studio",
+  };
+  delete map[""]; // an unset secret must not become a plan every price matches
+  return map[priceId] ?? null;
+}
+
+// Stripe moved these fields, and which shape arrives is decided by the
+// ACCOUNT's API version, not by the pinned SDK — the same reason the shipping
+// address is read from two places further down. Read both rather than assume.
+//
+//   invoice.subscription            → invoice.parent.subscription_details.subscription
+//   subscription.current_period_end → subscription.items.data[].current_period_end
+// deno-lint-ignore no-explicit-any
+function invoiceSubscriptionId(inv: any): string | null {
+  const direct = inv?.subscription;
+  if (typeof direct === "string") return direct;
+  if (direct?.id) return direct.id as string;
+  const nested = inv?.parent?.subscription_details?.subscription;
+  if (typeof nested === "string") return nested;
+  if (nested?.id) return nested.id as string;
+  return null;
+}
+
+// deno-lint-ignore no-explicit-any
+function periodEndISO(sub: any): string | null {
+  const secs = sub?.current_period_end ?? sub?.items?.data?.[0]?.current_period_end ?? null;
+  return typeof secs === "number" ? new Date(secs * 1000).toISOString() : null;
+}
+
+// deno-lint-ignore no-explicit-any
+function subPriceId(sub: any): string | null {
+  const p = sub?.items?.data?.[0]?.price;
+  return typeof p === "string" ? p : (p?.id ?? null);
+}
+
+// The plan a subscription is CURRENTLY on, price first and metadata second —
+// see planFromPriceId for why that order. Returns null when neither answers,
+// which callers must treat as "do not write", because plan is CHECK-constrained
+// and a guess would either raise 23514 or record a lie about what was sold.
+// deno-lint-ignore no-explicit-any
+function planForSubscription(sub: any): string | null {
+  const fromPrice = planFromPriceId(subPriceId(sub));
+  if (fromPrice) return fromPrice;
+  const fromMeta = (sub?.metadata ?? {}).plan as string | undefined;
+  if (fromMeta && Object.prototype.hasOwnProperty.call(PLAN_CREDITS, fromMeta)) {
+    // Not indexed straight into PLAN_CREDITS: metadata is a string bag and
+    // `plan: "constructor"` would otherwise resolve to a truthy non-number,
+    // exactly as it would in the checkout functions' plan maps.
+    return fromMeta;
+  }
+  return null;
+}
+
+// Write the mirror. Every column the table has is written every time, which is
+// what makes a supabase-js upsert (a whole-row replace, not a merge) safe here
+// — unlike job_shipments below, where a replace would blank out fields another
+// writer owns. maker_subscriptions has exactly one writer: this file.
+//
+// Returns an error string on failure so the caller decides the HTTP status;
+// the two call sites want different answers.
+// deno-lint-ignore no-explicit-any
+async function mirrorSubscription(supa: any, row: {
+  user_id: string; stripe_customer_id: string; stripe_subscription_id: string;
+  plan: string; status: string; current_period_end: string | null;
+  cancel_at_period_end: boolean; monthly_credits: number;
+}): Promise<string | null> {
+  // Status goes in VERBATIM, with no translation layer and no fallback. The
+  // CHECK on maker_subscriptions.status accepts Stripe's full enum — all eight
+  // of incomplete/incomplete_expired/trialing/active/past_due/canceled/unpaid/
+  // paused (migration 029 §1) — so a 23514 here does not mean "a status we
+  // forgot", it means Stripe has introduced a value the schema has never seen.
+  //
+  // An earlier draft caught 23514 and substituted a "safe" status. Do not
+  // reintroduce that. It mapped `unpaid` → `past_due` on the reasoning that
+  // both denied access, which was true when written and stopped being true in
+  // the same revision that let past_due bid: the fallback would have taken a
+  // subscription Stripe had GIVEN UP COLLECTING ON and rewritten it to one that
+  // grants bidding rights. A rescue path whose correctness depends on a
+  // predicate in another file, with nothing linking the two, is a silent
+  // privilege grant waiting for that predicate to move.
+  //
+  // So: let it fail. The caller 500s, Stripe retries, the retries fail too, and
+  // the event sits visibly undelivered in the dashboard until someone widens
+  // the CHECK in a migration. That is the correct amount of noise for a schema
+  // that no longer matches the payment processor.
+  const { error } = await supa
+    .from("maker_subscriptions")
+    .upsert({ ...row, updated_at: new Date().toISOString() }, { onConflict: "user_id" });
+  if (!error) return null;
+
+  if (error.code === "23514") {
+    console.error(
+      `[stripe-webhook] maker_subscriptions CHECK rejected Stripe status "${row.status}" ` +
+      `for user=${row.user_id}. Stripe is sending a status the schema does not know. ` +
+      `WIDEN THE CHECK CONSTRAINT in a migration — this event will keep failing until you do.`
+    );
+  }
+  return error.message;
+}
+
 // Accounts permitted to receive value from a TEST-MODE Stripe payment.
 // Comma-separated emails, matched case-insensitively against the Supabase auth
 // account. Empty/unset — the correct production state — denies every test-mode
@@ -86,10 +256,41 @@ const TEST_MODE_ALLOW_EMAILS = new Set(
     .filter(Boolean),
 );
 
+// The allowlist decision itself, once the owning account is known. Fails CLOSED
+// on every uncertainty — an unresolvable owner, a missing email, a lookup error
+// — because the only thing on the other side of a `true` here is real GPU spend
+// against a payment that moved no money.
+//
+// Split out from testModeAllowedFor() so the subscription paths can reach it.
+// `invoice.paid` carries NEITHER a userId nor a jobId in its own metadata: the
+// account lives on the SUBSCRIPTION's metadata, which the invoice branch has
+// already had to fetch in order to know whose credits to grant and how many.
+// Passing that userId in here reuses the fetch instead of doing it twice, and
+// keeps one definition of "is this account allowed to be paid in test mode".
+//
+// Before this split the subscription flow could not be tested at all: the gate
+// resolved nothing from an invoice, returned false, and every test-mode renewal
+// was refused — failing closed, correctly, but with no way to open the door for
+// the owner's own account.
+async function testModeAllowedForUser(userId: string | undefined): Promise<boolean> {
+  if (TEST_MODE_ALLOW_EMAILS.size === 0) return false;
+  if (!userId) return false;
+
+  const supa = createClient(
+    Deno.env.get("SUPABASE_URL") ?? "",
+    Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "",
+  );
+  const { data, error } = await supa.auth.admin.getUserById(userId);
+  if (error) {
+    console.error(`[stripe-webhook] test-mode allowlist lookup failed for ${userId}:`, error.message);
+    return false;
+  }
+  const email = data?.user?.email?.toLowerCase();
+  return !!email && TEST_MODE_ALLOW_EMAILS.has(email);
+}
+
 // Resolve the session's owning Supabase account and decide whether it may be
-// paid in test mode. Fails CLOSED on every uncertainty — an unresolvable owner,
-// a missing email, a lookup error — because the only thing on the other side of
-// a `true` here is real GPU spend against a payment that moved no money.
+// paid in test mode.
 async function testModeAllowedFor(session: Stripe.Checkout.Session): Promise<boolean> {
   if (TEST_MODE_ALLOW_EMAILS.size === 0) return false;
 
@@ -99,9 +300,10 @@ async function testModeAllowedFor(session: Stripe.Checkout.Session): Promise<boo
     Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "",
   );
 
-  // Credit purchases carry the buyer directly. Commission payments carry only
-  // the job, so the account is its owner — the buyer, which is who is being
-  // handed value (a maker hired, a signed print-file link mailed out).
+  // Credit purchases and subscription checkouts carry the buyer directly.
+  // Commission payments carry only the job, so the account is its owner — the
+  // buyer, which is who is being handed value (a maker hired, a signed
+  // print-file link mailed out).
   let userId = md.userId;
   if (!userId && md.jobId) {
     const { data: job } = await supa
@@ -110,13 +312,7 @@ async function testModeAllowedFor(session: Stripe.Checkout.Session): Promise<boo
   }
   if (!userId) return false;
 
-  const { data, error } = await supa.auth.admin.getUserById(userId);
-  if (error) {
-    console.error(`[stripe-webhook] test-mode allowlist lookup failed for ${userId}:`, error.message);
-    return false;
-  }
-  const email = data?.user?.email?.toLowerCase();
-  return !!email && TEST_MODE_ALLOW_EMAILS.has(email);
+  return await testModeAllowedForUser(userId);
 }
 
 Deno.serve(async (req: Request) => {
@@ -160,14 +356,20 @@ Deno.serve(async (req: Request) => {
   // were not paid for. The RPC is idempotent per session, so a charge that
   // fires both only claws back once.
   //
-  // NOTE: these must also be subscribed on the endpoint in the Stripe dashboard
-  // (or via `stripe listen --events`), otherwise they are never delivered and
-  // this branch is unreachable. The endpoint is currently registered for
-  // `checkout.session.completed` only.
+  // NOTE: these must also be subscribed on the endpoint (see the header), or
+  // they are never delivered and this branch is unreachable — silently, since
+  // an event that does not arrive cannot log. Subscribed on the test-mode
+  // endpoint as of 2026-08-12; still to do on the live endpoint when it exists.
   if (event.type === "charge.refunded" || event.type === "charge.dispute.created") {
     const charge = event.data.object as Stripe.Charge;
     const pi = typeof charge.payment_intent === "string" ? charge.payment_intent : null;
-    if (!pi) return new Response("ok", { status: 200 });
+    // A subscription renewal charge belongs to an INVOICE and may carry no
+    // PaymentIntent we can walk (older API versions omit it on some flows), so
+    // this can no longer bail on `!pi` alone — see the invoice fallback below.
+    const chargeInvoice = typeof charge.invoice === "string"
+      ? charge.invoice
+      // deno-lint-ignore no-explicit-any
+      : ((charge.invoice as any)?.id as string | undefined) ?? null;
 
     const supaRev = createClient(
       Deno.env.get("SUPABASE_URL") ?? "",
@@ -175,22 +377,316 @@ Deno.serve(async (req: Request) => {
     );
     // The ledger keys on the checkout session, but a dispute arrives keyed on
     // the charge — walk back through the PaymentIntent to find it.
-    const sessions = await stripe.checkout.sessions.list({ payment_intent: pi, limit: 1 });
-    const sid = sessions.data[0]?.id;
-    if (!sid) {
-      console.warn(`[stripe-webhook] ${event.type}: no checkout session for ${pi}`);
+    let sid: string | null = null;
+    if (pi) {
+      const sessions = await stripe.checkout.sessions.list({ payment_intent: pi, limit: 1 });
+      sid = sessions.data[0]?.id ?? null;
+    }
+
+    // Subscription allowances are keyed on the INVOICE id, not a checkout
+    // session: a renewal has no session at all, only an invoice, so the
+    // charge → payment_intent → session walk above finds nothing and this
+    // branch used to log "no checkout session" and return 200 with the granted
+    // credits left spendable. That reopened the exact loop the clawback closed,
+    // one month at a time — subscribe, take the allowance, burn it on GPU time,
+    // dispute the renewal.
+    //
+    // Migration 029 §4 puts the invoice id in the same credit_ledger column the
+    // session id uses, precisely so ONE lookup serves both, and §5 widened
+    // revoke_generation_credits to `reason in ('purchase','grant')` to match.
+    // Passing the invoice id here is the half of that change that lives in the
+    // webhook; without it §5 is dead code. The two id namespaces are disjoint
+    // (`cs_…` vs `in_…`), so there is no ambiguity about what the RPC is being
+    // handed.
+    //
+    // BOTH ids are tried, not the first one that exists. In practice a
+    // one-off Checkout charge has an invoice of null and a subscription charge
+    // has no session, so exactly one of the two resolves — but "in practice"
+    // is doing a lot of work in that sentence (turning on invoice_creation for
+    // receipts would give a pack purchase both), and guessing wrong means a
+    // disputed charge whose credits are never taken back, silently.
+    //
+    // Trying both is free of consequence: revoke_generation_credits returns
+    // NULL and writes nothing when an id matches no credit movement, and it is
+    // idempotent per id, so the extra call on a commission refund is a no-op.
+    const refs = [sid, chargeInvoice].filter(Boolean) as string[];
+    if (refs.length === 0) {
+      console.warn(`[stripe-webhook] ${event.type}: no checkout session or invoice for charge ${charge.id}`);
       return new Response("ok", { status: 200 });
     }
 
-    const { data: balance, error: revErr } = await supaRev.rpc(
-      "revoke_generation_credits", { p_stripe_session_id: sid });
-    if (revErr) {
-      // 5xx so Stripe retries: leaving credits granted against reversed money
-      // is the failure worth being loud about.
-      console.error(`[stripe-webhook] CLAWBACK FAILED session=${sid} (${event.type}):`, revErr.message);
+    for (const ref of refs) {
+      const { data: balance, error: revErr } = await supaRev.rpc(
+        "revoke_generation_credits", { p_stripe_session_id: ref });
+      if (revErr) {
+        // 5xx so Stripe retries: leaving credits granted against reversed money
+        // is the failure worth being loud about. Retrying re-runs both lookups,
+        // which is safe for the same reason trying both is.
+        console.error(`[stripe-webhook] CLAWBACK FAILED ref=${ref} (${event.type}):`, revErr.message);
+        return new Response("DB error", { status: 500 });
+      }
+      // NULL is the RPC's "no credit movement was ever recorded for this id" —
+      // a commission refund (which grants no credits), or the id that was not
+      // the one this charge's credits were keyed on. Not an error, and still
+      // logged: this line is the record that a reversal was seen and understood.
+      console.warn(`[stripe-webhook] ${event.type} ref=${ref} — credits revoked, balance=${balance}`);
+    }
+    return new Response("ok", { status: 200 });
+  }
+
+  // ── Subscription renewals: the monthly credit allowance ────────────────────
+  //
+  // THE ONLY PATH THAT GRANTS ALLOWANCE CREDITS. The first month's grant comes
+  // from here too, not from checkout.session.completed — Stripe fires
+  // invoice.paid for the initial subscription invoice as well as every renewal,
+  // so routing both through one branch means one grant path, one idempotency
+  // key, and no possibility of the first month being granted twice by two
+  // handlers that each think they own it.
+  //
+  // Idempotency is the database's, not this function's: grant_subscription_credits
+  // claims a credit_ledger row keyed on the INVOICE id (uq_credit_ledger_grant,
+  // migration 029 §3) before moving the balance, so a redelivery — and Stripe
+  // redelivers on any non-2xx, any timeout, and any manual replay — returns the
+  // unchanged balance and mints nothing.
+  if (event.type === "invoice.paid") {
+    // deno-lint-ignore no-explicit-any
+    const invoice = event.data.object as any;
+
+    // Only creation and renewal carry a new period's allowance.
+    //
+    // 'subscription_update' is the proration invoice Stripe raises when a
+    // maker switches plan in the billing portal, and granting on it is a credit
+    // mint: hobby → studio → hobby costs a few dollars of proration and would
+    // hand out two full allowances on the way. 'manual' is an invoice someone
+    // raised by hand in the dashboard and has no plan behind it at all.
+    //
+    // Written as an allowlist rather than a `!== 'subscription_update'` denial
+    // so a billing_reason Stripe adds later defaults to granting nothing.
+    const reason = (invoice.billing_reason ?? null) as string | null;
+    if (reason !== "subscription_create" && reason !== "subscription_cycle") {
+      console.log(`[stripe-webhook] invoice.paid ${invoice.id} billing_reason=${reason} — no allowance`);
+      return new Response("ok", { status: 200 });
+    }
+
+    const subId = invoiceSubscriptionId(invoice);
+    if (!subId) {
+      // A one-off invoice with no subscription. Nothing to grant.
+      console.log(`[stripe-webhook] invoice.paid ${invoice.id} has no subscription — ignoring`);
+      return new Response("ok", { status: 200 });
+    }
+
+    // Fetch the subscription rather than trusting what the invoice inlines.
+    // Two reasons: the invoice's copy of subscription metadata moved between
+    // API versions (invoice.subscription_details vs invoice.parent.…), and the
+    // PRICE on the subscription is the only current statement of which plan is
+    // being paid for — metadata written at checkout goes stale the moment a
+    // maker switches plan in the portal (see planFromPriceId).
+    // deno-lint-ignore no-explicit-any
+    let sub: any;
+    try {
+      sub = await stripe.subscriptions.retrieve(subId);
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : String(err);
+      // 5xx: a transient Stripe read must not cost a paying maker their month.
+      console.error(`[stripe-webhook] invoice.paid ${invoice.id}: could not retrieve ${subId}: ${msg}`);
+      return new Response("Stripe error", { status: 500 });
+    }
+
+    const userId = (sub.metadata ?? {}).userId as string | undefined;
+    if (!userId) {
+      // Nothing to retry: metadata is fixed at checkout by
+      // create-subscription-checkout and will not appear on a later delivery.
+      // This means a subscription created outside that function — by hand in
+      // the dashboard, or by an import — and it needs a human, exactly like the
+      // DUPLICATE PAYMENT line further down. 200 so it is said once loudly
+      // rather than every few hours for three days.
+      console.error(
+        `[stripe-webhook] invoice.paid ${invoice.id} sub=${subId}: no userId in subscription ` +
+        `metadata — MANUAL GRANT REQUIRED, nobody was credited.`
+      );
+      return new Response("ok", { status: 200 });
+    }
+
+    // Test mode grants real GPU time against money that never moved. Same gate,
+    // same allowlist, same default-deny as the checkout path — reached through
+    // testModeAllowedForUser because an invoice has no session metadata to
+    // resolve an account from, only the subscription's.
+    if (!event.livemode) {
+      if (!(await testModeAllowedForUser(userId))) {
+        console.warn(
+          `[stripe-webhook] REFUSING test-mode invoice ${invoice.id} (sub=${subId}, user=${userId}) — ` +
+          `no allowance granted. Add the account to TEST_MODE_ALLOW_EMAILS to allow.`
+        );
+        return new Response("ok", { status: 200 });
+      }
+      console.warn(`[stripe-webhook] test-mode invoice ${invoice.id} ALLOWED for an allowlisted test account`);
+    }
+
+    const plan = planForSubscription(sub);
+    if (!plan) {
+      // Neither the price nor the metadata named a plan we know. The likely
+      // cause is STRIPE_PRICE_* being unset in this environment, which is
+      // fixable — so 5xx and let Stripe's retries carry the grant once the
+      // secret is set. The grant is idempotent on the invoice id, so a late
+      // success is a correct success.
+      console.error(
+        `[stripe-webhook] invoice.paid ${invoice.id} sub=${subId}: cannot resolve a plan ` +
+        `(price=${subPriceId(sub)}, metadata.plan=${(sub.metadata ?? {}).plan ?? "none"}). ` +
+        `Set STRIPE_PRICE_HOBBY/SHOP/STUDIO for this mode. Retrying.`
+      );
+      return new Response("Plan unresolved", { status: 500 });
+    }
+
+    const quantity = PLAN_CREDITS[plan] ?? 0;
+    if (quantity < 1) {
+      // plan = 'legacy' (allowance 0) should never reach an invoice — legacy
+      // makers have no Stripe subscription at all. Log rather than call the RPC,
+      // which rejects a quantity below 1 by design.
+      console.warn(`[stripe-webhook] invoice.paid ${invoice.id}: plan=${plan} grants no credits — skipping`);
+      return new Response("ok", { status: 200 });
+    }
+
+    const supaSub = createClient(
+      Deno.env.get("SUPABASE_URL") ?? "",
+      Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "",
+    );
+    const { data: balance, error: grantErr } = await supaSub.rpc("grant_subscription_credits", {
+      p_user_id: userId,
+      p_quantity: quantity,
+      p_stripe_invoice_id: invoice.id,
+    });
+    if (grantErr) {
+      // 5xx so Stripe retries. A maker who was billed for the month and
+      // received no allowance is the worst outcome available here, and it is
+      // fully recoverable by replay because the grant is idempotent on the
+      // invoice id. Identical reasoning to the credit-purchase branch below.
+      console.error(
+        `[stripe-webhook] ALLOWANCE GRANT FAILED — maker billed, balance not moved: ` +
+        `invoice=${invoice.id} user=${userId} plan=${plan} qty=${quantity}: ${grantErr.message}`
+      );
       return new Response("DB error", { status: 500 });
     }
-    console.warn(`[stripe-webhook] ${event.type} session=${sid} — credits revoked, balance=${balance}`);
+    console.log(
+      `[stripe-webhook] granted ${quantity} allowance credit(s) to ${userId} ` +
+      `plan=${plan} invoice=${invoice.id} reason=${reason} balance=${balance}`
+    );
+    return new Response("ok", { status: 200 });
+  }
+
+  // ── Subscription state mirror ──────────────────────────────────────────────
+  //
+  // maker_subscriptions is a MIRROR of Stripe (migration 029 §1) and these two
+  // events are how it stays one. Everything the bid gate reads — status, the
+  // paid-up period, the plan — is written here and nowhere else, and the maker
+  // has no way to write it themselves: the table has no insert/update/delete
+  // policy and the privileges are revoked outright.
+  //
+  // Not subscribing to `customer.subscription.created`: the checkout branch
+  // below already writes the row from the session that created it, with the
+  // customer id that only the session carries conveniently, and `created` and
+  // `completed` race. Anything `created` would have told us arrives again on
+  // the first `updated`.
+  if (event.type === "customer.subscription.updated" ||
+      event.type === "customer.subscription.deleted") {
+    // deno-lint-ignore no-explicit-any
+    const sub = event.data.object as any;
+    const userId = (sub.metadata ?? {}).userId as string | undefined;
+    if (!userId) {
+      console.warn(`[stripe-webhook] ${event.type} ${sub.id}: no userId in metadata — cannot mirror`);
+      return new Response("ok", { status: 200 });
+    }
+
+    // Test mode again, for a subtler reason than the credit paths: this row is
+    // what grants the RIGHT TO BID. A test-mode subscription started with
+    // 4242 4242 4242 4242 against the live site would otherwise write an
+    // 'active' row and unlock bidding for free. Failing closed costs nothing
+    // here — a refused test-mode account never had a row created either, so
+    // there is no state left stale by declining to update it.
+    if (!event.livemode && !(await testModeAllowedForUser(userId))) {
+      console.warn(`[stripe-webhook] REFUSING test-mode ${event.type} ${sub.id} for user=${userId}`);
+      return new Response("ok", { status: 200 });
+    }
+
+    const plan = planForSubscription(sub);
+    if (!plan) {
+      // plan is CHECK-constrained and there is no safe guess: writing the wrong
+      // one silently changes next month's allowance. Leave the row alone and
+      // say so — the status is stale but current_period_end still expires it.
+      console.error(
+        `[stripe-webhook] ${event.type} ${sub.id}: cannot resolve a plan ` +
+        `(price=${subPriceId(sub)}, metadata.plan=${(sub.metadata ?? {}).plan ?? "none"}) — ` +
+        `mirror NOT updated. Set STRIPE_PRICE_HOBBY/SHOP/STUDIO for this mode.`
+      );
+      return new Response("ok", { status: 200 });
+    }
+
+    const customerId = typeof sub.customer === "string" ? sub.customer : (sub.customer?.id ?? null);
+    if (!customerId) {
+      console.error(`[stripe-webhook] ${event.type} ${sub.id}: no customer id — mirror NOT updated`);
+      return new Response("ok", { status: 200 });
+    }
+
+    const supaSub = createClient(
+      Deno.env.get("SUPABASE_URL") ?? "",
+      Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "",
+    );
+
+    // Guard against a STALE subscription overwriting a live one. The row is
+    // keyed on user_id and holds exactly one subscription; if this event is for
+    // a different subscription than the one on file, it is either an older
+    // object being tidied up (a cancel arriving after the maker resubscribed —
+    // which would otherwise write status 'canceled' over an active row and cut
+    // off a paying maker) or a second subscription that should not exist.
+    //
+    // Rule: a different subscription may only take the row if it is itself
+    // active or trialing. A dead one announcing its death is logged and
+    // dropped.
+    const { data: current } = await supaSub
+      .from("maker_subscriptions")
+      .select("stripe_subscription_id")
+      .eq("user_id", userId)
+      .maybeSingle();
+    const incomingIsLive = sub.status === "active" || sub.status === "trialing";
+    if (current?.stripe_subscription_id &&
+        current.stripe_subscription_id !== sub.id &&
+        !incomingIsLive) {
+      console.warn(
+        `[stripe-webhook] ${event.type} ${sub.id} (status=${sub.status}) is not the subscription ` +
+        `on file for user=${userId} (${current.stripe_subscription_id}) — ignoring, ` +
+        `refusing to overwrite the live row with a stale one`
+      );
+      return new Response("ok", { status: 200 });
+    }
+
+    // Status is stored VERBATIM. Translating Stripe's vocabulary into our own
+    // would defeat the point of mirroring it, and every consumer already reads
+    // it through has_active_maker_sub(), which is the single place that decides
+    // what a status MEANS. See mirrorSubscription for why there is no fallback
+    // when the CHECK refuses a value.
+    // `deleted` always arrives as status 'canceled'; the coalesce is belt and
+    // braces so the column can never end up NOT NULL-violating.
+    const mirrorErr = await mirrorSubscription(supaSub, {
+      user_id: userId,
+      stripe_customer_id: customerId,
+      stripe_subscription_id: sub.id,
+      plan,
+      status: (sub.status as string | undefined) ??
+        (event.type === "customer.subscription.deleted" ? "canceled" : "incomplete"),
+      current_period_end: periodEndISO(sub),
+      cancel_at_period_end: !!sub.cancel_at_period_end,
+      monthly_credits: PLAN_CREDITS[plan] ?? 0,
+    });
+    if (mirrorErr) {
+      // 5xx so Stripe retries. A mirror that missed a cancellation lets a
+      // non-paying maker bid until current_period_end lapses; a mirror that
+      // missed a renewal locks a paying one out. Both are worth a retry.
+      console.error(`[stripe-webhook] MIRROR FAILED ${event.type} ${sub.id} user=${userId}: ${mirrorErr}`);
+      return new Response("DB error", { status: 500 });
+    }
+    console.log(
+      `[stripe-webhook] ${event.type} ${sub.id} user=${userId} plan=${plan} ` +
+      `status=${sub.status} period_end=${periodEndISO(sub)} cancel_at_period_end=${!!sub.cancel_at_period_end}`
+    );
     return new Response("ok", { status: 200 });
   }
 
@@ -208,6 +704,13 @@ Deno.serve(async (req: Request) => {
 
   // `completed` is not `paid` — async payment methods fire this event while
   // the funds are still pending. Only "paid" hands the job over.
+  //
+  // Note for whoever adds a free trial to a plan: a trialing subscription
+  // completes checkout with payment_status "no_payment_required" and stops
+  // here, so the mirror row would not be written from the session. It
+  // self-heals on the first customer.subscription.updated, which carries the
+  // same metadata — but the row will not exist for the few seconds in between,
+  // and the bid gate reads it. No plan has a trial today.
   if (session.payment_status !== "paid") {
     console.log(`[stripe-webhook] session ${session.id} completed but unpaid (${session.payment_status})`);
     return new Response("ok", { status: 200 });
@@ -261,6 +764,7 @@ Deno.serve(async (req: Request) => {
   const metadata = (session.metadata ?? {}) as {
     jobId?: string; bidId?: string;
     kind?: string; userId?: string; quantity?: string;
+    plan?: string;
   };
 
   const supa = createClient(
@@ -301,6 +805,99 @@ Deno.serve(async (req: Request) => {
     }
     console.log(`[stripe-webhook] granted ${quantity} credit(s) to ${metadata.userId} ` +
                 `session=${session.id} balance=${balance}`);
+    return new Response("ok", { status: 200 });
+  }
+
+  // ── Maker subscription started ─────────────────────────────────────────────
+  // Third product on this endpoint, and like the credits branch it is handled
+  // and returned here, before any of the commission logic below reads jobId.
+  //
+  // THIS BRANCH GRANTS NO CREDITS, ON PURPOSE. The initial subscription invoice
+  // fires `invoice.paid` moments after this event, and that branch grants the
+  // first month exactly as it grants every later one. Granting here as well
+  // would be a second path to the same money with a different idempotency key
+  // (session id vs invoice id) — two keys means the database cannot tell the
+  // two grants apart and the first month is handed out twice. One grant path.
+  // What this branch owns is the MIRROR row: the customer id (which only the
+  // session carries at this point) and the initial billing state.
+  if (metadata.kind === "subscription") {
+    // deno-lint-ignore no-explicit-any
+    const anySess = session as any;
+    const customerId = typeof anySess.customer === "string"
+      ? anySess.customer : (anySess.customer?.id ?? null);
+    const subscriptionId = typeof anySess.subscription === "string"
+      ? anySess.subscription : (anySess.subscription?.id ?? null);
+
+    if (!metadata.userId || !customerId || !subscriptionId) {
+      // Same shape as the credit branch's bad-metadata 400: a paid subscription
+      // we cannot attribute is a support case, not something a retry fixes.
+      // Loud, because the maker is now being billed monthly and nothing in our
+      // database knows it.
+      console.error(
+        `[stripe-webhook] subscription session ${session.id} missing attribution — ` +
+        `user=${metadata.userId ?? "none"} customer=${customerId ?? "none"} ` +
+        `subscription=${subscriptionId ?? "none"}. MAKER IS BEING BILLED WITH NO MIRROR ROW.`
+      );
+      return new Response("Missing metadata", { status: 400 });
+    }
+
+    // Read the subscription for status/period/price. The session knows the id
+    // and nothing else about the billing state, and current_period_end is the
+    // self-expiring lease has_active_maker_sub() leans on (migration 029 §2) —
+    // a row written without it would either deny a paying maker or, if written
+    // as NULL, never expire.
+    // deno-lint-ignore no-explicit-any
+    let sub: any;
+    try {
+      sub = await stripe.subscriptions.retrieve(subscriptionId);
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : String(err);
+      console.error(`[stripe-webhook] could not retrieve ${subscriptionId} for session ${session.id}: ${msg}`);
+      return new Response("Stripe error", { status: 500 }); // retry
+    }
+
+    // Price first, then the plan the client asked for at checkout. Both should
+    // agree at this instant; the price wins because it is what is being
+    // charged, and only the price stays correct after a portal plan switch.
+    const plan = planFromPriceId(subPriceId(sub))
+      ?? (Object.prototype.hasOwnProperty.call(PLAN_CREDITS, metadata.plan ?? "")
+        ? (metadata.plan as string) : null);
+    if (!plan) {
+      console.error(
+        `[stripe-webhook] subscription session ${session.id}: cannot resolve a plan ` +
+        `(price=${subPriceId(sub)}, metadata.plan=${metadata.plan ?? "none"}). ` +
+        `Set STRIPE_PRICE_HOBBY/SHOP/STUDIO for this mode. Retrying.`
+      );
+      return new Response("Plan unresolved", { status: 500 });
+    }
+
+    const mirrorErr = await mirrorSubscription(supa, {
+      user_id: metadata.userId,
+      stripe_customer_id: customerId,
+      stripe_subscription_id: subscriptionId,
+      plan,
+      status: (sub.status as string | undefined) ?? "incomplete",
+      current_period_end: periodEndISO(sub),
+      cancel_at_period_end: !!sub.cancel_at_period_end,
+      monthly_credits: PLAN_CREDITS[plan] ?? 0,
+    });
+    if (mirrorErr) {
+      // 5xx: the maker has paid and cannot bid until this row exists.
+      console.error(
+        `[stripe-webhook] MIRROR FAILED for paid subscription session=${session.id} ` +
+        `user=${metadata.userId} sub=${subscriptionId}: ${mirrorErr}`
+      );
+      return new Response("DB error", { status: 500 });
+    }
+
+    // The upsert replaces the whole row, which is how a grandfathered
+    // plan = 'legacy' maker upgrading is handled: their sentinel customer id
+    // and zero allowance are overwritten by the real ones.
+    console.log(
+      `[stripe-webhook] subscription started user=${metadata.userId} plan=${plan} ` +
+      `sub=${subscriptionId} customer=${customerId} status=${sub.status} ` +
+      `session=${session.id} — allowance will be granted by invoice.paid`
+    );
     return new Response("ok", { status: 200 });
   }
 

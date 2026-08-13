@@ -154,6 +154,10 @@ const SHIPPING_PRICING = {
   "rest":          { base: 45, per_g: 0.020 },
 };
 
+// Buyer-side platform fee — mirrors pricing.js/dashboard.js's PLATFORM_FEE_RATE
+// and the charge in create-checkout-session. Keep all copies in sync.
+const PLATFORM_FEE_RATE = 0.08;
+
 function solidVolumeCm3(sizeCm) {
   return 0.08 * Math.pow(sizeCm, 3);
 }
@@ -176,7 +180,7 @@ function computeQuote({ sizeIn, qty, materialKey, cleanup, region }) {
   const discountAmt = preDiscount * discountRate;
   const afterDiscount = preDiscount - discountAmt;
 
-  const platformFee = afterDiscount * 0.12;
+  const platformFee = afterDiscount * PLATFORM_FEE_RATE;
   const ship = SHIPPING_PRICING[region] || SHIPPING_PRICING["north-america"];
   const shippingCost = ship.base + totalWeightG * ship.per_g;
   const total = afterDiscount + platformFee + shippingCost;

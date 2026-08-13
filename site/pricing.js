@@ -77,7 +77,7 @@ const SHIPPING = {
   "rest":          { label: "Rest of world", base: 45, per_g: 0.020 },
 };
 
-const PLATFORM_FEE_RATE = 0.12;
+const PLATFORM_FEE_RATE = 0.08;
 
 function qtyDiscount(qty) {
   if (qty >= 11) return 0.20;

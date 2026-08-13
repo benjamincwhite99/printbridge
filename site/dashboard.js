@@ -1,5 +1,6 @@
 // PrintBridge dashboard — My Commissions (buyer) + My Bids (maker)
 // safeText, safeUrl, STATUS_LABEL, STATUS_CLASS, showToast defined in app.js
+// isActiveMakerSub defined in db.js
 
 function fmtDate(iso) {
   const d = new Date(iso);
@@ -17,7 +18,7 @@ function fmtPrice(min, max) {
 // Third copy of this number (site/pricing.js:80 quotes it, and
 // create-checkout-session charges it) — grep PLATFORM_FEE_RATE before changing
 // it, because the one in the edge function is the only one that moves money.
-const PLATFORM_FEE_RATE = 0.12;
+const PLATFORM_FEE_RATE = 0.08;
 
 // ── Accept bid modal ──────────────────────────────────────────────────────────
 
@@ -563,6 +564,101 @@ function buildVideoJobCard(job) {
   return card;
 }
 
+// ── Maker subscription status (Phase 5) ───────────────────────────────────────
+// isActiveMakerSub is defined in db.js and shared with makers.js — see the
+// comment there for why this is a display predicate only. Nothing here
+// decides whether a bid is actually accepted; the `bids_require_subscription`
+// trigger (migration 20260812010000) does that server-side and does not read
+// this status line.
+
+function fmtSubDate(iso) {
+  if (!iso) return null;
+  return new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+}
+
+// Same three states as makers.js's status bar: legacy (grandfathered, no
+// Stripe customer, so no Manage billing button — create-billing-portal 404s
+// that account on purpose), an active paid plan, or no subscription at all
+// (a maker who has bid but never subscribed, or a browsing account that has
+// not placed a bid yet — "View plans" routes to makers.html#plans, the same
+// anchor the database trigger's own error hint points at).
+async function renderMakerSubStatus(user) {
+  const bar = document.getElementById("dash-sub-status");
+  const line = document.getElementById("dash-sub-line");
+  const creditsLine = document.getElementById("dash-sub-credits");
+  const manageBtn = document.getElementById("dash-manage-billing-btn");
+  const plansLink = document.getElementById("dash-view-plans-link");
+  if (!bar) return;
+
+  if (!user) { bar.hidden = true; return; }
+
+  const sub = await window.db.getMakerSubscription(user.id);
+
+  if (!sub) {
+    if (line) line.textContent = "No maker plan yet.";
+    if (creditsLine) creditsLine.textContent = "";
+    if (manageBtn) manageBtn.hidden = true;
+    if (plansLink) plansLink.hidden = false;
+    bar.hidden = false;
+    return;
+  }
+
+  const label = { hobby: "Hobby", shop: "Shop", studio: "Studio" }[sub.plan] || sub.plan;
+
+  if (sub.plan === "legacy") {
+    if (line) line.textContent = "Legacy plan — bidding is free for your account, no subscription required.";
+    if (manageBtn) manageBtn.hidden = true;
+    if (plansLink) plansLink.hidden = true;
+  } else if (isActiveMakerSub(sub)) {
+    const date = fmtSubDate(sub.current_period_end);
+    if (line) {
+      line.textContent = sub.cancel_at_period_end && date
+        ? `${label} plan — ends ${date}`
+        : date
+          ? `${label} plan — renews ${date}`
+          : `${label} plan — active`;
+    }
+    if (manageBtn) manageBtn.hidden = false;
+    if (plansLink) plansLink.hidden = true;
+  } else {
+    if (line) line.textContent = `${label} plan — not active (${sub.status})`;
+    if (manageBtn) manageBtn.hidden = false;
+    if (plansLink) plansLink.hidden = true;
+  }
+
+  const balance = await window.db.getCreditBalance(user.id);
+  if (creditsLine) {
+    creditsLine.textContent = `${balance} model credit${balance === 1 ? "" : "s"} remaining`;
+  }
+
+  bar.hidden = false;
+}
+
+async function openMakerBillingPortal(btn) {
+  const label = btn.textContent;
+  btn.disabled = true;
+  btn.textContent = "Opening…";
+  try {
+    const session = await window.db._client.auth.getSession();
+    const token = session.data?.session?.access_token;
+    if (!token) throw new Error("Not signed in — please reload and try again.");
+    const cfg = window.FC_CONFIG || window.PB_CONFIG || {};
+    if (!cfg.supabaseUrl) throw new Error("Payments are not configured.");
+    const res = await fetch(`${cfg.supabaseUrl}/functions/v1/create-billing-portal`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+    });
+    const data = await res.json().catch(() => ({}));
+    if (res.status === 404) throw new Error("No billing account yet — subscribe to a plan first.");
+    if (!res.ok || !data.url) throw new Error(data.error || `Could not open billing (${res.status})`);
+    window.location.href = data.url;
+  } catch (err) {
+    btn.disabled = false;
+    btn.textContent = label;
+    showToast(err.message || "Could not open billing.");
+  }
+}
+
 // ── Tab switching ─────────────────────────────────────────────────────────────
 
 function switchTab(tab) {
@@ -597,6 +693,11 @@ document.addEventListener("DOMContentLoaded", async () => {
   const LOADING_IDS = ["commissions-loading", "bids-loading", "video-jobs-loading"];
   const SIGNED_OUT_COPY = "Sign in to see this.";
 
+  const manageBillingBtn = document.getElementById("dash-manage-billing-btn");
+  if (manageBillingBtn) {
+    manageBillingBtn.addEventListener("click", () => openMakerBillingPortal(manageBillingBtn));
+  }
+
   function setSignedOutState() {
     LOADING_IDS.forEach((id) => {
       const el = document.getElementById(id);
@@ -605,6 +706,8 @@ document.addEventListener("DOMContentLoaded", async () => {
       el.textContent = SIGNED_OUT_COPY;
       el.hidden = false;
     });
+    const subBar = document.getElementById("dash-sub-status");
+    if (subBar) subBar.hidden = true;
   }
 
   function clearSignedOutState() {
@@ -643,6 +746,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         return;
       }
       clearSignedOutState();
+      renderMakerSubStatus(user);
 
       // load() can run more than once for a single sign-in — Supabase emits both
       // INITIAL_SESSION and SIGNED_IN. Every grid below appends, so without this

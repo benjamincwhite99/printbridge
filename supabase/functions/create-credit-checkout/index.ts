@@ -132,7 +132,17 @@ Deno.serve(async (req: Request) => {
     return json(200, { url: session.url });
   } catch (err: unknown) {
     const msg = err instanceof Error ? err.message : String(err);
+    // Stripe's own exception text goes to the log, never to the buyer — the
+    // same rule create-checkout-session's catch block was rewritten to follow,
+    // and for the same reason. That text carries request ids, account-level
+    // constraint wording, and on an auth failure the partially-redacted key
+    // ("Invalid API Key provided: sk_test_51****"), which discloses the key's
+    // mode and last four to anyone who can provoke an error here. Provoking one
+    // is cheap: an unset or rotated STRIPE_SECRET_KEY does it on every call.
+    //
+    // This file was the last of the three checkout functions still echoing the
+    // raw message back.
     console.error("[create-credit-checkout] stripe failed:", msg);
-    return json(500, { error: msg });
+    return json(500, { error: "Could not start checkout" });
   }
 });

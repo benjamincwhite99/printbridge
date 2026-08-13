@@ -20,13 +20,22 @@ const SUCCESS_URL = "https://www.fotoscraft.com/dashboard.html";
 
 // The buyer-side platform fee, added to the maker's bid as its own line item.
 //
-// Must stay in step with PLATFORM_FEE_RATE in site/pricing.js (0.12), which is
-// what the pricing calculator quotes a buyer before they ever reach checkout.
-// Deliberately not imported: edge functions and the static site share no build
-// step, and a copied number that is documented is safer than a fetch at
-// checkout time. If the marketing rate changes, change it in both places —
-// grep PLATFORM_FEE_RATE.
-const PLATFORM_FEE_RATE = 0.12;
+// Cut from 12% to 8% with the maker subscription (migration 029): makers now
+// pay monthly, so the take rate no longer has to carry the whole business on
+// its own, and a lower buyer-side fee is the thing that makes the marketplace
+// competitive to buy through.
+//
+// Must stay in step with PLATFORM_FEE_RATE in site/pricing.js, site/app.js and
+// site/dashboard.js (all 0.08), which is what the pricing calculator and the
+// accept-bid modal quote a buyer before they ever reach checkout. Deliberately
+// not imported: edge functions and the static site share no build step, and a
+// copied number that is documented is safer than a fetch at checkout time. If
+// the rate changes, change it in all four places — grep PLATFORM_FEE_RATE.
+//
+// THIS COPY IS THE ONE THAT TAKES MONEY. The three in site/ are quotes; if they
+// ever disagree with this line, this line is what the buyer is charged and the
+// quotes are what lied to them.
+const PLATFORM_FEE_RATE = 0.08;
 
 // Where a physical print may be shipped. Stripe requires an explicit list —
 // there is no "anywhere" — so this is the destination side of the four
@@ -248,10 +257,11 @@ Deno.serve(async (req: Request) => {
         // the buyer what pricing.js already quoted them.
         //
         // Computed here from the DB-fetched bid.price, never from the client,
-        // for the same reason the price itself is (see #5 above). The 0.12 is
+        // for the same reason the price itself is (see #5 above). The rate is
         // duplicated from PLATFORM_FEE_RATE in site/pricing.js — that copy is a
         // marketing estimate and this one is the charge; if they ever diverge,
         // this is the one that takes money and the quote is the one that lied.
+        // See the const for why it is 8% and no longer 12%.
         price_data: {
           currency: "usd",
           product_data: {

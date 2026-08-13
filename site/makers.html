@@ -142,7 +142,48 @@
         </div>
       </section>
 
-      <!-- ══ SHEET 3 — PROOF BAND (negative) ════════════════════════════════ -->
+      <!-- ══ SHEET 3 — MAKER PLANS ═══════════════════════════════════════════ -->
+      <section class="fs-sheet" id="plans">
+        <div class="fs-inner fs-band">
+          <div class="onboard-header reveal">
+            <h2>Choose a maker plan.</h2>
+            <p class="lead">Placing a bid requires an active plan. Browsing the marketplace and viewing jobs stays free either way.</p>
+          </div>
+
+          <div class="credit-bar" id="mk-sub-status" hidden>
+            <div>
+              <p class="small-note" id="mk-sub-line"></p>
+              <p class="small-note" id="mk-sub-credits"></p>
+            </div>
+            <button type="button" class="button button-ghost" id="mk-manage-billing-btn">Manage billing</button>
+          </div>
+
+          <div class="price-grid">
+            <article class="price-card" data-plan="hobby">
+              <p class="signal-label">Hobby</p>
+              <h2>$19/mo</h2>
+              <p>10 model generations included every month, plus the right to bid on any open commission.</p>
+              <button type="button" class="button button-primary mk-plan-btn" data-plan="hobby">Subscribe</button>
+            </article>
+            <article class="price-card featured" data-plan="shop">
+              <p class="signal-label">Shop</p>
+              <h2>$49/mo</h2>
+              <p>28 model generations included every month — for a working print shop taking on regular commissions.</p>
+              <button type="button" class="button button-primary mk-plan-btn" data-plan="shop">Subscribe</button>
+            </article>
+            <article class="price-card" data-plan="studio">
+              <p class="signal-label">Studio</p>
+              <h2>$149/mo</h2>
+              <p>85 model generations included every month — for a studio running several jobs at once.</p>
+              <button type="button" class="button button-primary mk-plan-btn" data-plan="studio">Subscribe</button>
+            </article>
+          </div>
+
+          <p class="mk-hint">Beyond the included allowance, buy more from the credit packs on the Create page — allowance and purchased credits share one balance. Registered before this change? Your account is grandfathered onto a free legacy plan; bidding stays free.</p>
+        </div>
+      </section>
+
+      <!-- ══ SHEET 4 — PROOF BAND (negative) ════════════════════════════════ -->
       <section class="fs-sheet fs-negative">
         <div class="fs-inner">
           <div class="proof-band">
@@ -171,10 +212,10 @@
 
     <script src="config.js"></script>
     <script src="vendor/supabase/supabase.js?v=2.112.2"></script>
-    <script src="db.js?v=10"></script>
+    <script src="db.js?v=11"></script>
     <script src="auth.js?v=5"></script>
-    <script src="app.js?v=31"></script>
-    <script src="makers.js?v=4"></script>
+    <script src="app.js?v=32"></script>
+    <script src="makers.js?v=5"></script>
     <script src="figure-sheet.js?v=1" defer></script>
   <script type="application/ld+json">
   {

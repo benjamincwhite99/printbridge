@@ -38,7 +38,7 @@
           <div class="legal-doc">
             <span class="fs-figno">Legal &middot; terms</span>
             <h1>Terms of Service</h1>
-            <p class="fs-lead">Last updated July 27, 2026.</p>
+            <p class="fs-lead">Last updated August 12, 2026.</p>
 
             <div class="legal-body">
               <p>These terms govern your use of FotosCraft, a marketplace that connects buyers with independent makers to produce custom 3D-printed objects. By using fotoscraft.com, you agree to them.</p>
@@ -61,9 +61,19 @@
               <h2>For makers</h2>
               <ul>
                 <li>A bid is an offer to produce the buyer's commission at the price, materials, and lead time you specify. Once a buyer accepts and pays, you're committed to delivering what you quoted.</li>
-                <li>A platform commission is deducted from each completed job, shown in your dashboard. There are no listing fees or charges for bids that aren't accepted.</li>
+                <li>Placing a bid requires an active maker plan; browsing and viewing jobs stays free. Makers who registered before this requirement took effect are grandfathered and can keep bidding at no cost. See "Maker plans" below.</li>
+                <li>The platform commission is added to the buyer's total at checkout — it isn't deducted from your bid. You receive the full price you quoted, shown in your dashboard. There are no charges for bids that aren't accepted.</li>
                 <li>You're responsible for the safety, quality, and legality of what you produce and ship, including compliance with any regulations that apply to the materials or objects you're printing.</li>
                 <li>Your maker profile (specialty, materials, region, rate) is public, and bids you place are shown under your real profile name — impersonation or misrepresenting your capabilities isn't allowed.</li>
+              </ul>
+
+              <h2>Maker plans</h2>
+              <ul>
+                <li>Placing a bid requires an active plan: Hobby ($19/mo, 10 model generations), Shop ($49/mo, 28 model generations), or Studio ($149/mo, 85 model generations). Plans bill monthly in advance through Stripe.</li>
+                <li>Once you use your monthly allowance, more model credits are available at the pack prices shown on the Pricing page. Unused allowance from a monthly renewal doesn't expire and isn't taken back if you cancel — it stays in your credit balance alongside any credits you've bought separately, and you can keep spending it.</li>
+                <li>If a reconstruction fails or the resulting model doesn't clear our quality check, the credit it used is refunded to your balance automatically, up to a daily limit designed to prevent abuse of the refund itself.</li>
+                <li>Cancel, switch plans, or update your card anytime through the Stripe billing portal. Cancellation takes effect at the end of your current paid billing period — there are no partial-month refunds.</li>
+                <li>We may change plan prices or included allowances going forward; we'll give notice before a change takes effect.</li>
               </ul>
 
               <h2>Your content</h2>
@@ -110,9 +120,9 @@
 
     <script src="config.js"></script>
     <script src="vendor/supabase/supabase.js?v=2.112.2"></script>
-    <script src="db.js?v=10"></script>
+    <script src="db.js?v=11"></script>
     <script src="auth.js?v=5"></script>
-    <script src="app.js?v=31"></script>
+    <script src="app.js?v=32"></script>
     <script src="figure-sheet.js?v=1" defer></script>
   </body>
 </html>

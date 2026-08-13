@@ -64,6 +64,14 @@
           <div class="dash-tab-intro">
             <p>Bids you've placed on marketplace jobs. You'll be notified when a buyer accepts your bid.</p>
           </div>
+          <div class="credit-bar" id="dash-sub-status" hidden>
+            <div>
+              <p class="small-note" id="dash-sub-line"></p>
+              <p class="small-note" id="dash-sub-credits"></p>
+            </div>
+            <button type="button" class="button button-ghost" id="dash-manage-billing-btn" hidden>Manage billing</button>
+            <a class="button button-ghost" id="dash-view-plans-link" href="makers.html#plans" hidden>View plans</a>
+          </div>
           <p class="dash-loading" id="bids-loading">Loading your bids…</p>
           <p class="dash-empty" id="bids-empty" hidden>
             You haven't placed any bids yet.
@@ -104,10 +112,10 @@
 
     <script src="config.js"></script>
     <script src="vendor/supabase/supabase.js?v=2.112.2"></script>
-    <script src="db.js?v=10"></script>
+    <script src="db.js?v=11"></script>
     <script src="auth.js?v=5"></script>
-    <script src="app.js?v=31"></script>
-    <script src="dashboard.js?v=8"></script>
+    <script src="app.js?v=32"></script>
+    <script src="dashboard.js?v=9"></script>
     <script src="figure-sheet.js?v=1" defer></script>
   </body>
 </html>
