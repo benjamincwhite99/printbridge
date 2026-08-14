@@ -781,6 +781,167 @@ else
   ok "anon INSERT and unfiltered DELETE on job_shipments both refused (delete http $ship_del)"
 fi
 
+# ── #37–#42 (maker subscriptions, migrations 029/030/031) ────────────────────
+# The subscription surface was verified by hand at deploy time and by hand only,
+# which means nothing re-checks it. These pin that verification.
+#
+# THE TRAP THESE CHECKS ARE WRITTEN AROUND. Probing an RPC with the wrong
+# parameter NAMES returns PGRST202 "no function matches" — PostgREST resolves
+# overloads by argument name, so a typo'd probe never reaches the function and
+# never touches its privileges. That response contains no row and no data, so a
+# naive `grep -qv leaked` check calls it a pass. It is not one: it proves only
+# that the probe was malformed. The revoke could have been dropped entirely and
+# the check would stay green.
+#
+# So every RPC probe below uses the EXACT deployed signature, and treats PGRST202
+# as a FAILURE OF THE CHECK rather than a pass. If a migration ever renames a
+# parameter, these go red and say why, instead of going quietly green.
+echo
+echo "#37 anon must not read platform_flags (whether the paywall is OFF is the secret)"
+flags_anon=$(curl -s "$URL/rest/v1/platform_flags?select=*" \
+  -H "apikey: $KEY" -H "Authorization: Bearer $KEY")
+if echo "$flags_anon" | grep -q 'bid_requires_subscription'; then
+  bad "ANON CAN READ platform_flags — the paywall's armed/disarmed state is public: $(echo "$flags_anon" | head -c 160)"
+elif [ "$flags_anon" = "[]" ]; then
+  # Not a pass. Migration 030 §"revoke all on platform_flags from anon" means the
+  # correct answer is a privilege error. An empty array means the SELECT grant is
+  # held again and only the absence of an RLS policy is hiding the row — the
+  # exact 016 shape, one accidental permissive policy away from leaking.
+  bad "platform_flags RETURNED [] RATHER THAN A PRIVILEGE ERROR — the anon SELECT grant has been restored; migration 030 revoked it. One permissive policy away from leaking the paywall state"
+elif echo "$flags_anon" | grep -q 'permission denied\|42501'; then
+  ok "anon is refused platform_flags outright (42501)"
+else
+  bad "unexpected response reading platform_flags as anon: $(echo "$flags_anon" | head -c 160)"
+fi
+
+echo
+echo "#38 anon must not call has_active_maker_sub (it is a paying-maker oracle)"
+# Correct signature: has_active_maker_sub(p_user_id uuid). See the PGRST202 note
+# above — the all-zeros uuid is used so that even an unexpected EXECUTION reads
+# nobody's real billing state.
+sub_rpc=$(curl -s -X POST "$URL/rest/v1/rpc/has_active_maker_sub" \
+  -H "apikey: $KEY" -H "Authorization: Bearer $KEY" -H "Content-Type: application/json" \
+  -d '{"p_user_id":"00000000-0000-0000-0000-000000000000"}')
+if echo "$sub_rpc" | grep -q 'PGRST202'; then
+  bad "THIS CHECK PROVED NOTHING — has_active_maker_sub(p_user_id) did not resolve (PGRST202). The signature changed; fix the probe before trusting this line"
+elif [ "$sub_rpc" = "true" ] || [ "$sub_rpc" = "false" ]; then
+  bad "ANON EXECUTED has_active_maker_sub — anyone can ask whether any user id is a paying maker with current billing. Migration 029 grants it to service_role ONLY; if a bid trigger needed it, the fix was to make the trigger SECURITY DEFINER, not to grant"
+elif echo "$sub_rpc" | grep -q 'permission denied\|42501'; then
+  ok "anon is refused has_active_maker_sub (42501, correct signature)"
+else
+  bad "unexpected response from has_active_maker_sub as anon: $(echo "$sub_rpc" | head -c 160)"
+fi
+
+echo
+echo "#39 anon must not call grant_subscription_credits (it mints GPU time)"
+# Correct signature: (p_user_id uuid, p_quantity int, p_stripe_invoice_id text).
+# The all-zeros uuid matters here for a second reason: if the revoke has been
+# dropped, the ledger insert hits its foreign key to auth.users and mints nothing,
+# so this probe cannot create the credits it exists to prove nobody can create.
+# Per migration 029 §6, ANY response that looks like execution — including a
+# foreign-key or constraint error — means the revoke did not take.
+grant_rpc=$(curl -s -X POST "$URL/rest/v1/rpc/grant_subscription_credits" \
+  -H "apikey: $KEY" -H "Authorization: Bearer $KEY" -H "Content-Type: application/json" \
+  -d '{"p_user_id":"00000000-0000-0000-0000-000000000000","p_quantity":99,"p_stripe_invoice_id":"in_verify_probe"}')
+if echo "$grant_rpc" | grep -q 'PGRST202'; then
+  bad "THIS CHECK PROVED NOTHING — grant_subscription_credits(p_user_id,p_quantity,p_stripe_invoice_id) did not resolve (PGRST202). The signature changed; fix the probe before trusting this line"
+elif echo "$grant_rpc" | grep -q '23503\|foreign key\|invalid credit quantity\|violates'; then
+  bad "ANON EXECUTED grant_subscription_credits — it reached the function body (constraint error, not a privilege error). Any visitor can mint generation credits, i.e. real Modal GPU time: $(echo "$grant_rpc" | head -c 160)"
+elif echo "$grant_rpc" | grep -q 'permission denied\|42501'; then
+  ok "anon is refused grant_subscription_credits (42501, correct signature)"
+else
+  bad "unexpected response from grant_subscription_credits as anon: $(echo "$grant_rpc" | head -c 160)"
+fi
+
+echo
+echo "#40 anon must hold no write privilege on maker_subscriptions"
+# The self-service "make me a paying maker" endpoint, if it existed. Migration 029
+# revokes INSERT/UPDATE/DELETE outright rather than relying on the absence of a
+# policy, so this asserts the privilege is gone, not merely unused. The row shape
+# is a valid one (every NOT NULL column present, statuses inside the CHECK) so a
+# refusal here is a privilege refusal and not the schema saving us by accident.
+ms_ins=$(curl -s -X POST "$URL/rest/v1/maker_subscriptions" \
+  -H "apikey: $KEY" -H "Authorization: Bearer $KEY" -H "Content-Type: application/json" \
+  -d '{"user_id":"00000000-0000-0000-0000-000000000000","stripe_customer_id":"cus_probe","plan":"studio","status":"active","monthly_credits":85}')
+ms_upd=$(curl -s -o /dev/null -w '%{http_code}' -X PATCH "$URL/rest/v1/maker_subscriptions" \
+  -H "apikey: $KEY" -H "Authorization: Bearer $KEY" -H "Content-Type: application/json" \
+  -d '{"status":"active"}')
+ms_read=$(curl -s "$URL/rest/v1/maker_subscriptions?select=stripe_customer_id,status&limit=5" \
+  -H "apikey: $KEY" -H "Authorization: Bearer $KEY")
+if echo "$ms_ins" | grep -q '"user_id"'; then
+  bad "ANON INSERTED INTO maker_subscriptions — anyone can grant themselves an active subscription and bid for free: $(echo "$ms_ins" | head -c 160)"
+elif [ "$ms_upd" = "200" ] || [ "$ms_upd" = "204" ]; then
+  bad "ANON UNFILTERED PATCH ON maker_subscriptions RETURNED $ms_upd — every maker's billing state can be rewritten"
+elif echo "$ms_read" | grep -q 'cus_'; then
+  bad "ANON CAN READ maker_subscriptions — Stripe customer ids and billing status are public: $(echo "$ms_read" | head -c 160)"
+else
+  ok "anon INSERT/PATCH on maker_subscriptions refused (patch http $ms_upd), and reads return no rows"
+fi
+
+echo
+echo "#41 the subscription edge functions must be reachable and refuse anon"
+# Both must 401. A 404 is the failure worth naming separately: it means the
+# function was never deployed, and the site's "Subscribe"/"Manage billing"
+# buttons are dead — which looks to a maker exactly like a broken site.
+sub_fn=$(curl -s -o /dev/null -w '%{http_code}' -X POST "$URL/functions/v1/create-subscription-checkout" \
+  -H "Content-Type: application/json" -d '{"plan":"hobby"}')
+por_fn=$(curl -s -o /dev/null -w '%{http_code}' -X POST "$URL/functions/v1/create-billing-portal" \
+  -H "Content-Type: application/json" -d '{}')
+if [ "$sub_fn" = "404" ] || [ "$por_fn" = "404" ]; then
+  bad "A SUBSCRIPTION FUNCTION IS NOT DEPLOYED (create-subscription-checkout $sub_fn, create-billing-portal $por_fn) — the Subscribe / Manage billing buttons are dead"
+elif [ "$sub_fn" = "200" ] || [ "$por_fn" = "200" ]; then
+  bad "A SUBSCRIPTION FUNCTION ACCEPTED AN UNAUTHENTICATED CALL (create-subscription-checkout $sub_fn, create-billing-portal $por_fn) — checkout and billing-portal sessions can be opened without an account"
+elif [ "$sub_fn" = "401" ] && [ "$por_fn" = "401" ]; then
+  ok "create-subscription-checkout and create-billing-portal both 401 unauthenticated"
+else
+  bad "unexpected response from the subscription functions (checkout $sub_fn, portal $por_fn) — expected 401 from both"
+fi
+
+echo
+echo "#42 the bid gate must not answer questions about someone else's subscription"
+# Migration 032. BEFORE ROW INSERT triggers run BEFORE the RLS INSERT policy's
+# WITH CHECK — migration 030's comment claimed the opposite, and the probe below
+# is what disproved it: with the published anon key it reached the trigger and
+# came back P0001 rather than an RLS refusal.
+#
+# That made the gate an oracle. Point it at any user id and, once the flag is
+# armed, the reply distinguishes "no maker profile" from "has a profile, not
+# subscribed" from "has a profile and is paying" — the exact question migration
+# 029 refuses to answer by granting has_active_maker_sub to service_role only.
+#
+# The bidder_id below is a real maker profile id (maker_profiles is public by
+# design), because that is the only id that gets PAST the profile trigger and
+# reaches the subscription gate. A made-up uuid stops one trigger earlier and
+# proves nothing about this fix.
+#
+# HONEST LIMIT, so nobody reads more into a green line than it carries: while
+# bid_requires_subscription is false the gate returns early and this passes
+# trivially. It becomes load-bearing the moment the flag is armed — which is
+# exactly when nobody thinks to re-test — so it is pinned now rather than
+# written later. The assertion is correct in both states.
+probe_maker=$(curl -s "$URL/rest/v1/maker_profiles?select=id&limit=1" \
+  -H "apikey: $KEY" -H "Authorization: Bearer $KEY" \
+  | python3 -c 'import sys,json;d=json.load(sys.stdin);print(d[0]["id"] if d else "")' 2>/dev/null)
+probe_job=$(curl -s "$URL/rest/v1/public_jobs?select=id&limit=1" \
+  -H "apikey: $KEY" -H "Authorization: Bearer $KEY" \
+  | python3 -c 'import sys,json;d=json.load(sys.stdin);print(d[0]["id"] if d else "")' 2>/dev/null)
+if [ -z "$probe_maker" ] || [ -z "$probe_job" ]; then
+  printf '  \033[33mSKIP\033[0m  need one public maker profile and one public job to probe against\n'
+else
+  # Refused either way — RLS denies an anon insert naming a bidder_id it did not
+  # authenticate as. What is under test is WHICH refusal comes back.
+  oracle=$(curl -s -X POST "$URL/rest/v1/bids" \
+    -H "apikey: $KEY" -H "Authorization: Bearer $KEY" -H "Content-Type: application/json" \
+    -d "{\"job_id\":\"$probe_job\",\"bidder_id\":\"$probe_maker\",\"price\":25,\"days_estimate\":3}")
+  if echo "$oracle" | grep -q 'maker subscription is required'; then
+    bad "THE BID GATE IS A SUBSCRIPTION ORACLE — an anon POST naming someone else's bidder_id was told their subscription status. Migration 032's own-bid guard is missing or was reverted: $(echo "$oracle" | head -c 160)"
+  elif echo "$oracle" | grep -q '"id"'; then
+    bad "ANON INSERTED A BID FOR ANOTHER USER — the bids INSERT policy is not enforcing auth.uid() = bidder_id: $(echo "$oracle" | head -c 160)"
+  else
+    ok "anon bidding as another user is refused without disclosing their subscription state"
+  fi
+fi
+
 # ── #34 #35 (tenth audit, migration 024) ─────────────────────────────────────
 # The same two questions one role up. `authenticated` is the role every signed-in
 # visitor holds, and migration 024 revokes everything but SELECT from it — so a

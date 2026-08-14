@@ -9,9 +9,15 @@
 //
 // Deliberately a near-copy of create-credit-checkout: same auth, same rate
 // limiter, same membership test before indexing a plan map, same hardcoded
-// redirect URLs. The differences are `mode: "subscription"`, the customer-reuse
-// lookup, and the metadata being written TWICE (see the session call). Anything
-// else that differs between the two files is a bug in one of them.
+// redirect URLs. The differences are `mode: "subscription"`, the three-step
+// customer resolution and duplicate guard before the session call, and the
+// metadata being written TWICE (see the session call). Anything else that
+// differs between the two files is a bug in one of them.
+//
+// The duplicate guard deliberately borrows create-checkout-session's shape
+// rather than create-credit-checkout's: a credit pack is a one-off charge where
+// buying twice is a thing a customer may legitimately want, whereas a second
+// subscription is never intended and bills every month until someone notices.
 //
 // The plan a client sends is a NAME, never a price id and never an amount —
 // same rule as create-checkout-session, where the bid price is read from the
@@ -88,6 +94,14 @@ type PlanName = keyof typeof PLANS;
 // retrying until then; canceled is the ordinary resubscribe path, which reuses
 // the row (migration 029 §1).
 const LIVE_SUB_STATUSES = new Set(["active", "trialing", "past_due"]);
+
+// The customer search below interpolates a value into a Stripe search query, so
+// the value is proved to be UUID-shaped first. user.id comes from a verified
+// token and is always a uuid, so this never fires today — it is here so that a
+// later edit which feeds this pattern a string from somewhere else cannot turn
+// it into query syntax. Cheap, and the alternative is a search grammar
+// injection sitting one refactor away from a `'` in the wrong place.
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 function json(status: number, body: unknown) {
   return new Response(JSON.stringify(body), {
@@ -209,43 +223,259 @@ Deno.serve(async (req: Request) => {
   // change it without anyone reading this file, whereas `plan = 'legacy'` is
   // CHECK-constrained and means what it says.
   //
-  // Result for a legacy maker upgrading: no `customer` on the session, Checkout
-  // creates a real one, and the webhook's upsert replaces the sentinel with it.
+  // Result for a legacy maker upgrading: this stays null, so the resolution
+  // below mints them a REAL Stripe customer — the sentinel never reaches Stripe
+  // — and the webhook's whole-row upsert replaces the sentinel with it on
+  // completion. A legacy row also has no Stripe subscription behind it, so the
+  // subscriptions.list check below finds nothing live and lets them through,
+  // which is the upgrade path working exactly as it did before this change.
   const reusableCustomerId = existing && existing.plan !== "legacy"
     ? (existing.stripe_customer_id as string | null)
     : null;
 
-  // Already paying. See LIVE_SUB_STATUSES above for which statuses count and
-  // why. The period test mirrors has_active_maker_sub (migration 029 §2) for
-  // the same reason it exists there: `status` is only as fresh as the last
-  // webhook we successfully processed, and a missed
-  // customer.subscription.deleted would otherwise lock a maker out of ever
-  // resubscribing. A lapsed period means Stripe has almost certainly ended it
-  // and we missed the event, so let them through.
+  // ── 1. Resolve a customer BEFORE the session, and always pass one ──────────
   //
-  // A grandfathered plan = 'legacy' row carries status 'active' with a NULL
-  // stripe_subscription_id (migration 030), so the first clause is what lets
-  // those makers upgrade to a paid plan rather than being told they already
-  // have a subscription. That is not incidental — it is the reason the test
-  // leads with the subscription id rather than the status.
-  if (existing?.stripe_subscription_id && LIVE_SUB_STATUSES.has(existing.status)) {
-    const lapsed = existing.current_period_end
-      ? new Date(existing.current_period_end as string).getTime() <= Date.now()
-      : false;
-    if (!lapsed) {
+  // THIS IS THE HINGE OF THE DUPLICATE-SUBSCRIPTION BUG, so it gets the long
+  // comment. A first-time subscriber used to get NO `customer` on the session
+  // and let Checkout mint one, and nothing about the attempt was written
+  // anywhere — not to Stripe, not to the mirror. So:
+  //
+  //   click 1 → mirror empty → session A minted, Checkout will mint customer 1
+  //   click 2 → sixty seconds later (the rate limiter's entire cost, and the
+  //             exact length of a "did that go through?" hesitation) the mirror
+  //             is STILL empty, because nothing has been paid → session B,
+  //             customer 2
+  //
+  // Checkout sessions stay payable for 24 hours, so A never went away. Complete
+  // both and the maker has two customers, two subscriptions, two charges every
+  // month and two allowances every month — while maker_subscriptions, keyed on
+  // user_id, can mirror exactly one of them. The other bills the card forever
+  // with nothing in the database pointing at it and no webhook path that could
+  // ever find it, because the only lookup key we index is the subscription id
+  // we never stored (migration 029 §1).
+  //
+  // The old guard could not catch this: it fired on
+  // existing.stripe_subscription_id, a column written EXCLUSIVELY by the
+  // webhook, i.e. only after a checkout has already been PAID. It guarded the
+  // window after the danger had passed.
+  //
+  // Fix: resolve a customer here, always, so that every later question has a
+  // stable subject to be asked about.
+  //
+  // Why the claim is kept in Stripe and not in maker_subscriptions: that table
+  // has no column that can be written before payment. `plan` and `status` are
+  // NOT NULL under CHECK constraints, and the row is keyed on user_id — so
+  // writing a placeholder from here would REPLACE a grandfathered
+  // plan = 'legacy' row and revoke that maker's bidding right on the spot
+  // (has_active_maker_sub, migration 029 §2). Stripe is therefore the store of
+  // record for the claim, which is what the idempotency key below is for.
+  let customerId: string | null = reusableCustomerId;
+  let customerSource = "mirror";
+
+  // (1a) Long-range lookup. A customer we minted on an earlier visit that never
+  // reached the webhook — checkout opened and abandoned — is in no mirror row
+  // at all, and the idempotency key in (1b) only covers 24 hours because Stripe
+  // expires keys after that. Search is what covers day three.
+  //
+  // DELIBERATELY NOT THE PRIMARY MECHANISM: the search index lags writes by up
+  // to a minute, which is precisely the double-click window this whole change
+  // exists to close. Search is the long-range half of the pair and the
+  // idempotent create is the short-range half; neither alone is sufficient.
+  //
+  // It only ever finds customers WE created, since Checkout-minted ones carry
+  // no metadata. That is fine: those are the ones the mirror knows about.
+  //
+  // A search failure is logged and swallowed rather than 500'd — unlike every
+  // other Stripe call here. Search has its own low rate limit, and the worst
+  // case of missing a hit is a SPLIT BILLING HISTORY, not a double charge: the
+  // create below is idempotent, and the authoritative live-subscription check
+  // in step 2 runs against whichever customer we end up with either way.
+  if (!customerId && UUID_RE.test(user.id)) {
+    try {
+      const found = await stripe.customers.search({
+        query: `metadata['userId']:'${user.id}'`,
+        limit: 10,
+      });
+      if (found.data.length > 0) {
+        // Oldest wins, deterministically. If a maker somehow has two customers
+        // (anyone who hit the bug before this fix shipped), the older one is
+        // the one with the billing history and the one the portal should show.
+        const oldest = found.data.reduce((a, b) => (a.created <= b.created ? a : b));
+        customerId = oldest.id;
+        customerSource = "search";
+        if (found.data.length > 1) {
+          console.warn(
+            `[create-subscription-checkout] user=${user.id} has ${found.data.length} Stripe ` +
+            `customers (${found.data.map((c) => c.id).join(",")}) — using the oldest, ${oldest.id}. ` +
+            `Duplicates predate the always-pass-a-customer fix and need merging by hand.`
+          );
+        }
+      }
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : String(err);
+      console.error(`[create-subscription-checkout] customer search failed user=${user.id}: ${msg}`);
+    }
+  }
+
+  // (1b) Mint one, idempotently. The key is derived from the user id and
+  // nothing else, so the two clicks in the story above resolve to the SAME
+  // Stripe customer instead of two: Stripe replays the first response for the
+  // second call rather than creating anything. The parameters must stay
+  // constant per user for that to hold — reusing a key with different
+  // parameters is an error — which is why the only field here is the metadata
+  // that the search above reads back.
+  //
+  // Failure is fatal. Falling through to a session with no customer is the
+  // exact behaviour that caused the bug; a maker clicking again costs them a
+  // second and costs us nothing.
+  if (!customerId) {
+    try {
+      const created = await stripe.customers.create(
+        { metadata: { userId: user.id } },
+        { idempotencyKey: `sub-customer:${user.id}` },
+      );
+      customerId = created.id;
+      customerSource = "created";
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : String(err);
+      console.error(
+        `[create-subscription-checkout] customer create failed user=${user.id} plan=${name}: ${msg}`
+      );
+      return json(500, { error: "Could not start checkout" });
+    }
+  }
+
+  // Unreachable: (1b) either assigns or returns. Present so the session call
+  // below takes a `string` rather than a `string | null`, and so that a future
+  // edit which adds a fourth branch cannot silently reintroduce a
+  // customer-less session.
+  if (!customerId) {
+    console.error(`[create-subscription-checkout] no customer resolved for user=${user.id}`);
+    return json(500, { error: "Could not start checkout" });
+  }
+
+  // ── 2. Already paying? Ask Stripe. Do not guess from the mirror. ───────────
+  //
+  // This replaces the old two-part guess, and both parts were wrong:
+  //
+  //   * it keyed on stripe_subscription_id, which only exists after a payment
+  //     (see step 1), so it could not see a checkout that was merely open;
+  //   * when the status was live but current_period_end was in the past it
+  //     ASSUMED the subscription was dead and waved a new checkout through.
+  //     That field is only as fresh as the last webhook we processed, so one
+  //     missed renewal event was enough to hand the same customer a second
+  //     live subscription — the mirror's staleness turned into a real charge.
+  //
+  // The mirror is a mirror (migration 029's own table comment: "treat a
+  // disagreement as Stripe is right and a webhook was missed"). Now that a
+  // customer is always in hand, the question can go to the source of truth, and
+  // the answer replaces the guess. Same move create-checkout-session makes when
+  // it retrieves the prior session rather than trusting paid_at.
+  //
+  // LIVE_SUB_STATUSES is reused verbatim, not re-expressed: a second, divergent
+  // notion of "live" in this file is how past_due ends up allowed in one place
+  // and refused in the other. See that const for why each status is in or out.
+  //
+  // A read failure here is fatal — refusing costs a retry, whereas falling
+  // through mints exactly the duplicate subscription this check exists to
+  // prevent. The one non-obvious way to reach it: a mirrored customer id from
+  // the OTHER Stripe mode (test ids in the mirror after the live-mode switch)
+  // raises `resource_missing` here forever. That is a loud, correct failure —
+  // the alternative, quietly minting a second customer, is a double charge —
+  // and the fix is repairing the row, not this branch.
+  try {
+    const subs = await stripe.subscriptions.list({
+      customer: customerId,
+      status: "all",
+      limit: 10,
+    });
+    const live = subs.data.find((s) => LIVE_SUB_STATUSES.has(s.status));
+    if (live) {
       console.log(
         `[create-subscription-checkout] refusing second subscription for user=${user.id} ` +
-        `existing=${existing.stripe_subscription_id} plan=${existing.plan} status=${existing.status}`
+        `customer=${customerId} live=${live.id} status=${live.status} ` +
+        `mirror=${existing?.stripe_subscription_id ?? "none"}/${existing?.plan ?? "none"}/` +
+        `${existing?.status ?? "none"} period_end=${existing?.current_period_end ?? "none"}`
       );
       return json(409, {
         error: "You already have an active subscription. Use Manage billing to change or cancel it.",
       });
     }
-    console.warn(
-      `[create-subscription-checkout] user=${user.id} has status=${existing.status} but a lapsed ` +
-      `period (${existing.current_period_end}) — allowing a new checkout; a subscription webhook ` +
-      `was probably missed for ${existing.stripe_subscription_id}`
+  } catch (err: unknown) {
+    const msg = err instanceof Error ? err.message : String(err);
+    console.error(
+      `[create-subscription-checkout] subscription list failed user=${user.id} ` +
+      `customer=${customerId}: ${msg}`
     );
+    return json(500, { error: "Could not start checkout" });
+  }
+
+  // ── 3. Sweep open sessions on this customer ────────────────────────────────
+  //
+  // Steps 1 and 2 remove the duplicate CUSTOMER and catch a duplicate that has
+  // already been PAID. This step closes what is left between them: two sessions
+  // that are both still open on the one customer. Nothing in step 2 can see
+  // those — no subscription object exists until the first payment — and both
+  // stay payable for 24 hours, so completing both still bills the card twice.
+  // Without this, the fix would be half a fix.
+  //
+  // Same shape as create-checkout-session's reuse of an open session on a job
+  // (lines ~178-198), for the same reason: an open session for THIS plan is the
+  // same intent as the request being made, so hand back its URL rather than
+  // minting a rival to it.
+  //
+  // Where it goes further: a session for a DIFFERENT plan cannot simply be
+  // reused (the maker would be charged for the tier they just navigated away
+  // from) and must not be left alone either (both remain payable, which is the
+  // double charge again wearing a hat). So expire it. That is available here
+  // and was not available there — a job's rival session was for the same buyer
+  // and same money, whereas these differ in price.
+  //
+  // Filtering in code rather than passing a `status` filter to the list call
+  // keeps this to one API surface I can be sure of, and the volume is trivial:
+  // a customer has a handful of sessions and the newest come back first, while
+  // anything older than 24 hours is expired by Stripe anyway.
+  //
+  // Fatal on failure, including a failed expire: if a rival session cannot be
+  // taken out of play then minting another one is knowingly creating the
+  // double-charge condition. The maker's retry either expires it or finds it
+  // already gone.
+  let reuseUrl: string | null = null;
+  let reuseId = "";
+  try {
+    const prior = await stripe.checkout.sessions.list({ customer: customerId, limit: 20 });
+    const openSubSessions = prior.data.filter(
+      (s) => s.status === "open" && s.mode === "subscription",
+    );
+    const match = openSubSessions.find((s) => s.metadata?.plan === name && !!s.url);
+    for (const rival of openSubSessions) {
+      if (match && rival.id === match.id) continue;
+      await stripe.checkout.sessions.expire(rival.id);
+      console.warn(
+        `[create-subscription-checkout] expired rival open session ${rival.id} ` +
+        `(plan=${rival.metadata?.plan ?? "none"}) for user=${user.id} customer=${customerId} ` +
+        `before starting plan=${name}`
+      );
+    }
+    if (match?.url) {
+      reuseUrl = match.url;
+      reuseId = match.id;
+    }
+  } catch (err: unknown) {
+    const msg = err instanceof Error ? err.message : String(err);
+    console.error(
+      `[create-subscription-checkout] open-session sweep failed user=${user.id} ` +
+      `customer=${customerId}: ${msg}`
+    );
+    return json(500, { error: "Could not start checkout" });
+  }
+
+  if (reuseUrl) {
+    console.log(
+      `[create-subscription-checkout] reusing open session=${reuseId} user=${user.id} ` +
+      `customer=${customerId} plan=${name}`
+    );
+    return json(200, { url: reuseUrl });
   }
 
   try {
@@ -255,11 +485,18 @@ Deno.serve(async (req: Request) => {
       // billing relationship, so no shipping or phone collection.
       line_items: [{ price: priceId, quantity: 1 }],
       mode: "subscription",
-      // Reuse the customer when we know it; otherwise let Checkout create one
-      // and learn its id from the webhook. Passing `customer` and
-      // `customer_email` together is an error in Stripe, which is why only one
-      // of the two appears here.
-      ...(reusableCustomerId ? { customer: reusableCustomerId } : {}),
+      // ALWAYS a customer, never a conditional spread. Letting Checkout mint
+      // one per session is what produced two customers for one maker; step 1
+      // resolved exactly one and this is where it is used. If this line ever
+      // becomes optional again, the whole fix above is decoration.
+      //
+      // AND THEREFORE NEVER `customer_email` HERE. Passing `customer` and
+      // `customer_email` together is a Stripe error, so with `customer`
+      // unconditional there is no longer any shape of this call in which
+      // customer_email is legal — adding one to prefill the email field would
+      // fail 100% of checkouts, not some of them. Checkout reads the email off
+      // the customer object anyway.
+      customer: customerId,
       success_url: `${RETURN_URL}?sub=success`,
       cancel_url: RETURN_URL,
       // WRITTEN TWICE, AND BOTH COPIES ARE LOAD-BEARING.
@@ -288,7 +525,7 @@ Deno.serve(async (req: Request) => {
     console.log(
       `[create-subscription-checkout] session=${session.id} user=${user.id} ` +
       `plan=${name} price=${priceId} credits=${plan.monthlyCredits} ` +
-      `customer=${reusableCustomerId ?? "new"} was=${existing?.plan ?? "none"}`
+      `customer=${customerId} via=${customerSource} was=${existing?.plan ?? "none"}`
     );
     return json(200, { url: session.url });
   } catch (err: unknown) {

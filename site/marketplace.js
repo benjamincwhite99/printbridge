@@ -260,6 +260,33 @@ async function submitBid(e) {
     if (error) {
       // The trigger's message is the useful one when it fires.
       const msg = error.message || "";
+      // Migration 030: bid inserts can require an active maker subscription.
+      // Whether the gate is armed is a live toggle the client is deliberately
+      // unable to read up front (platform_flags is unreadable by anon and
+      // authenticated on purpose, so nobody outside can tell when the paywall
+      // is off) — this catch is the only place a blocked maker ever learns
+      // why, so it has to land them on the plans, not just name the problem.
+      // Checked ahead of /maker profile/i on purpose: "maker subscription" is
+      // close enough in wording that it's worth staying first in line rather
+      // than trusting the two phrases never collide.
+      if (/maker subscription is required/i.test(msg)) {
+        showToast("A maker subscription is required to bid — opening plans");
+        // A new tab keeps whatever they typed into the bid form, so try that
+        // first. But this runs AFTER an await, which is past the point a
+        // browser still counts the click as a user gesture, so the popup
+        // blocker may well refuse it — and a blocked tab is the worst outcome
+        // here: the toast says "opening plans", nothing opens, and the one
+        // message that could turn a blocked bid into a subscription is lost.
+        //
+        // `noopener` is deliberately NOT passed. Per spec window.open returns
+        // null WHENEVER noopener is set, success or not, so with it there is no
+        // way to tell "blocked" from "opened" and the fallback below would fire
+        // on every call and double-navigate. The destination is same-origin and
+        // static, so there is nothing for an opener reference to abuse.
+        const tab = window.open("makers.html#plans", "_blank");
+        if (!tab) window.location.href = "makers.html#plans";
+        return;
+      }
       if (/maker profile/i.test(msg)) {
         showToast("Set up your maker profile first");
         applyBidState("gate");
