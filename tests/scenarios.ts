@@ -9,7 +9,9 @@
 // THE CONTROL RUN IS THE POINT. A suite that cannot fail on the broken code
 // proves nothing, so this one is pinned to the defect it was written for —
 // the duplicate-subscription window fixed on 2026-08-14. Point it at the
-// pre-fix file and 20 checks must FAIL, including "minted NO second session":
+// pre-fix file and 19 checks must FAIL, including "minted NO second session":
+// (reproduced 2026-08-18 on deno 2.9.5 — the count read 20 until then, but had
+// never actually been run on this machine; the canary check does fail.)
 //
 //   git show 2d0bb47:supabase/functions/create-subscription-checkout/index.ts > /tmp/prefix.ts
 //   FN_PATH=/tmp/prefix.ts deno run -A tests/scenarios.ts
