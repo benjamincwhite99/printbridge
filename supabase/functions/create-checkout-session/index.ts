@@ -3,6 +3,7 @@
 
 import Stripe from "npm:stripe@16";
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { DEFAULT_ORIGIN, originFor, withCors } from "../_shared/cors.ts";
 
 const stripe = new Stripe(Deno.env.get("STRIPE_SECRET_KEY") ?? "", {
   // @ts-ignore — Stripe types lag behind Deno fetch
@@ -10,13 +11,24 @@ const stripe = new Stripe(Deno.env.get("STRIPE_SECRET_KEY") ?? "", {
 });
 
 const CORS = {
-  "Access-Control-Allow-Origin": "https://www.fotoscraft.com",
+  // Fallback only — withCors() stamps the caller's own allowed origin
+  // on the way out. See ../_shared/cors.ts.
+  "Access-Control-Allow-Origin": DEFAULT_ORIGIN,
   "Access-Control-Allow-Methods": "POST, OPTIONS",
   "Access-Control-Allow-Headers": "Content-Type, Authorization",
 };
 
-// Hardcoded — never trust the Origin header for redirect URLs
-const SUCCESS_URL = "https://www.fotoscraft.com/dashboard.html";
+// Derived from the request origin — but ONLY through originFor(), whose
+// allowlist is a closed set of two hostnames we own. It can return nothing else.
+//
+// The note that stood here said "never derive a redirect from the Origin
+// header". That guarded against an open redirect, back when the alternative
+// was echoing the raw header. Choosing between two of our own hostnames is not
+// that risk. Hardcoding one of them is its own bug: Supabase sessions live in
+// localStorage, localStorage is per-origin, so returning a user who checked out
+// on www to the apex shows them a signed-out page the moment they finish paying.
+// Send them back to the host they started on.
+const successUrl = (req: Request) => `${originFor(req)}/dashboard.html`;
 
 // The buyer-side platform fee, added to the maker's bid as its own line item.
 //
@@ -70,7 +82,7 @@ async function underRateLimit(supa: any, userId: string): Promise<boolean> {
   return true; // fail open — never block a real purchase on a logging outage
 }
 
-Deno.serve(async (req: Request) => {
+const handler = async (req: Request): Promise<Response> => {
   if (req.method === "OPTIONS") return new Response(null, { headers: CORS });
   if (req.method !== "POST") return new Response("Method not allowed", { status: 405, headers: CORS });
 
@@ -273,8 +285,8 @@ Deno.serve(async (req: Request) => {
         quantity: 1,
       }],
       mode: "payment",
-      success_url: `${SUCCESS_URL}?payment=success&job=${encodeURIComponent(jobId)}`,
-      cancel_url: SUCCESS_URL,
+      success_url: `${successUrl(req)}?payment=success&job=${encodeURIComponent(jobId)}`,
+      cancel_url: successUrl(req),
       metadata: { jobId, bidId },
     });
 
@@ -326,4 +338,9 @@ Deno.serve(async (req: Request) => {
       status: 500, headers: { ...CORS, "Content-Type": "application/json" },
     });
   }
-});
+};
+
+// Every response leaves through withCors so the allow-origin matches the
+// caller instead of one hardcoded hostname. Wrapping here rather than at each
+// `return` keeps it impossible to add a new early-return that forgets it.
+Deno.serve((req: Request) => handler(req).then((res) => withCors(res, req)));

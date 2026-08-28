@@ -17,9 +17,12 @@
 // job can never be `shipped` with no tracking number attached to it.
 
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { DEFAULT_ORIGIN, originFor, withCors } from "../_shared/cors.ts";
 
 const CORS = {
-  "Access-Control-Allow-Origin": "https://www.fotoscraft.com",
+  // Fallback only — withCors() stamps the caller's own allowed origin
+  // on the way out. See ../_shared/cors.ts.
+  "Access-Control-Allow-Origin": DEFAULT_ORIGIN,
   "Access-Control-Allow-Methods": "POST, OPTIONS",
   "Access-Control-Allow-Headers": "Content-Type, Authorization",
 };
@@ -65,7 +68,7 @@ const json = (body: unknown, status: number) =>
     status, headers: { ...CORS, "Content-Type": "application/json" },
   });
 
-Deno.serve(async (req: Request) => {
+const handler = async (req: Request): Promise<Response> => {
   if (req.method === "OPTIONS") return new Response(null, { headers: CORS });
   if (req.method !== "POST") return new Response("Method not allowed", { status: 405, headers: CORS });
 
@@ -225,4 +228,9 @@ Deno.serve(async (req: Request) => {
 
   console.log(`[mark-shipped] job=${jobId} maker=${user.id} carrier=${carrier}`);
   return json({ ok: true, emailed: true }, 200);
-});
+};
+
+// Every response leaves through withCors so the allow-origin matches the
+// caller instead of one hardcoded hostname. Wrapping here rather than at each
+// `return` keeps it impossible to add a new early-return that forgets it.
+Deno.serve((req: Request) => handler(req).then((res) => withCors(res, req)));

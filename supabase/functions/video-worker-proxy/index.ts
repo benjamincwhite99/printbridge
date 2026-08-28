@@ -12,9 +12,12 @@
 // Secrets: supabase secrets set WORKER_BASE_URL=https://<your>.ngrok-free.app WORKER_API_KEY=...
 
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { DEFAULT_ORIGIN, originFor, withCors } from "../_shared/cors.ts";
 
 const CORS = {
-  "Access-Control-Allow-Origin": "https://www.fotoscraft.com",
+  // Fallback only — withCors() stamps the caller's own allowed origin
+  // on the way out. See ../_shared/cors.ts.
+  "Access-Control-Allow-Origin": DEFAULT_ORIGIN,
   "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
   "Access-Control-Allow-Headers": "Content-Type, Authorization",
 };
@@ -193,7 +196,7 @@ async function underRateLimitN(supa: any, userId: string, action: string, n: num
   return data === true;
 }
 
-Deno.serve(async (req: Request) => {
+const handler = async (req: Request): Promise<Response> => {
   if (req.method === "OPTIONS") return new Response(null, { headers: CORS });
 
   // 1. Require an auth token — no anonymous access to the worker
@@ -483,4 +486,9 @@ Deno.serve(async (req: Request) => {
 
   console.log(`[video-worker-proxy] action=${action} job=${job ?? ""} user=${user.id} status=${workerResp.status}`);
   return new Response(workerResp.body, { status: workerResp.status, headers: outHeaders });
-});
+};
+
+// Every response leaves through withCors so the allow-origin matches the
+// caller instead of one hardcoded hostname. Wrapping here rather than at each
+// `return` keeps it impossible to add a new early-return that forgets it.
+Deno.serve((req: Request) => handler(req).then((res) => withCors(res, req)));

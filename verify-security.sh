@@ -1035,6 +1035,109 @@ else
   fi
 fi
 
+# ── #43 #43b (browser reachability — 2026-08-18) ──────────────────────────────
+# Every check above this line probes with curl, and curl does not enforce CORS.
+# That is a structural blind spot, not an oversight in any one check: an edge
+# function can be perfectly deployed, correctly gated, and return exactly the
+# status code we assert on, while being completely unreachable from the browser
+# because its Access-Control-Allow-Origin names a hostname the page is not on.
+# #41 passed for days against precisely that state.
+#
+# So this check sends an Origin header and asserts on the reply.
+#
+# The invariant is deliberately NOT "the origin must be www" — which of the
+# hostnames wins is an open decision (301 apex->www / re-pin the functions to
+# the apex / allowlist both). The invariant that holds under every one of those
+# outcomes is: whatever origins the site actually serves pages from, the
+# functions the browser calls must accept all of them. Both sides are derived
+# at runtime, so this keeps asserting something true after the fix lands
+# instead of quietly going green on a hardcoded expectation.
+#
+# NOT a reflection check. As of 2026-08-18 the header is a static string and an
+# arbitrary Origin does NOT come back echoed. Do not "fix" a failure here by
+# reflecting the request Origin — that turns an availability bug into a real
+# vulnerability. #43 fails loudly if a fix ever does that.
+echo
+echo "#43 every browser-called edge function must allow every origin the site is served from"
+
+# The function list comes from the site's own JS, not a list maintained here —
+# a function added to the frontend next month is covered without anyone
+# remembering to extend this check.
+browser_fns=$(grep -rho 'functions/v1/[a-z0-9-]*' site/*.js 2>/dev/null \
+  | sed 's|functions/v1/||' | sort -u)
+
+# An origin counts only if that hostname really serves the page itself. A host
+# that 301s off to the other one is not a page origin and its functions are
+# never called from it.
+served_origins=""
+for h in fotoscraft.com www.fotoscraft.com; do
+  eff=$(curl -s -L -o /dev/null -w '%{http_code} %{url_effective}' "https://$h/makers.html" 2>/dev/null)
+  ecode=${eff%% *}; ehost=$(echo "${eff#* }" | awk -F/ '{print $3}')
+  [ "$ecode" = "200" ] && [ "$ehost" = "$h" ] && served_origins="$served_origins https://$h"
+done
+
+if [ -z "$browser_fns" ]; then
+  bad "THIS CHECK PROVED NOTHING — could not read any functions/v1/ call out of site/*.js; the grep needs fixing before this line can be trusted"
+elif [ -z "$served_origins" ]; then
+  bad "THIS CHECK PROVED NOTHING — neither fotoscraft.com nor www.fotoscraft.com served /makers.html itself; cannot tell which origins are real"
+else
+  cors_bad=""; cors_reflect=""; cors_n=0
+  for fn in $browser_fns; do
+    for org in $served_origins; do
+      acao=$(curl -s -X OPTIONS "$URL/functions/v1/$fn" \
+        -H "Origin: $org" -H "Access-Control-Request-Method: POST" \
+        -H "Access-Control-Request-Headers: authorization,content-type" \
+        -D - -o /dev/null 2>/dev/null \
+        | grep -i '^access-control-allow-origin:' | head -1 | cut -d' ' -f2- | tr -d '\r')
+      cors_n=$((cors_n+1))
+      if [ "$acao" != "$org" ] && [ "$acao" != "*" ]; then
+        cors_bad="$cors_bad\n         $fn is unreachable from $org (allow-origin: ${acao:-<absent>})"
+      fi
+    done
+    # Same probe with an origin that must never be allowed. Catches a fix that
+    # "works" by echoing whatever the caller sends.
+    eco=$(curl -s -X OPTIONS "$URL/functions/v1/$fn" \
+      -H "Origin: https://evil.example.com" -H "Access-Control-Request-Method: POST" \
+      -H "Access-Control-Request-Headers: authorization,content-type" \
+      -D - -o /dev/null 2>/dev/null \
+      | grep -i '^access-control-allow-origin:' | head -1 | cut -d' ' -f2- | tr -d '\r')
+    if [ "$eco" = "https://evil.example.com" ] || [ "$eco" = "*" ]; then
+      cors_reflect="$cors_reflect $fn"
+    fi
+  done
+
+  if [ -n "$cors_reflect" ]; then
+    bad "AN EDGE FUNCTION REFLECTS ANY ORIGIN —$cors_reflect returned the attacker's own origin (or *). Any site can now make credentialed calls on a signed-in user's behalf. The allowed origins must stay a closed set"
+  elif [ -n "$cors_bad" ]; then
+    printf '  \033[31mFAIL\033[0m  %b\n' "EDGE FUNCTIONS ARE UNREACHABLE FROM AN ORIGIN THE SITE SERVES — payments/generation are dead for anyone on that hostname:$cors_bad"
+    fail=$((fail+1))
+  else
+    ok "all $(echo "$browser_fns" | wc -w | tr -d ' ') browser-called functions allow every served origin ($cors_n preflights), and none reflects a hostile origin"
+  fi
+fi
+
+echo
+echo "#43b the canonical hostname must be one the site actually serves"
+# The other half of the same seam. #43 proves the functions match the origins
+# the site serves; this proves the origin we advertise to search engines is one
+# of them. Fixing the split with a 301 and leaving the canonical tags pointing
+# at the redirected-away host passes #43 and is still wrong.
+canon_hosts=$(grep -rho 'rel="canonical" href="https://[a-z0-9.-]*' site/*.html 2>/dev/null \
+  | sed 's|.*href="https://||' | sort -u)
+if [ -z "$canon_hosts" ]; then
+  bad "THIS CHECK PROVED NOTHING — no rel=canonical href found in site/*.html"
+else
+  canon_bad=""
+  for ch in $canon_hosts; do
+    echo "$served_origins" | grep -q "https://$ch\b" || canon_bad="$canon_bad $ch"
+  done
+  if [ -n "$canon_bad" ]; then
+    bad "CANONICAL POINTS AT A HOST THE SITE DOES NOT SERVE ITSELF —$canon_bad (served:${served_origins:-none}). Search traffic lands on a hostname that redirects away or is dead"
+  else
+    ok "canonical host(s) $(echo "$canon_hosts" | tr '\n' ' ')— all served directly"
+  fi
+fi
+
 echo
 echo "────────────────────────────────────────"
 printf 'passed %d, failed %d\n' "$pass" "$fail"
