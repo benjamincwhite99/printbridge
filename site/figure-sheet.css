@@ -2577,3 +2577,54 @@
   color: var(--sheet);
   transform: scale(1.08);
 }
+
+/* ============================================================================
+   ICONS — see icons.js (generated) and tools/build-icons.mjs.
+
+   DESIGN.md:91 allows icons only when they are "drawn in the sheet's own line
+   grammar", so these are not styled as an icon set at all: every shape inside a
+   .fc-icon is a .fig-line, the same class the hand-drawn figures use. Weight,
+   the non-scaling hairline, and the draw-on-entry all arrive from the rules
+   above this block. Nothing here restyles a glyph; it only sizes it and re-points
+   its colour at the text it sits beside.
+   ========================================================================== */
+
+.fs .fc-icon {
+  display: inline-block;
+  flex: none;
+  width: 1.25em;
+  height: 1.25em;
+  vertical-align: -0.22em;
+  overflow: visible;
+}
+
+/* The one override the harvested geometry needs. .fig-line paints in --ink,
+   which is correct on a sheet and invisible inside .job-status.done — an ink
+   field with white lettering. Following currentColor means a glyph inverts with
+   the badge it is in, so it can never go ink-on-ink. This is also why the set is
+   monotone: a second hue would have to survive both fields, and DESIGN.md:89
+   does not grant one. */
+.fs .fc-icon .fig-line { stroke: currentColor; }
+.fs .fc-icon .fig-dot  { fill: currentColor; }
+
+/* A 14px mark is read in a glance, not watched. The figures' 1.1s build is the
+   right speed for a plate that fills a column and the wrong one here. */
+.fs .fc-icon.draws.is-drawn .fig-line { transition-duration: 0.55s; }
+.fs .fc-icon.draws.is-drawn .fig-dot  { transition: opacity 0.3s var(--draw) 0.3s; }
+
+/* ── Status badges ───────────────────────────────────────────────────────────
+   The badge is already inline-flex; it only needed the gap. The mark is what
+   makes a grid of cards scannable — the label still carries the meaning, which
+   is why the glyph is aria-hidden and the status is never announced twice. */
+.fs .job-status { gap: 0.45em; }
+
+/* ── Empty states ───────────────────────────────────────────────────────────
+   Three near-identical blocks of grey lettering across three tabs. The mark is
+   the only thing that tells them apart before the sentence is read. */
+.fs .dash-empty { display: flex; align-items: baseline; gap: 0.5em; flex-wrap: wrap; }
+.fs .dash-empty .fc-icon { align-self: center; }
+
+/* ── Commission submitted ────────────────────────────────────────────────────
+   Replaces an ad-hoc 36px circle-and-tick that predates this world and was the
+   last rounded, filled, accent-washed shape on the site. */
+.fs .cs-icon .fc-icon { width: 30px; height: 30px; color: var(--ink); }

@@ -13,7 +13,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;700&family=Barlow+Semi+Condensed:wght@600;700;800&display=swap">
     <link rel="stylesheet" href="styles.css?v=19">
-    <link rel="stylesheet" href="figure-sheet.css?v=28">
+    <link rel="stylesheet" href="figure-sheet.css?v=29">
   </head>
   <body data-page="dashboard" class="fs">
     <header class="site-header">
@@ -53,6 +53,7 @@
           </div>
           <p class="dash-loading" id="commissions-loading">Loading your commissions…</p>
           <p class="dash-empty" id="commissions-empty" hidden>
+            <svg class="fc-icon draws" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z" class="fig-line"/><path d="M14 2v5a1 1 0 0 0 1 1h5" class="fig-line"/><path d="M9 15h6" class="fig-line"/><path d="M12 18v-6" class="fig-line"/></svg>
             You haven't submitted any commissions yet.
             <a href="create.html" class="dash-empty-link">Start one now →</a>
           </p>
@@ -74,6 +75,7 @@
           </div>
           <p class="dash-loading" id="bids-loading">Loading your bids…</p>
           <p class="dash-empty" id="bids-empty" hidden>
+            <svg class="fc-icon draws" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m21 21-4.34-4.34" class="fig-line"/><circle cx="11" cy="11" r="8" class="fig-line"/></svg>
             You haven't placed any bids yet.
             <a href="marketplace.html" class="dash-empty-link">Browse open jobs →</a>
           </p>
@@ -87,6 +89,7 @@
           </div>
           <p class="dash-loading" id="video-jobs-loading">Loading your video jobs…</p>
           <p class="dash-empty" id="video-jobs-empty" hidden>
+            <svg class="fc-icon draws" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m16 13 5.223 3.482a.5.5 0 0 0 .777-.416V7.87a.5.5 0 0 0-.752-.432L16 10.5" class="fig-line"/><rect x="2" y="6" width="14" height="12" rx="2" class="fig-line"/></svg>
             You haven't submitted any videos yet.
             <a href="create.html" class="dash-empty-link">Start one now →</a>
           </p>
@@ -114,8 +117,9 @@
     <script src="vendor/supabase/supabase.js?v=2.112.3"></script>
     <script src="db.js?v=11"></script>
     <script src="auth.js?v=5"></script>
-    <script src="app.js?v=32"></script>
-    <script src="dashboard.js?v=10"></script>
-    <script src="figure-sheet.js?v=1" defer></script>
+    <script src="icons.js?v=1"></script>
+    <script src="app.js?v=33"></script>
+    <script src="dashboard.js?v=11"></script>
+    <script src="figure-sheet.js?v=2" defer></script>
   </body>
 </html>

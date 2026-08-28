@@ -150,8 +150,6 @@ function suggestBid(job, profile) {
 // with what this card showed. Getting `subActive` wrong here draws the wrong
 // button; it cannot grant or block an actual bid.
 function makerJobCard(job, profile, subActive) {
-  const sc = STATUS_CLASS[job.status] || "";
-  const sl = STATUS_LABEL[job.status] || job.status;
   const complexity = job.complexity || "moderate";
   const complexityLabel = complexity.charAt(0).toUpperCase() + complexity.slice(1);
 
@@ -183,7 +181,7 @@ function makerJobCard(job, profile, subActive) {
 
   el.innerHTML = `
     <div class="maker-card-top">
-      <div class="job-status${sc ? " " + sc : ""}">${sl}</div>
+      ${jobStatusHTML(job.status, STATUS_LABEL, STATUS_CLASS, JOB_STATUS_ICON)}
       <span class="maker-card-age">${daysAgo(job.created_at)}</span>
     </div>
     <h3 class="maker-card-title">${safeText(job.title)}</h3>
@@ -224,6 +222,7 @@ function renderFeed(profile, jobs, subActive) {
     }
     feed.appendChild(card);
   });
+  window.FigureSheet?.draw?.(feed);
 
   if (!reduced) {
     const io = new IntersectionObserver(

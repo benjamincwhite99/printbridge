@@ -133,6 +133,63 @@ const STATUS_CLASS = {
   complete:       "done",
 };
 
+// The third column of the status table. Names index FC_ICONS in icons.js; an
+// unlisted status just yields no mark, because fcIcon() returns "" rather than
+// throwing — a status this file has not met yet must still render its card.
+const JOB_STATUS_ICON = {
+  needs_cleanup:  "wrench",
+  ready_to_print: "printer",
+  needs_quote:    "circle-help",
+  routing:        "route",
+  in_progress:    "hourglass",
+  shipped:        "truck",
+  delivered:      "package-check",
+  complete:       "circle-check",
+};
+
+// One place builds the inside of a status badge, because there are four callers
+// and two of them used to be `badge.textContent = LABEL[…]` — which silently
+// drops the mark. Nothing writes a badge's text directly any more; it all comes
+// through here.
+function jobStatusInner(status, labels, icons) {
+  const label = labels[status] || status || "";
+  return `${fcIcon(icons[status])}<span>${safeText(label)}</span>`;
+}
+
+function jobStatusHTML(status, labels, classes, icons) {
+  const cls = classes[status] || "";
+  return `<span class="job-status${cls ? " " + cls : ""}">` +
+         `${jobStatusInner(status, labels, icons)}</span>`;
+}
+
+// The state modifiers a badge can carry, so re-labelling can swap the state
+// without knowing what else the element is tagged with.
+const STATUS_STATE_CLASSES = new Set(
+  ["active", "routing", "done", "delivered", "ready", "quote"]
+);
+
+// Live re-label after an action (delivery confirmed, parcel handed over).
+//
+// Rebuilds the class list rather than assigning over it. The marketplace detail
+// badge is `class="detail-job-status job-status"` and is found again by that
+// first class on every subsequent open — a flat `badge.className = "job-status
+// …"` dropped it, so opening a second job threw on a null badge. Preserving the
+// unrelated classes is what keeps that panel reopenable.
+//
+// The re-arm is what makes the new mark draw itself instead of appearing: the
+// badge is replaced in a card that has been on screen for a while, so it has
+// missed the observer pass that armed everything else.
+function setJobStatus(badge, status, labels, classes, icons) {
+  if (!badge) return;
+  const cls = classes[status] || "";
+  const keep = [...badge.classList].filter(
+    (c) => c !== "job-status" && !STATUS_STATE_CLASSES.has(c)
+  );
+  badge.className = ["job-status", ...keep, cls].filter(Boolean).join(" ");
+  badge.innerHTML = jobStatusInner(status, labels, icons);
+  window.FigureSheet?.draw?.(badge);
+}
+
 // ── Pricing constants (aligned with pricing.js) ───────────────────────────────
 const MATERIAL_PRICING = {
   PLA:      { density: 1.24, rate_per_g: 0.10, setup: 6,  fdm: true  },
@@ -937,12 +994,7 @@ function initCreatePage() {
     modal.setAttribute("aria-label", "Commission submitted");
 
     modal.innerHTML = `
-      <div class="cs-icon" aria-hidden="true">
-        <svg width="36" height="36" viewBox="0 0 36 36" fill="none">
-          <circle cx="18" cy="18" r="18" fill="var(--color-accent-soft)"/>
-          <path d="M11 18.5l5 5 9-10" stroke="var(--color-primary)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
-        </svg>
-      </div>
+      <div class="cs-icon">${fcIcon("circle-check")}</div>
       <p class="signal-label" style="margin-bottom:0.4rem">Commission submitted</p>
       <h2 class="cs-title">You're in the queue.</h2>
       <p class="cs-body">Your commission has been posted to the marketplace. Makers will review the brief and place bids — check your account to track and accept one when you're ready.</p>
@@ -955,6 +1007,8 @@ function initCreatePage() {
     document.body.appendChild(overlay);
     document.body.appendChild(modal);
     document.body.style.overflow = "hidden";
+    // Built and inserted long after load, so it has to ask for the draw-in.
+    window.FigureSheet?.draw?.(modal);
 
     const dismiss = () => {
       overlay.classList.remove("is-open");

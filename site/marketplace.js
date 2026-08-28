@@ -57,8 +57,6 @@ function jobCard(job) {
   el.className = "job-card";
   el.dataset.jobId = job.id;
 
-  const sc = STATUS_CLASS[job.status] || "";
-  const sl = STATUS_LABEL[job.status] || job.status;
   // Rows written before titles were derived from the brief's first clause carry
   // title === description.slice(0, 65) + "...", so the card printed the same
   // sentence twice. Drop the part the title already said.
@@ -73,7 +71,7 @@ function jobCard(job) {
   const desc = rawDesc.length > 100 ? rawDesc.slice(0, 100) + "..." : rawDesc;
 
   el.innerHTML = `
-    <div class="job-status${sc ? " " + sc : ""}">${sl}</div>
+    ${jobStatusHTML(job.status, STATUS_LABEL, STATUS_CLASS, JOB_STATUS_ICON)}
     <h3 class="job-card-title">${safeText(displayTitle)}</h3>
     <p>${safeText(desc)}</p>
     <div class="job-meta">
@@ -123,6 +121,7 @@ async function renderJobs(animate) {
     }
     grid.appendChild(card);
   });
+  window.FigureSheet?.draw?.(grid);
 
   if (animate && !reduced) {
     const io = new IntersectionObserver(
@@ -163,12 +162,9 @@ function closeDetail() {
 
 function populateDetail(job) {
   const panel = document.getElementById("job-detail");
-  const sc = STATUS_CLASS[job.status] || "";
-  const sl = STATUS_LABEL[job.status] || job.status;
 
-  const badge = panel.querySelector(".detail-job-status");
-  badge.className = `job-status${sc ? " " + sc : ""}`;
-  badge.textContent = sl;
+  setJobStatus(panel.querySelector(".detail-job-status"), job.status,
+               STATUS_LABEL, STATUS_CLASS, JOB_STATUS_ICON);
 
   panel.querySelector(".detail-job-title").textContent = job.title;
   panel.querySelector(".detail-job-desc").textContent = job.description;

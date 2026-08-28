@@ -17,32 +17,55 @@
   // ── Figures draw on entry ────────────────────────────────────────────────
   // Each stroke gets its own length so the dash animation is uniform in speed
   // rather than uniform in duration.
-  const drawables = document.querySelectorAll(".draws");
+  let drawIO = null;
+  const observer = () => (drawIO ||= new IntersectionObserver((entries) => {
+    entries.forEach((e) => {
+      if (!e.isIntersecting) return;
+      e.target.classList.add("is-drawn");
+      drawIO.unobserve(e.target);
+    });
+  }, { threshold: 0.25 }));
 
-  if (!reduced && drawables.length) {
-    drawables.forEach((fig) => {
+  // Arms every .draws inside `root` (default: the document). Exposed as
+  // FigureSheet.draw so content rendered after load — the dashboard builds its
+  // cards from a fetch — joins the same draw-in as the figures instead of
+  // needing a second animation system of its own.
+  //
+  // Idempotent, and deliberately keyed on measurement rather than on the
+  // is-armed class: a card rendered into a `hidden` tab panel measures 0 and
+  // must stay eligible for a real measurement once that tab is shown.
+  const armDraws = (root) => {
+    if (reduced) return;
+    const scope = root || document;
+    const figs = [...(scope.querySelectorAll?.(".draws") || [])];
+    if (scope.classList?.contains("draws")) figs.unshift(scope);
+
+    figs.forEach((fig) => {
+      if (fig.dataset.fsMeasured === "1") return;
+      let measured = 0;
       fig.querySelectorAll(".fig-line, .fig-hair, .fig-lead, .fig-face").forEach((el) => {
         let len = 0;
         try { len = el.getTotalLength(); } catch { len = 0; }
         if (!len) return;
+        measured++;
         el.style.setProperty("--len", len);
+        // A 24-unit icon is one mark, not a built drawing: no stagger, or the
+        // strokes of a 14px glyph arrive visibly out of step with each other.
+        if (fig.classList.contains("fc-icon")) { el.style.setProperty("--d", "0s"); return; }
         // stagger by vertical position so the drawing builds, not blinks
-        const box = el.getBBox();
-        el.style.setProperty("--d", `${Math.min(0.5, Math.max(0, (box.y + 200) / 900)).toFixed(3)}s`);
+        try {
+          const box = el.getBBox();
+          el.style.setProperty("--d", `${Math.min(0.5, Math.max(0, (box.y + 200) / 900)).toFixed(3)}s`);
+        } catch { /* unrendered: the default delay is fine */ }
       });
+      if (measured) fig.dataset.fsMeasured = "1";
       fig.classList.add("is-armed");
+      observer().observe(fig);
     });
+  };
 
-    const drawIO = new IntersectionObserver((entries) => {
-      entries.forEach((e) => {
-        if (!e.isIntersecting) return;
-        e.target.classList.add("is-drawn");
-        drawIO.unobserve(e.target);
-      });
-    }, { threshold: 0.25 });
-
-    drawables.forEach((fig) => drawIO.observe(fig));
-  }
+  window.FigureSheet = { draw: armDraws };
+  armDraws(document);
 
   // ── The register pair ────────────────────────────────────────────────────
   const stack = document.getElementById("plate-stack");

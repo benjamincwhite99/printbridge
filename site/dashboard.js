@@ -275,8 +275,6 @@ function buildBidRow(bid, job, isOwner) {
 // ── Job card (buyer view) ─────────────────────────────────────────────────────
 
 function buildJobCard(job) {
-  const sc = STATUS_CLASS[job.status] || "";
-  const sl = STATUS_LABEL[job.status] || job.status;
   const bids = job.bids || [];
   const bidCount = bids.length;
 
@@ -299,7 +297,7 @@ function buildJobCard(job) {
   card.innerHTML = `
     <div class="dash-job-header">
       <div class="dash-job-top">
-        <span class="job-status${sc ? " " + sc : ""}">${sl}</span>
+        ${jobStatusHTML(job.status, STATUS_LABEL, STATUS_CLASS, JOB_STATUS_ICON)}
         <span class="dash-job-date">${fmtDate(job.created_at)}</span>
       </div>
       <h3 class="dash-job-title">${safeText(job.title)}</h3>
@@ -355,9 +353,8 @@ function buildJobCard(job) {
         showToast("Error — please try again");
       } else {
         btn.replaceWith(buildShareCard(job));
-        const badge = card.querySelector(".job-status");
-        badge.textContent = STATUS_LABEL.complete;
-        badge.className = `job-status ${STATUS_CLASS.complete}`;
+        setJobStatus(card.querySelector(".job-status"), "complete",
+                     STATUS_LABEL, STATUS_CLASS, JOB_STATUS_ICON);
         window.posthog?.capture("delivery_confirmed", { job_id: job.id });
         showToast("Job complete! Thank you for using FotosCraft.");
       }
@@ -371,8 +368,6 @@ function buildJobCard(job) {
 
 function buildMakerBidCard(bid) {
   const job = bid.jobs || {};
-  const sc = STATUS_CLASS[job.status] || "";
-  const sl = STATUS_LABEL[job.status] || (job.status || "");
   const isAccepted = job.accepted_bid_id === bid.id;
   const specialtyMap = { model: "Modeler", print: "Print shop", studio: "Studio" };
   const specialtyLabel = bid.specialty ? (specialtyMap[bid.specialty] || bid.specialty) : "";
@@ -419,7 +414,7 @@ function buildMakerBidCard(bid) {
   card.innerHTML = `
     <div class="dash-job-header">
       <div class="dash-job-top">
-        <span class="job-status${sc ? " " + sc : ""}">${sl}</span>
+        ${jobStatusHTML(job.status, STATUS_LABEL, STATUS_CLASS, JOB_STATUS_ICON)}
         ${isAccepted ? `<span class="dash-accepted-badge">Your bid accepted</span>` : ""}
         <span class="dash-job-date">${fmtDate(bid.created_at)}</span>
       </div>
@@ -472,9 +467,8 @@ function buildMakerBidCard(bid) {
       style: "margin-top:0.75rem",
       textContent: "Awaiting buyer confirmation",
     }));
-    const badge = card.querySelector(".job-status");
-    badge.textContent = STATUS_LABEL.shipped;
-    badge.className = `job-status ${STATUS_CLASS.shipped}`;
+    setJobStatus(card.querySelector(".job-status"), "shipped",
+                 STATUS_LABEL, STATUS_CLASS, JOB_STATUS_ICON);
     window.posthog?.capture("job_shipped", { job_id: job.id });
     showToast("Marked as shipped — the buyer has been emailed the tracking number.");
   });
@@ -495,9 +489,8 @@ function buildMakerBidCard(bid) {
           style: "margin-top:0.75rem",
           textContent: "Awaiting buyer confirmation",
         }));
-        const badge = card.querySelector(".job-status");
-        badge.textContent = STATUS_LABEL.delivered;
-        badge.className = `job-status ${STATUS_CLASS.delivered}`;
+        setJobStatus(card.querySelector(".job-status"), "delivered",
+                     STATUS_LABEL, STATUS_CLASS, JOB_STATUS_ICON);
         showToast("Job marked as delivered. Awaiting buyer confirmation.");
       }
     });
@@ -516,6 +509,14 @@ const VIDEO_JOB_STATUS_LABEL = {
   stalled: "Stalled",
 };
 
+const VIDEO_JOB_STATUS_ICON = {
+  running:                "hourglass",
+  complete:               "circle-check",
+  complete_with_warnings: "triangle-alert",
+  failed:                 "circle-x",
+  stalled:                "circle-pause",
+};
+
 const VIDEO_JOB_STATUS_CLASS = {
   running: "active",
   complete: "done",
@@ -525,8 +526,6 @@ const VIDEO_JOB_STATUS_CLASS = {
 };
 
 function buildVideoJobCard(job) {
-  const sc = VIDEO_JOB_STATUS_CLASS[job.status] || "";
-  const sl = VIDEO_JOB_STATUS_LABEL[job.status] || job.status;
   const isReady = job.status === "complete" || job.status === "complete_with_warnings";
   const pct = Math.round(job.pct || 0);
 
@@ -553,7 +552,8 @@ function buildVideoJobCard(job) {
   card.innerHTML = `
     <div class="dash-job-header">
       <div class="dash-job-top">
-        <span class="job-status${sc ? " " + sc : ""}">${sl}</span>
+        ${jobStatusHTML(job.status, VIDEO_JOB_STATUS_LABEL,
+                        VIDEO_JOB_STATUS_CLASS, VIDEO_JOB_STATUS_ICON)}
         <span class="dash-job-date">${fmtDate(job.created_at)}</span>
       </div>
       <h3 class="dash-job-title">Video reconstruction — ${safeText(job.tier)}</h3>
@@ -674,6 +674,10 @@ function switchTab(tab) {
   document.getElementById("tab-commissions").hidden = tab !== "commissions";
   document.getElementById("tab-bids").hidden = tab !== "bids";
   document.getElementById("tab-video-jobs").hidden = tab !== "video-jobs";
+  // Two of the three panels are `hidden` at render time, and getTotalLength()
+  // on an unrendered element is 0 — so those marks were never measured. Now
+  // that this panel is laid out, they can be.
+  window.FigureSheet?.draw?.(document.getElementById(`tab-${tab}`));
 }
 
 // ── Toast ─────────────────────────────────────────────────────────────────────
@@ -800,6 +804,7 @@ document.addEventListener("DOMContentLoaded", async () => {
           const card = buildJobCard(job);
           commissionsGrid.appendChild(card);
         });
+        window.FigureSheet?.draw?.(commissionsGrid);
       }
 
       // Load maker bids
@@ -817,6 +822,7 @@ document.addEventListener("DOMContentLoaded", async () => {
           const card = buildMakerBidCard(bid);
           bidsGrid.appendChild(card);
         });
+        window.FigureSheet?.draw?.(bidsGrid);
       }
 
       // Load video reconstruction jobs
@@ -834,6 +840,7 @@ document.addEventListener("DOMContentLoaded", async () => {
           const card = buildVideoJobCard(job);
           videoJobsGrid.appendChild(card);
         });
+        window.FigureSheet?.draw?.(videoJobsGrid);
       }
     };
 
