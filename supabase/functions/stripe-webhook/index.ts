@@ -377,10 +377,49 @@ Deno.serve(async (req: Request) => {
     );
     // The ledger keys on the checkout session, but a dispute arrives keyed on
     // the charge — walk back through the PaymentIntent to find it.
+    //
+    // Keep the SESSION, not just its id: for a subscription the session is the
+    // only object in this walk that still names the invoice. See below.
     let sid: string | null = null;
+    let sessionInvoice: string | null = null;
     if (pi) {
       const sessions = await stripe.checkout.sessions.list({ payment_intent: pi, limit: 1 });
-      sid = sessions.data[0]?.id ?? null;
+      const session = sessions.data[0];
+      sid = session?.id ?? null;
+      sessionInvoice = typeof session?.invoice === "string"
+        ? session.invoice
+        // deno-lint-ignore no-explicit-any
+        : ((session?.invoice as any)?.id as string | undefined) ?? null;
+    }
+
+    // ── The 2026-08-18 hole ───────────────────────────────────────────────────
+    //
+    // The paragraph below used to reason: "a one-off Checkout charge has an
+    // invoice of null and a subscription charge has no session, so exactly one
+    // of the two resolves." On api_version 2026-05-27.dahlia BOTH halves of
+    // that are false for a subscription's first charge:
+    //
+    //   charge.invoice            = null      (no longer set on this flow)
+    //   sessions.list({ payment_intent }) → the subscription's OWN session
+    //
+    // So the one id that resolved was the SESSION id, and the allowance row is
+    // keyed on the INVOICE id. revoke_generation_credits was handed `cs_…`,
+    // matched nothing, returned NULL, and logged a line that reads like a
+    // success. Confirmed live: a refunded $19 hobby charge left all 10 granted
+    // credits spendable. Migration 029 §5 was dead code after all.
+    //
+    // Two links are added, because they cover different charges:
+    //   * session.invoice — the first charge of a subscription. Free; the
+    //     session is already fetched above.
+    //   * /v1/invoice_payments — a RENEWAL has no Checkout Session at all, so
+    //     nothing above resolves and `refs` came out empty. This is the only
+    //     charge → invoice link left for that case on this API version.
+    //
+    // Renewals are the worse half: month two onward is pure renewal, so the
+    // clawback would have been permanently dead there while looking healthy.
+    if (pi && !chargeInvoice && !sessionInvoice) {
+      const viaPayments = await invoiceIdForPaymentIntent(pi);
+      if (viaPayments) sessionInvoice = viaPayments;
     }
 
     // Subscription allowances are keyed on the INVOICE id, not a checkout
@@ -409,7 +448,11 @@ Deno.serve(async (req: Request) => {
     // Trying both is free of consequence: revoke_generation_credits returns
     // NULL and writes nothing when an id matches no credit movement, and it is
     // idempotent per id, so the extra call on a commission refund is a no-op.
-    const refs = [sid, chargeInvoice].filter(Boolean) as string[];
+    // Deduped: chargeInvoice and sessionInvoice are the same id whenever both
+    // resolve, and handing the RPC the same id twice would be a wasted call.
+    const refs = [...new Set(
+      [sid, chargeInvoice, sessionInvoice].filter(Boolean) as string[],
+    )];
     if (refs.length === 0) {
       console.warn(`[stripe-webhook] ${event.type}: no checkout session or invoice for charge ${charge.id}`);
       return new Response("ok", { status: 200 });
@@ -573,7 +616,50 @@ Deno.serve(async (req: Request) => {
     return new Response("ok", { status: 200 });
   }
 
-  // ── Subscription state mirror ──────────────────────────────────────────────
+  /**
+ * The invoice a PaymentIntent paid, for charges that have no other link to one.
+ *
+ * stripe@16.12.0 has neither `rawRequest` nor an `invoicePayments` resource, so
+ * this is a direct REST call rather than an SDK method — checked, not assumed:
+ * both are `undefined` on that version. Bumping the SDK to reach them would
+ * change every other Stripe call in this file, which is not a thing to do
+ * inside a clawback fix.
+ *
+ * Returns null on any failure rather than throwing: the caller still has the
+ * other ids to try, and a lookup outage must not turn into a 500 that makes
+ * Stripe retry a refund we may already have processed.
+ */
+async function invoiceIdForPaymentIntent(pi: string): Promise<string | null> {
+  const key = Deno.env.get("STRIPE_SECRET_KEY") ?? "";
+  const qs = new URLSearchParams({
+    "payment[type]": "payment_intent",
+    "payment[payment_intent]": pi,
+    limit: "1",
+  });
+  try {
+    const res = await fetch(`https://api.stripe.com/v1/invoice_payments?${qs}`, {
+      headers: { Authorization: `Bearer ${key}` },
+    });
+    if (!res.ok) {
+      console.error(
+        `[stripe-webhook] invoice_payments lookup for ${pi} returned HTTP ${res.status} — ` +
+        `cannot resolve an invoice for this charge`,
+      );
+      return null;
+    }
+    const body = await res.json();
+    const inv = body?.data?.[0]?.invoice;
+    return typeof inv === "string" ? inv : (inv?.id as string | undefined) ?? null;
+  } catch (err) {
+    console.error(
+      `[stripe-webhook] invoice_payments lookup for ${pi} threw: ` +
+      `${err instanceof Error ? err.message : String(err)}`,
+    );
+    return null;
+  }
+}
+
+// ── Subscription state mirror ──────────────────────────────────────────────
   //
   // maker_subscriptions is a MIRROR of Stripe (migration 029 §1) and these two
   // events are how it stays one. Everything the bid gate reads — status, the
