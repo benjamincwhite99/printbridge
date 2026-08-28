@@ -77,7 +77,16 @@ const SHIPPING = {
   "rest":          { label: "Rest of world", base: 45, per_g: 0.020 },
 };
 
-const PLATFORM_FEE_RATE = 0.08;
+// Buyer-side platform fee. THE DECLARATION LIVES IN app.js, which loads on every
+// page and always before this file. Do NOT write `const PLATFORM_FEE_RATE` here:
+// classic scripts share one global lexical scope, so a second top-level `const`
+// of the same name is a SyntaxError that kills THIS ENTIRE FILE at parse time,
+// silently. That is exactly what commit 2d0bb47 did — the dashboard and the
+// pricing estimator were dead in production for two weeks. Guarded by
+// tests/page-scripts.test.js.
+// Still the same number in four places — grep PLATFORM_FEE_RATE before changing
+// it, because the one in create-checkout-session is the only one that moves money.
+const FEE_RATE = typeof PLATFORM_FEE_RATE === "number" ? PLATFORM_FEE_RATE : 0.08;
 
 function qtyDiscount(qty) {
   if (qty >= 11) return 0.20;
@@ -125,7 +134,7 @@ function calculate() {
   const discountAmt  = preDiscount * discountRate;
   const afterDiscount = preDiscount - discountAmt;
 
-  const platformFee  = afterDiscount * PLATFORM_FEE_RATE;
+  const platformFee  = afterDiscount * FEE_RATE;
   const shippingCost = SHIPPING[region].base + totalWeightG * SHIPPING[region].per_g;
   const total        = afterDiscount + platformFee + shippingCost;
 

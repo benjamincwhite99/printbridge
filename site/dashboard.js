@@ -14,11 +14,16 @@ function fmtPrice(min, max) {
   return `$${min}–$${max}`;
 }
 
-// Buyer-side platform fee, added on top of the maker's bid at checkout.
-// Third copy of this number (site/pricing.js:80 quotes it, and
-// create-checkout-session charges it) — grep PLATFORM_FEE_RATE before changing
-// it, because the one in the edge function is the only one that moves money.
-const PLATFORM_FEE_RATE = 0.08;
+// Buyer-side platform fee. THE DECLARATION LIVES IN app.js, which loads on every
+// page and always before this file. Do NOT write `const PLATFORM_FEE_RATE` here:
+// classic scripts share one global lexical scope, so a second top-level `const`
+// of the same name is a SyntaxError that kills THIS ENTIRE FILE at parse time,
+// silently. That is exactly what commit 2d0bb47 did — the dashboard and the
+// pricing estimator were dead in production for two weeks. Guarded by
+// tests/page-scripts.test.js.
+// Still the same number in four places — grep PLATFORM_FEE_RATE before changing
+// it, because the one in create-checkout-session is the only one that moves money.
+const FEE_RATE = typeof PLATFORM_FEE_RATE === "number" ? PLATFORM_FEE_RATE : 0.08;
 
 // ── Accept bid modal ──────────────────────────────────────────────────────────
 
@@ -56,7 +61,7 @@ function openAcceptModal({ job, bid, onConfirm }) {
   // that takes the money; this is display only. Both round half-up at cents,
   // so they agree to the penny.
   const makerPrice = Number(bid.price) || 0;
-  const platformFee = Math.round(makerPrice * 100 * PLATFORM_FEE_RATE) / 100;
+  const platformFee = Math.round(makerPrice * 100 * FEE_RATE) / 100;
   const buyerTotal = makerPrice + platformFee;
 
   modal.innerHTML = `
@@ -66,7 +71,7 @@ function openAcceptModal({ job, bid, onConfirm }) {
       <div class="accept-row"><span>Commission</span><strong>${safeText(job.title)}</strong></div>
       <div class="accept-row"><span>Maker</span><strong>${safeText(makerLabel)}</strong></div>
       <div class="accept-row"><span>Maker's price</span><strong>$${safeText(makerPrice.toFixed(2))}</strong></div>
-      <div class="accept-row"><span>Platform fee (${Math.round(PLATFORM_FEE_RATE * 100)}%)</span><strong>$${safeText(platformFee.toFixed(2))}</strong></div>
+      <div class="accept-row"><span>Platform fee (${Math.round(FEE_RATE * 100)}%)</span><strong>$${safeText(platformFee.toFixed(2))}</strong></div>
       <div class="accept-row accept-total"><span>Total</span><strong>$${safeText(buyerTotal.toFixed(2))}</strong></div>
       <div class="accept-row"><span>Timeline</span><strong>${safeText(String(bid.days_estimate))} day${bid.days_estimate !== 1 ? "s" : ""}</strong></div>
       ${bid.note ? `<div class="accept-row accept-note"><span>Note</span><span>${safeText(bid.note)}</span></div>` : ""}
