@@ -1081,38 +1081,74 @@ if [ -z "$browser_fns" ]; then
 elif [ -z "$served_origins" ]; then
   bad "THIS CHECK PROVED NOTHING — neither fotoscraft.com nor www.fotoscraft.com served /makers.html itself; cannot tell which origins are real"
 else
-  cors_bad=""; cors_reflect=""; cors_n=0
-  for fn in $browser_fns; do
-    for org in $served_origins; do
-      acao=$(curl -s -X OPTIONS "$URL/functions/v1/$fn" \
+  # Ask for the preflight and judge ONLY what the function itself answered.
+  #
+  # The Supabase gateway sometimes answers a preflight instead of the function.
+  # Observed 2026-08-28: one occurrence in a full suite run, then zero in 125
+  # follow-up probes. Its reply is `access-control-allow-origin: *`, and reading
+  # that as the function's answer flipped this check into a CRITICAL "reflects
+  # any origin" against `mark-shipped`, which was in fact correct — a false
+  # critical on the loudest check in this file is its own kind of failure.
+  #
+  # The two answers are cleanly distinguishable, and the discriminator was
+  # confirmed against production rather than assumed:
+  #   function: HTTP 200, `vary: Accept-Encoding, Origin`  (withCors sets Origin)
+  #   gateway:  HTTP 401, `vary: Accept-Encoding`          (no Origin, ACAO `*`)
+  # So: retry while the gateway is answering, and never score its reply.
+  #
+  # `*` is no longer accepted anywhere below. It used to be tolerated in the
+  # reachability branch, which meant a gateway answer could ALSO score as a
+  # silent PASS — the same transient reading as critical on one side and green
+  # on the other. Only an exact origin match counts now.
+  preflight_acao() {   # fn origin -> prints the function's ACAO; rc 1 if it never answered
+    local fn="$1" org="$2" try h st acao vary
+    for try in 1 2 3; do
+      h=$(curl -s -X OPTIONS "$URL/functions/v1/$fn" \
         -H "Origin: $org" -H "Access-Control-Request-Method: POST" \
         -H "Access-Control-Request-Headers: authorization,content-type" \
-        -D - -o /dev/null 2>/dev/null \
-        | grep -i '^access-control-allow-origin:' | head -1 | cut -d' ' -f2- | tr -d '\r')
-      cors_n=$((cors_n+1))
-      if [ "$acao" != "$org" ] && [ "$acao" != "*" ]; then
-        cors_bad="$cors_bad\n         $fn is unreachable from $org (allow-origin: ${acao:-<absent>})"
+        -D - -o /dev/null 2>/dev/null | tr -d '\r')
+      st=$(echo "$h"   | awk '/^HTTP/{print $2; exit}')
+      acao=$(echo "$h" | grep -i '^access-control-allow-origin:' | head -1 | cut -d' ' -f2-)
+      vary=$(echo "$h" | grep -i '^vary:' | head -1)
+      if [ "$st" = "200" ] && echo "$vary" | grep -qi 'origin'; then
+        echo "$acao"; return 0
+      fi
+    done
+    return 1
+  }
+
+  cors_bad=""; cors_reflect=""; cors_unknown=""; cors_n=0
+  for fn in $browser_fns; do
+    for org in $served_origins; do
+      if acao=$(preflight_acao "$fn" "$org"); then
+        cors_n=$((cors_n+1))
+        [ "$acao" = "$org" ] || \
+          cors_bad="$cors_bad\n         $fn is unreachable from $org (allow-origin: ${acao:-<absent>})"
+      else
+        cors_unknown="$cors_unknown $fn(from ${org#https://})"
       fi
     done
     # Same probe with an origin that must never be allowed. Catches a fix that
     # "works" by echoing whatever the caller sends.
-    eco=$(curl -s -X OPTIONS "$URL/functions/v1/$fn" \
-      -H "Origin: https://evil.example.com" -H "Access-Control-Request-Method: POST" \
-      -H "Access-Control-Request-Headers: authorization,content-type" \
-      -D - -o /dev/null 2>/dev/null \
-      | grep -i '^access-control-allow-origin:' | head -1 | cut -d' ' -f2- | tr -d '\r')
-    if [ "$eco" = "https://evil.example.com" ] || [ "$eco" = "*" ]; then
-      cors_reflect="$cors_reflect $fn"
+    if eco=$(preflight_acao "$fn" "https://evil.example.com"); then
+      cors_n=$((cors_n+1))
+      case "$eco" in
+        "https://evil.example.com"|"*") cors_reflect="$cors_reflect $fn" ;;
+      esac
+    else
+      cors_unknown="$cors_unknown $fn(hostile-probe)"
     fi
   done
 
-  if [ -n "$cors_reflect" ]; then
+  if [ -n "$cors_unknown" ]; then
+    bad "THIS CHECK PROVED NOTHING for:$cors_unknown — the gateway answered the preflight three times running instead of the function (401, no Origin in vary), so there is no function reply to score. Re-run; if it persists, that function is not booting and its CORS is genuinely unverified"
+  elif [ -n "$cors_reflect" ]; then
     bad "AN EDGE FUNCTION REFLECTS ANY ORIGIN —$cors_reflect returned the attacker's own origin (or *). Any site can now make credentialed calls on a signed-in user's behalf. The allowed origins must stay a closed set"
   elif [ -n "$cors_bad" ]; then
     printf '  \033[31mFAIL\033[0m  %b\n' "EDGE FUNCTIONS ARE UNREACHABLE FROM AN ORIGIN THE SITE SERVES — payments/generation are dead for anyone on that hostname:$cors_bad"
     fail=$((fail+1))
   else
-    ok "all $(echo "$browser_fns" | wc -w | tr -d ' ') browser-called functions allow every served origin ($cors_n preflights), and none reflects a hostile origin"
+    ok "all $(echo "$browser_fns" | wc -w | tr -d ' ') browser-called functions allow every served origin, none reflects a hostile origin ($cors_n function-answered preflights)"
   fi
 fi
 
