@@ -13,7 +13,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;700&family=Barlow+Semi+Condensed:wght@600;700;800&display=swap">
     <link rel="stylesheet" href="styles.css?v=19">
-    <link rel="stylesheet" href="figure-sheet.css?v=29">
+    <link rel="stylesheet" href="figure-sheet.css?v=30">
   </head>
   <body data-page="dashboard" class="fs">
     <header class="site-header">
@@ -28,22 +28,22 @@
       </nav>
       <button class="nav-auth" id="nav-auth-btn">Sign in</button>
       <a class="nav-cta" href="create.html">Start a commission</a>
-      <button class="nav-toggle" type="button" aria-label="Toggle navigation" aria-expanded="false">Menu</button>
+      <button class="nav-toggle" type="button" aria-label="Toggle navigation" aria-expanded="false"><span class="nav-toggle-open"><svg class="fc-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 5h16" class="fig-line"/><path d="M4 12h16" class="fig-line"/><path d="M4 19h16" class="fig-line"/></svg></span><span class="nav-toggle-close"><svg class="fc-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M18 6 6 18" class="fig-line"/><path d="m6 6 12 12" class="fig-line"/></svg></span></button>
     </header>
 
     <main>
       <section class="page-hero compact-hero">
         <canvas class="motion-canvas" data-scene="routes" aria-hidden="true"></canvas>
-        <p class="signal-label">My Account</p>
+        <p class="signal-label"><svg class="fc-icon draws" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="10" class="fig-line"/><circle cx="12" cy="10" r="3" class="fig-line"/><path d="M7 20.662V19a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v1.662" class="fig-line"/></svg>My Account</p>
         <h1>Your commissions and bids.</h1>
         <p class="lead">Track every job you've submitted and every bid you've placed, all in one place.</p>
       </section>
 
       <section class="section dashboard-section">
         <div class="dash-tabs" role="tablist">
-          <button class="dash-tab is-active" data-tab="commissions" role="tab" aria-selected="true">My Commissions</button>
-          <button class="dash-tab" data-tab="bids" role="tab" aria-selected="false">My Bids</button>
-          <button class="dash-tab" data-tab="video-jobs" role="tab" aria-selected="false">My Video Jobs</button>
+          <button class="dash-tab is-active" data-tab="commissions" role="tab" aria-selected="true"><svg class="fc-icon draws" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83z" class="fig-line"/><path d="M2 12a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 12" class="fig-line"/><path d="M2 17a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 17" class="fig-line"/></svg>My Commissions</button>
+          <button class="dash-tab" data-tab="bids" role="tab" aria-selected="false"><svg class="fc-icon draws" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M11 15h2a2 2 0 1 0 0-4h-3c-.6 0-1.1.2-1.4.6L3 17" class="fig-line"/><path d="m7 21 1.6-1.4c.3-.4.8-.6 1.4-.6h4c1.1 0 2.1-.4 2.8-1.2l4.6-4.4a2 2 0 0 0-2.75-2.91l-4.2 3.9" class="fig-line"/><path d="m2 16 6 6" class="fig-line"/><circle cx="16" cy="9" r="2.9" class="fig-line"/><circle cx="6" cy="5" r="3" class="fig-line"/></svg>My Bids</button>
+          <button class="dash-tab" data-tab="video-jobs" role="tab" aria-selected="false"><svg class="fc-icon draws" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m16 13 5.223 3.482a.5.5 0 0 0 .777-.416V7.87a.5.5 0 0 0-.752-.432L16 10.5" class="fig-line"/><rect x="2" y="6" width="14" height="12" rx="2" class="fig-line"/></svg>My Video Jobs</button>
         </div>
 
         <!-- Buyer: jobs I've submitted -->
@@ -117,9 +117,9 @@
     <script src="vendor/supabase/supabase.js?v=2.112.3"></script>
     <script src="db.js?v=11"></script>
     <script src="auth.js?v=5"></script>
-    <script src="icons.js?v=1"></script>
+    <script src="icons.js?v=2"></script>
     <script src="app.js?v=33"></script>
-    <script src="dashboard.js?v=11"></script>
+    <script src="dashboard.js?v=12"></script>
     <script src="figure-sheet.js?v=2" defer></script>
   </body>
 </html>

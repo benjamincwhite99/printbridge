@@ -2628,3 +2628,97 @@
    Replaces an ad-hoc 36px circle-and-tick that predates this world and was the
    last rounded, filled, accent-washed shape on the site. */
 .fs .cs-icon .fc-icon { width: 30px; height: 30px; color: var(--ink); }
+
+/* ── Public-page marks ───────────────────────────────────────────────────────
+   The first pass marked only status badges and dashboard empty states, which
+   left ten of eleven pages with no mark at all and a logged-out visitor with
+   none. These are the controls a visitor actually passes through.
+
+   Every one of them is a control or a kicker — never a mark parked above a
+   heading, which DESIGN.md:91 rules out. */
+
+/* Filter pills carry the same glyph as the badge on the card they filter to, so
+   the control and its result read as one system rather than two vocabularies. */
+.fs .filter-pill,
+.fs .mode-tab,
+.fs .dash-tab {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5em;
+}
+
+/* The kicker takes the mark; the heading below it stays clean. */
+.fs .signal-label,
+.fs .fs-figno {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5em;
+}
+
+/* The closing CTA's kicker is set to display:block one rule up (line ~776) so it
+   holds its own line above the heading, and at (0,3,0) that beats the pair
+   above — the mark landed hard against the first letter, spaced by nothing but
+   the tracking. flex keeps the block-level line and the margin under it while
+   letting the gap through. */
+.fs .fs-closing .fs-figno {
+  display: flex;
+  align-items: center;
+  gap: 0.5em;
+}
+
+/* Upload zone: the drop target's affordance was a typed "+". A drawn mark says
+   what it wants — a walk-around video — rather than just "add something". */
+.fs .upload-glyph .fc-icon { width: 28px; height: 28px; color: var(--blueline); }
+
+.fs .no-jobs-msg,
+.fs .feed-empty {
+  display: flex;
+  align-items: center;
+  gap: 0.5em;
+  flex-wrap: wrap;
+}
+
+/* ── Nav toggle ──────────────────────────────────────────────────────────────
+   The one affordance on the site that was still a typed word. The two marks
+   ship WITHOUT .draws: this is persistent chrome, not a figure, and the close
+   mark starts display:none — where the IntersectionObserver that lands
+   .is-drawn never fires, so an armed glyph would sit there with its strokes
+   dashed out of sight. No JS: app.js already toggles .nav-open on the body.
+
+   The button keeps its --d2 padding and its border-left; min-width holds it to
+   the height of the bar so losing the word "Menu" squares the cell off rather
+   than shrinking the header's last column under the tap-target floor. */
+.fs .nav-toggle {
+  min-width: var(--bar);
+  justify-content: center;
+}
+.fs .nav-toggle .fc-icon {
+  width: 1.5em;
+  height: 1.5em;
+  vertical-align: 0;
+}
+.fs .nav-toggle-open,
+.fs .nav-toggle-close { display: inline-flex; }
+.fs .nav-toggle-close,
+.fs.nav-open .nav-toggle-open { display: none; }
+.fs.nav-open .nav-toggle-close { display: inline-flex; }
+
+/* ── Card meta ───────────────────────────────────────────────────────────────
+   Price and timeline only. Both card types carry both fields, so the pair reads
+   the same on a marketplace tile and a dashboard row; bid counts and material
+   chips stay bare, because four marks on a four-item row is a parade, not a
+   scan.
+
+   Sized at 1em, not the 1.25em default: this row is --t-letter uppercase
+   lettering, where a mark set larger than its line reads as an illustration.
+   Spaced with a margin rather than flex + gap deliberately — one of these spans
+   is "Your bid: <strong>$45</strong>", and under inline-flex the text node and
+   the <strong> become separate flex items with the gap driven between them. */
+.fs .job-meta .fc-icon,
+.fs .dash-job-meta .fc-icon {
+  width: 1em;
+  height: 1em;
+  margin-right: 0.4em;
+  vertical-align: -0.14em;
+}

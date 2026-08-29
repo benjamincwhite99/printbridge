@@ -16,7 +16,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;700&family=Barlow+Semi+Condensed:wght@600;700;800&display=swap">
     <link rel="stylesheet" href="styles.css?v=19">
-    <link rel="stylesheet" href="figure-sheet.css?v=29">
+    <link rel="stylesheet" href="figure-sheet.css?v=30">
   </head>
   <body data-page="makers" class="fs">
     <header class="site-header">
@@ -31,7 +31,7 @@
       </nav>
       <button class="nav-auth" id="nav-auth-btn">Sign in</button>
       <a class="nav-cta" href="create.html">Start a commission</a>
-      <button class="nav-toggle" type="button" aria-label="Toggle navigation" aria-expanded="false">Menu</button>
+      <button class="nav-toggle" type="button" aria-label="Toggle navigation" aria-expanded="false"><span class="nav-toggle-open"><svg class="fc-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 5h16" class="fig-line"/><path d="M4 12h16" class="fig-line"/><path d="M4 19h16" class="fig-line"/></svg></span><span class="nav-toggle-close"><svg class="fc-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M18 6 6 18" class="fig-line"/><path d="m6 6 12 12" class="fig-line"/></svg></span></button>
     </header>
 
     <main>
@@ -128,7 +128,7 @@
           <div id="view-feed" hidden>
             <div class="feed-header reveal">
               <div>
-                <span class="fs-figno" style="color:var(--blueline)">Matched jobs</span>
+                <span class="fs-figno" style="color:var(--blueline)"><svg class="fc-icon draws" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><polyline points="22 12 16 12 14 15 10 15 8 12 2 12" class="fig-line"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z" class="fig-line"/></svg>Matched jobs</span>
                 <h2 id="feed-greeting"></h2>
                 <p id="feed-summary" class="lead"></p>
               </div>
@@ -136,7 +136,7 @@
             </div>
 
             <div class="maker-feed" id="maker-feed" role="list"></div>
-            <p id="feed-empty" class="feed-empty" hidden>No matching jobs right now — check back soon or edit your profile to broaden your materials.</p>
+            <p id="feed-empty" class="feed-empty" hidden><svg class="fc-icon draws" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m21 21-4.34-4.34" class="fig-line"/><circle cx="11" cy="11" r="8" class="fig-line"/></svg>No matching jobs right now — check back soon or edit your profile to broaden your materials.</p>
           </div>
 
         </div>
@@ -160,19 +160,19 @@
 
           <div class="price-grid">
             <article class="price-card" data-plan="hobby">
-              <p class="signal-label">Hobby</p>
+              <p class="signal-label"><svg class="fc-icon draws" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8" class="fig-line"/><path d="M3 10a2 2 0 0 1 .709-1.528l7-6a2 2 0 0 1 2.582 0l7 6A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" class="fig-line"/></svg>Hobby</p>
               <h2>$19/mo</h2>
               <p>10 model generations included every month, plus the right to bid on any open commission.</p>
               <button type="button" class="button button-primary mk-plan-btn" data-plan="hobby">Subscribe</button>
             </article>
             <article class="price-card featured" data-plan="shop">
-              <p class="signal-label">Shop</p>
+              <p class="signal-label"><svg class="fc-icon draws" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M15 21v-5a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v5" class="fig-line"/><path d="M17.774 10.31a1.12 1.12 0 0 0-1.549 0 2.5 2.5 0 0 1-3.451 0 1.12 1.12 0 0 0-1.548 0 2.5 2.5 0 0 1-3.452 0 1.12 1.12 0 0 0-1.549 0 2.5 2.5 0 0 1-3.77-3.248l2.889-4.184A2 2 0 0 1 7 2h10a2 2 0 0 1 1.653.873l2.895 4.192a2.5 2.5 0 0 1-3.774 3.244" class="fig-line"/><path d="M4 10.95V19a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8.05" class="fig-line"/></svg>Shop</p>
               <h2>$49/mo</h2>
               <p>28 model generations included every month — for a working print shop taking on regular commissions.</p>
               <button type="button" class="button button-primary mk-plan-btn" data-plan="shop">Subscribe</button>
             </article>
             <article class="price-card" data-plan="studio">
-              <p class="signal-label">Studio</p>
+              <p class="signal-label"><svg class="fc-icon draws" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="16" r="0.85" class="fig-dot"/><circle cx="16" cy="16" r="0.85" class="fig-dot"/><path d="M3 19a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V8.5a.5.5 0 0 0-.769-.422l-4.462 2.844A.5.5 0 0 1 15 10.5v-2a.5.5 0 0 0-.769-.422L9.77 10.922A.5.5 0 0 1 9 10.5V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2z" class="fig-line"/><circle cx="8" cy="16" r="0.85" class="fig-dot"/></svg>Studio</p>
               <h2>$149/mo</h2>
               <p>85 model generations included every month — for a studio running several jobs at once.</p>
               <button type="button" class="button button-primary mk-plan-btn" data-plan="studio">Subscribe</button>
@@ -214,7 +214,7 @@
     <script src="vendor/supabase/supabase.js?v=2.112.3"></script>
     <script src="db.js?v=11"></script>
     <script src="auth.js?v=5"></script>
-    <script src="icons.js?v=1"></script>
+    <script src="icons.js?v=2"></script>
     <script src="app.js?v=33"></script>
     <script src="makers.js?v=6"></script>
     <script src="figure-sheet.js?v=2" defer></script>

@@ -302,8 +302,8 @@ function buildJobCard(job) {
       </div>
       <h3 class="dash-job-title">${safeText(job.title)}</h3>
       <div class="dash-job-meta">
-        <span>${fmtPrice(job.price_min, job.price_max)}</span>
-        <span>${job.timeline_days ? `${job.timeline_days}d timeline` : ""}</span>
+        <span>${fcIcon("banknote")}${fmtPrice(job.price_min, job.price_max)}</span>
+        <span>${job.timeline_days ? `${fcIcon("clock")}${job.timeline_days}d timeline` : ""}</span>
         ${(job.materials || []).map((m) => `<span class="dash-chip">${safeText(m)}</span>`).join("")}
       </div>
       ${shipBlock}
@@ -420,8 +420,8 @@ function buildMakerBidCard(bid) {
       </div>
       <h3 class="dash-job-title">${safeText(job.title || "Commission")}</h3>
       <div class="dash-job-meta">
-        <span>Your bid: <strong>$${safeText(String(bid.price))}</strong></span>
-        <span>${safeText(String(bid.days_estimate))}d timeline</span>
+        <span>${fcIcon("banknote")}Your bid: <strong>$${safeText(String(bid.price))}</strong></span>
+        <span>${fcIcon("clock")}${safeText(String(bid.days_estimate))}d timeline</span>
         ${bid.specialty ? `<span class="dash-chip">${safeText(specialtyLabel)}</span>` : ""}
       </div>
       ${bid.note ? `<p class="dash-bid-note-display">"${safeText(bid.note)}"</p>` : ""}

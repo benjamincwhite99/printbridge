@@ -16,7 +16,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;700&family=Barlow+Semi+Condensed:wght@600;700;800&display=swap">
     <link rel="stylesheet" href="styles.css?v=19">
-    <link rel="stylesheet" href="figure-sheet.css?v=29">
+    <link rel="stylesheet" href="figure-sheet.css?v=30">
   </head>
   <!-- `is-intake` is the page before anything has been reconstructed: one card,
        the drop zone and the sequence it starts. Every control that describes a
@@ -37,7 +37,7 @@
       </nav>
       <button class="nav-auth" id="nav-auth-btn">Sign in</button>
       <a class="nav-cta" href="create.html">Start a commission</a>
-      <button class="nav-toggle" type="button" aria-label="Toggle navigation" aria-expanded="false">Menu</button>
+      <button class="nav-toggle" type="button" aria-label="Toggle navigation" aria-expanded="false"><span class="nav-toggle-open"><svg class="fc-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 5h16" class="fig-line"/><path d="M4 12h16" class="fig-line"/><path d="M4 19h16" class="fig-line"/></svg></span><span class="nav-toggle-close"><svg class="fc-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M18 6 6 18" class="fig-line"/><path d="m6 6 12 12" class="fig-line"/></svg></span></button>
     </header>
 
     <main>
@@ -57,13 +57,13 @@
           </div>
 
           <div class="mode-tabs" role="tablist" aria-label="Request type">
-            <button class="mode-tab is-active" type="button" data-mode="video">Video</button>
-            <button class="mode-tab" type="button" data-mode="model">Model</button>
+            <button class="mode-tab is-active" type="button" data-mode="video"><svg class="fc-icon draws" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m16 13 5.223 3.482a.5.5 0 0 0 .777-.416V7.87a.5.5 0 0 0-.752-.432L16 10.5" class="fig-line"/><rect x="2" y="6" width="14" height="12" rx="2" class="fig-line"/></svg>Video</button>
+            <button class="mode-tab" type="button" data-mode="model"><svg class="fc-icon draws" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z" class="fig-line"/><path d="m3.3 7 8.7 5 8.7-5" class="fig-line"/><path d="M12 22V12" class="fig-line"/></svg>Model</button>
           </div>
 
           <label class="upload-zone" for="file-input">
             <input id="file-input" type="file" accept=".mp4,.mov,.m4v">
-            <span class="upload-glyph">+</span>
+            <span class="upload-glyph"><svg class="fc-icon draws" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m16 13 5.223 3.482a.5.5 0 0 0 .777-.416V7.87a.5.5 0 0 0-.752-.432L16 10.5" class="fig-line"/><rect x="2" y="6" width="14" height="12" rx="2" class="fig-line"/></svg></span>
             <span id="upload-label">Drop a walk-around video or browse</span>
             <small id="file-name">MP4, MOV, or M4V</small>
           </label>
@@ -138,7 +138,7 @@
 
           <div class="quote-block" id="quote-block" hidden>
             <div class="quote-total">$<span id="quote-total">—</span></div>
-            <p class="signal-label">Estimated cost</p>
+            <p class="signal-label"><svg class="fc-icon draws" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect width="20" height="12" x="2" y="6" rx="2" class="fig-line"/><circle cx="12" cy="12" r="2" class="fig-line"/><circle cx="6" cy="12" r="0.85" class="fig-dot"/><circle cx="18" cy="12" r="0.85" class="fig-dot"/></svg>Estimated cost</p>
 
             <div class="calc-rows">
               <div class="calc-row"><span>Material + machine time</span><span id="q-material">—</span></div>
@@ -206,7 +206,7 @@
     <script src="vendor/supabase/supabase.js?v=2.112.3"></script>
     <script src="db.js?v=11"></script>
     <script src="auth.js?v=5"></script>
-    <script src="icons.js?v=1"></script>
+    <script src="icons.js?v=2"></script>
     <script src="app.js?v=33"></script>
     <script src="figure-sheet.js?v=2" defer></script>
   </body>

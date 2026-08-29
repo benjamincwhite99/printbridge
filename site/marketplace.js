@@ -75,9 +75,9 @@ function jobCard(job) {
     <h3 class="job-card-title">${safeText(displayTitle)}</h3>
     <p>${safeText(desc)}</p>
     <div class="job-meta">
-      <span>${priceLabel(job)}</span>
+      <span>${fcIcon("banknote")}${priceLabel(job)}</span>
       <span>${safeText(String(job.bids ?? job.bids_count ?? 0))} bid${(job.bids ?? job.bids_count ?? 0) !== 1 ? "s" : ""}</span>
-      <span>${safeText(String(job.timeline_days))}d</span>
+      <span>${fcIcon("clock")}${safeText(String(job.timeline_days))}d</span>
       ${(job.materials || []).map((m) => `<span>${safeText(m)}</span>`).join("")}
     </div>
     <button class="job-view-btn">View details</button>
@@ -104,8 +104,11 @@ async function renderJobs(animate) {
   if (!list.length) {
     const empty = document.createElement("p");
     empty.className = "no-jobs-msg";
-    empty.textContent = "No jobs match the current filters.";
+    // Fixed string, no interpolation — safe to build as markup so it can carry
+    // the same mark the makers feed uses for its own empty state.
+    empty.innerHTML = `${fcIcon("search")}<span>No jobs match the current filters.</span>`;
     grid.appendChild(empty);
+    window.FigureSheet?.draw?.(empty);
     return;
   }
 
