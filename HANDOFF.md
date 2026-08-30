@@ -368,6 +368,18 @@ Buyer: dashboard.html → My Commissions
       returns zero bids on every commission. Longest-lead item; start now.
 - [ ] **Run the video path end to end** — `VIDEO-FLOW-HANDOFF.md §7`'s seven checks
       have still never executed, and the last production attempt (2026-08-09) failed.
+- [ ] **Redirect www -> apex (Cloudflare dashboard, ~2 min).** Both hostnames
+      currently serve 200, so the whole site exists twice with no canonical signal.
+      This CANNOT be done in `site/_redirects` — Pages matches on path, not host, so
+      a full-URL source is silently inert (tried and verified inert 2026-08-30; see
+      the comment in that file). Do it at the zone level:
+      Rules -> Redirect Rules -> If hostname equals `www.fotoscraft.com`, then
+      301 to `concat("https://fotoscraft.com", http.request.uri.path)`, preserve
+      query string. Leave www as a Pages custom domain so existing links 301 rather
+      than break. **Do this before Google Search Console below.**
+- [ ] **DMARC `rua=`.** `_dmarc.fotoscraft.com` is `v=DMARC1; p=none;` with no
+      reporting address, so the staged p=none -> p=quarantine rollout has never had
+      any data to act on. One TXT record change.
 - [ ] Google Search Console — verify domain (DNS TXT), submit sitemap, request indexing per page. Do LAST.
       (`robots.txt` no longer Disallows `/create`, and the sitemap now lists
       extensionless apex URLs plus `/privacy` and `/terms` — fixed 2026-08-30, so the
