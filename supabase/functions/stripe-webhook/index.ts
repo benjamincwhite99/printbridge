@@ -24,8 +24,9 @@
 //                   invoice.paid
 //                   customer.subscription.updated
 //                   customer.subscription.deleted
+//                   account.updated            (Connect, migration 034)
 //
-// All seven, not just the first. Each of the other six is the sole trigger for
+// All eight, not just the first. Each of the other six is the sole trigger for
 // a branch below, so an unsubscribed event does not fail — it makes that branch
 // dead code that logs nothing and never errors. That is how the clawback path
 // sat inert for four days after being deployed. The test-mode endpoint
@@ -360,6 +361,54 @@ Deno.serve(async (req: Request) => {
   // they are never delivered and this branch is unreachable — silently, since
   // an event that does not arrive cannot log. Subscribed on the test-mode
   // endpoint as of 2026-08-12; still to do on the live endpoint when it exists.
+  // ── Connected account state (migration 034) ───────────────────────────
+  //
+  // Stripe is the source of truth for whether a maker can be paid; this table
+  // is only a MIRROR, exactly like maker_subscriptions. Onboarding writes it
+  // once optimistically so the maker is not staring at a stale card, and this
+  // is what keeps it right afterwards — KYC review finishing hours later, a
+  // bank account failing verification, a document expiring and payouts being
+  // switched back off. Without this branch a maker who was verified last month
+  // and restricted yesterday would still pass the bid gate.
+  //
+  // Matched on the Stripe account id, never on anything client-supplied. The
+  // account object arrives from a signature-verified Stripe event.
+  if (event.type === "account.updated") {
+    const acct = event.data.object as Stripe.Account;
+    const supaAcct = createClient(
+      Deno.env.get("SUPABASE_URL") ?? "",
+      Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? ""
+    );
+    const { data: rows, error } = await supaAcct
+      .from("maker_payout_accounts")
+      .update({
+        charges_enabled: !!acct.charges_enabled,
+        payouts_enabled: !!acct.payouts_enabled,
+        details_submitted: !!acct.details_submitted,
+        disabled_reason: acct.requirements?.disabled_reason?.slice(0, 200) ?? null,
+        updated_at: new Date().toISOString(),
+      })
+      .eq("stripe_account_id", acct.id)
+      .select("user_id");
+
+    if (error) {
+      console.error(`[stripe-webhook] account.updated mirror failed acct=${acct.id}: ${error.message}`);
+      return new Response("DB error", { status: 500 }); // 5xx -> Stripe retries
+    }
+    // Zero rows is not an error and must not 500 into a retry loop: the
+    // platform's own account, or a connected account created outside this
+    // system, will emit these too and we simply do not track them.
+    if (!rows?.length) {
+      console.log(`[stripe-webhook] account.updated for untracked acct=${acct.id} — ignored`);
+      return new Response("ok", { status: 200 });
+    }
+    console.log(
+      `[stripe-webhook] account.updated acct=${acct.id} payouts=${!!acct.payouts_enabled} ` +
+      `charges=${!!acct.charges_enabled} submitted=${!!acct.details_submitted}`
+    );
+    return new Response("ok", { status: 200 });
+  }
+
   if (event.type === "charge.refunded" || event.type === "charge.dispute.created") {
     const charge = event.data.object as Stripe.Charge;
     const pi = typeof charge.payment_intent === "string" ? charge.payment_intent : null;
@@ -390,6 +439,74 @@ Deno.serve(async (req: Request) => {
         ? session.invoice
         // deno-lint-ignore no-explicit-any
         : ((session?.invoice as any)?.id as string | undefined) ?? null;
+    }
+
+    // ── Commission escrow: a refunded/disputed commission must not pay out ──
+    //
+    // This is separate from the credit clawback below and resolves first,
+    // because a commission checkout session is never also a credit purchase —
+    // if a job matches this session, the rest of this branch has nothing to do.
+    //
+    // Three cases, and only one of them involves Stripe:
+    //   held / failed  — the money never left the platform. Marking it reversed
+    //                    is the whole of the work, and it also takes the row out
+    //                    of the auto-release sweep, which would otherwise pay
+    //                    the maker for a job the buyer just got refunded for.
+    //                    THAT is the bug this branch exists to prevent.
+    //   released       — the maker already has it. Reverse the transfer.
+    //   releasing      — a release is in flight right now. Do NOT guess: a
+    //                    reversal racing a transfer can double-reverse or
+    //                    reverse nothing. Leave it for a human, loudly.
+    if (sid) {
+      const { data: escrowJob } = await supaRev
+        .from("jobs")
+        .select("id, payout_status, payout_id")
+        .eq("stripe_session_id", sid)
+        .maybeSingle();
+
+      if (escrowJob) {
+        const st = escrowJob.payout_status as string | null;
+
+        if (st === "releasing") {
+          console.error(
+            `[stripe-webhook] REFUND DURING RELEASE job=${escrowJob.id} session=${sid} — ` +
+            `a transfer is in flight; reverse it by hand and set payout_status. NOT auto-reversed.`
+          );
+          return new Response("ok", { status: 200 });
+        }
+
+        if (st === "released" && escrowJob.payout_id) {
+          try {
+            // Idempotent on the job: a redelivered refund event returns the
+            // same reversal rather than clawing back twice.
+            await stripe.transfers.createReversal(
+              escrowJob.payout_id as string,
+              { metadata: { fc_job_id: escrowJob.id, fc_reason: event.type } },
+              { idempotencyKey: `fc-payout-reverse-${escrowJob.id}` },
+            );
+          } catch (err: unknown) {
+            const msg = err instanceof Error ? err.message : String(err);
+            console.error(
+              `[stripe-webhook] TRANSFER REVERSAL FAILED job=${escrowJob.id} ` +
+              `transfer=${escrowJob.payout_id}: ${msg} — the maker keeps funds for a refunded job`
+            );
+            return new Response("Reversal failed", { status: 500 }); // 5xx -> Stripe retries
+          }
+        }
+
+        const { error: revErr } = await supaRev
+          .from("jobs")
+          .update({ payout_status: "reversed", updated_at: new Date().toISOString() })
+          .eq("id", escrowJob.id);
+        if (revErr) {
+          console.error(`[stripe-webhook] could not mark job=${escrowJob.id} reversed: ${revErr.message}`);
+          return new Response("DB error", { status: 500 });
+        }
+        console.log(
+          `[stripe-webhook] escrow reversed job=${escrowJob.id} from=${st ?? "null"} event=${event.type}`
+        );
+        return new Response("ok", { status: 200 });
+      }
     }
 
     // ── The 2026-08-18 hole ───────────────────────────────────────────────────
@@ -1080,6 +1197,13 @@ async function invoiceIdForPaymentIntent(pi: string): Promise<string | null> {
       status: "in_progress",
       accepted_bid_id: bidId,
       accepted_maker_id: bid.bidder_id,
+      // Escrow (migration 034). The buyer has paid the PLATFORM; the money is
+      // not the maker's yet and does not become theirs until the buyer confirms
+      // delivery or the 14-day auto-release window expires. Set in the same
+      // statement as paid_at so there is no window in which a job is paid but
+      // carries no payout state — a job in that window is invisible to both the
+      // release path and the operator's 'needs attention' index.
+      payout_status: "held",
       updated_at: new Date().toISOString(),
     })
     .eq("id", jobId)

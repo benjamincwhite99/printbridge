@@ -326,7 +326,11 @@ const db = {
       // Returns only the jobs this user is the owner or the hired maker of.
       // A plain bidder matches no SELECT policy here and simply gets no row,
       // which is the point — an empty result is success, not an error.
-      _client.from("jobs").select("id, file_url").in("id", jobIds),
+      //
+      // The payout columns ride along on the same RLS grant: a losing bidder
+      // cannot see whether someone else got paid, and the hired maker can see
+      // their own money. Cheaper than a second round trip for two columns.
+      _client.from("jobs").select("id, file_url, payout_status, payout_released_at").in("id", jobIds),
       // Same shape, same reasoning, one table over: migration 024's "Hired
       // maker reads shipment" is the only policy that can match here, so a
       // losing bidder asking for every job they ever bid on gets an empty list
@@ -340,6 +344,8 @@ const db = {
     for (const f of files.data || []) {
       const entry = byId.get(f.id) || { id: f.id };
       entry.file_url = f.file_url;
+      entry.payout_status = f.payout_status;
+      entry.payout_released_at = f.payout_released_at;
       byId.set(f.id, entry);
     }
     for (const [jobId, shipment] of shipments) {
@@ -368,9 +374,18 @@ const db = {
     return result;
   },
 
+  // `complete` is deliberately NOT accepted here any more. Under escrow
+  // (migration 034) closing a commission releases the maker's money, so
+  // migration 035 forbids every authenticated role from writing
+  // status='complete' — only release-payout, under the service role, can. A
+  // direct PATCH would now be rejected by the trigger with a message written
+  // for a developer, so refuse it here where the message can be useful.
   async updateJobStatus(jobId, newStatus) {
     if (!_client) return { error: { message: "DB not configured" } };
-    if (!["delivered", "complete"].includes(newStatus)) {
+    if (newStatus === "complete") {
+      return { error: { message: "Use db.releasePayout() to close a commission." } };
+    }
+    if (newStatus !== "delivered") {
       return { error: { message: "Invalid status" } };
     }
     const result = await _client
@@ -420,6 +435,89 @@ const db = {
       return { data: payload, error: null };
     } catch (err) {
       console.warn("[db] markShipped:", err);
+      return { error: { message: "Network error — please try again." } };
+    }
+  },
+
+  // The signed-in maker's Stripe connected-account mirror, or null.
+  //
+  // Read-only by construction: maker_payout_accounts has a SELECT policy for
+  // your own row and no write policy at all (migration 034). Everything that
+  // changes it goes through create-connect-onboarding or the account.updated
+  // webhook. Never treat these booleans as authority — they are a copy of
+  // Stripe's answer, and the bid gate asks the database, not this.
+  async getPayoutAccount(userId) {
+    if (!_client || !userId) return { data: null, error: null };
+    const result = await _client
+      .from("maker_payout_accounts")
+      .select("stripe_account_id, charges_enabled, payouts_enabled, details_submitted, disabled_reason")
+      .eq("user_id", userId)
+      .maybeSingle();
+    if (result.error) console.warn("[db] getPayoutAccount:", result.error.message);
+    return result;
+  },
+
+  // Start (or resume, or return to) Stripe Connect onboarding.
+  //
+  // Returns a URL the caller must send the maker to. `country` is only read the
+  // first time, when the connected account is created, and CANNOT be changed
+  // afterwards — Stripe fixes an Express account's country at creation.
+  async startPayoutSetup(country) {
+    if (!_client) return { error: { message: "DB not configured" } };
+    const cfg = window.FC_CONFIG || {};
+    if (!cfg.supabaseUrl) return { error: { message: "Not configured" } };
+
+    const session = await _client.auth.getSession();
+    const token = session.data?.session?.access_token;
+    if (!token) return { error: { message: "Not signed in — please reload and try again." } };
+
+    try {
+      const res = await fetch(`${cfg.supabaseUrl}/functions/v1/create-connect-onboarding`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+        body: JSON.stringify(country ? { country } : {}),
+      });
+      const payload = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        console.warn("[db] startPayoutSetup:", payload.error || res.status);
+        return { error: { message: payload.error || "Could not start payout setup" } };
+      }
+      return { data: payload, error: null };
+    } catch (err) {
+      console.warn("[db] startPayoutSetup:", err);
+      return { error: { message: "Network error — please try again." } };
+    }
+  },
+
+  // Close a commission and release escrow to the maker.
+  //
+  // This replaced a direct `status = 'complete'` PATCH. The button means "pay
+  // the maker" now, not "tidy up my dashboard", which is why it goes through a
+  // function that re-derives ownership and payment state server-side before it
+  // moves any money.
+  async releasePayout(jobId) {
+    if (!_client) return { error: { message: "DB not configured" } };
+    const cfg = window.FC_CONFIG || {};
+    if (!cfg.supabaseUrl) return { error: { message: "Not configured" } };
+
+    const session = await _client.auth.getSession();
+    const token = session.data?.session?.access_token;
+    if (!token) return { error: { message: "Not signed in — please reload and try again." } };
+
+    try {
+      const res = await fetch(`${cfg.supabaseUrl}/functions/v1/release-payout`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ jobId }),
+      });
+      const payload = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        console.warn("[db] releasePayout:", payload.error || res.status);
+        return { error: { message: payload.error || "Could not close the commission" } };
+      }
+      return { data: payload, error: null };
+    } catch (err) {
+      console.warn("[db] releasePayout:", err);
       return { error: { message: "Network error — please try again." } };
     }
   },

@@ -60,10 +60,20 @@
               <h2>For makers</h2>
               <ul>
                 <li>A bid is an offer to produce the buyer's commission at the price, materials, and lead time you specify. Once a buyer accepts and pays, you're committed to delivering what you quoted.</li>
-                <li>Placing a bid requires an active maker plan; browsing and viewing jobs stays free. Makers who registered before this requirement took effect are grandfathered and can keep bidding at no cost. See "Maker plans" below.</li>
+                <li>Placing a bid requires an active maker plan and a completed payout account; browsing and viewing jobs stays free. Makers who registered before the plan requirement took effect are grandfathered and can keep bidding at no cost. See "Maker plans" and "Getting paid" below.</li>
                 <li>The platform commission is added to the buyer's total at checkout — it isn't deducted from your bid. You receive the full price you quoted, shown in your dashboard. There are no charges for bids that aren't accepted.</li>
                 <li>You're responsible for the safety, quality, and legality of what you produce and ship, including compliance with any regulations that apply to the materials or objects you're printing.</li>
                 <li>Your maker profile (specialty, materials, region, rate) is public, and bids you place are shown under your real profile name — impersonation or misrepresenting your capabilities isn't allowed.</li>
+              </ul>
+
+              <h2>Getting paid</h2>
+              <ul>
+                <li>Payouts are handled by Stripe. Before you can bid, you'll complete a short Stripe onboarding so we know where to send your money — Stripe collects your identity and bank details directly, and we never see or store them. The country you choose is fixed at that point and can't be changed later.</li>
+                <li>When a buyer pays, the funds are held by FotosCraft rather than sent to you immediately. This is what lets us stand behind the order if something goes wrong, and it's what "buyer protection" means at checkout.</li>
+                <li>Your payment is released to your Stripe account when the buyer confirms delivery. If the buyer doesn't confirm and doesn't raise a problem, it releases automatically <strong>14 days</strong> after you mark the commission delivered or shipped, so an unresponsive buyer can't hold your money indefinitely.</li>
+                <li>Once released, the money moves to your bank on Stripe's normal payout schedule for your country. You can reach payout history and change your bank details from your dashboard.</li>
+                <li>If a buyer is refunded or wins a payment dispute, the corresponding payment is reversed — funds still held are simply not released, and funds already released may be reversed from your Stripe account. We'll always tell you why.</li>
+                <li>You're responsible for your own taxes on what you earn. We don't withhold anything.</li>
               </ul>
 
               <h2>Maker plans</h2>
@@ -80,6 +90,7 @@
 
               <h2>Payments</h2>
               <p>All payments are processed by Stripe. FotosCraft never handles your card details directly. The total shown at checkout includes the maker's price plus a platform fee, shown as a line item before you confirm.</p>
+              <p>Your payment is held by FotosCraft until you confirm the commission was delivered — the maker isn't paid before then. If you don't confirm and don't raise a problem, it's released to the maker automatically 14 days after they mark it delivered or shipped.</p>
 
               <h2>Prohibited use</h2>
               <p>Don't use FotosCraft to commission or produce anything illegal, to defraud another user, to scrape or abuse the platform, or to circumvent the fees or protections described here.</p>
@@ -119,7 +130,7 @@
 
     <script src="config.js"></script>
     <script src="vendor/supabase/supabase.js?v=2.112.3"></script>
-    <script src="db.js?v=12"></script>
+    <script src="db.js?v=13"></script>
     <script src="auth.js?v=6"></script>
     <script src="icons.js?v=2"></script>
     <script src="app.js?v=34"></script>

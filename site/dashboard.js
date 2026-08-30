@@ -283,8 +283,12 @@ function buildJobCard(job) {
 
   // 'shipped' as well as 'delivered' — the physical path ends with the maker
   // handing the parcel to a carrier, and only the buyer can say it arrived.
+  // The label says what the button now does. Under escrow it is not a filing
+  // action — it hands the maker their money, and the buyer should know that
+  // before they click, not after.
   const confirmBtn = AWAITING_CONFIRMATION.includes(job.status)
-    ? `<button class="button button-primary dash-confirm-delivery-btn" style="margin-top:0.75rem">Confirm delivery &amp; close job</button>`
+    ? `<button class="button button-primary dash-confirm-delivery-btn" style="margin-top:0.75rem">Confirm delivery &amp; pay the maker</button>
+       <p class="small-note" style="margin-top:0.4rem">Your payment is held by FotosCraft until you confirm. If you don't, it releases automatically 14 days after the maker marks it sent.</p>`
     : "";
 
   // Only worth showing once a maker can actually see it too — before payment
@@ -345,18 +349,21 @@ function buildJobCard(job) {
     card.querySelector(".dash-confirm-delivery-btn")?.addEventListener("click", async (e) => {
       const btn = e.currentTarget;
       btn.disabled = true;
-      btn.textContent = "Closing job…";
-      const { error } = await window.db.updateJobStatus(job.id, "complete");
+      btn.textContent = "Releasing payment…";
+      // Not a status write any more — this moves money, so it goes through
+      // release-payout, which re-derives ownership and the payment state
+      // server-side. See db.js releasePayout and migration 035.
+      const { error } = await window.db.releasePayout(job.id);
       if (error) {
         btn.disabled = false;
-        btn.textContent = "Confirm delivery & close job";
-        showToast("Error — please try again");
+        btn.textContent = "Confirm delivery & pay the maker";
+        showToast(error.message || "Error — please try again");
       } else {
         btn.replaceWith(buildShareCard(job));
         setJobStatus(card.querySelector(".job-status"), "complete",
                      STATUS_LABEL, STATUS_CLASS, JOB_STATUS_ICON);
         window.posthog?.capture("delivery_confirmed", { job_id: job.id });
-        showToast("Job complete! Thank you for using FotosCraft.");
+        showToast("Payment released to the maker. Thank you for using FotosCraft.");
       }
     });
   }
@@ -386,6 +393,26 @@ function buildMakerBidCard(bid) {
   // somewhere to post it to, this is a job that gets posted.
   const shipment = isAccepted ? (job.shipment || null) : null;
   const shipBlock = buildShipBlock(shipment);
+
+  // Where the maker's money is. Only ever rendered for the hired maker — the
+  // payout columns arrive through the same RLS grant as file_url, so a losing
+  // bidder has nothing here to render (db.js getBidsByBidder).
+  //
+  // 'releasing' and 'failed' deliberately read the same to the maker: both mean
+  // "we are on it", and neither is something they can act on. The distinction
+  // that matters is an operator's, and it lives in the logs and the
+  // jobs_payout_attention_idx index, not on this card.
+  const payoutBlock = isAccepted && job.payout_status
+    ? `<p class="small-note dash-payout-note" style="margin-top:0.5rem">${
+        job.payout_status === "released"
+          ? `${fcIcon("banknote")}Paid${job.payout_released_at ? ` on ${safeText(fmtSubDate(job.payout_released_at) || "")}` : ""} — on its way to your bank.`
+          : job.payout_status === "reversed"
+            ? `${fcIcon("circle-x")}This payment was refunded to the buyer.`
+            : job.payout_status === "held"
+              ? `${fcIcon("lock")}Payment is held by FotosCraft and released when the buyer confirms delivery — or automatically 14 days after you mark it sent.`
+              : `${fcIcon("hourglass")}Payment is being released.`
+      }</p>`
+    : "";
 
   // Physical work closes out through the tracking form; digital keeps the
   // original one-click "Mark as delivered".
@@ -426,6 +453,7 @@ function buildMakerBidCard(bid) {
       </div>
       ${bid.note ? `<p class="dash-bid-note-display">"${safeText(bid.note)}"</p>` : ""}
       ${shipBlock}
+      ${payoutBlock}
       ${downloadBtn}${markDeliveredBtn}${shipForm}${awaitingLabel}
     </div>
   `;
@@ -639,6 +667,81 @@ async function renderMakerSubStatus(user) {
   bar.hidden = false;
 }
 
+// Four states, and the difference between the last two matters to a maker who
+// is waiting: "we haven't got your details" is their move, "Stripe is checking
+// your details" is not. Collapsing them into one "not ready yet" is how support
+// questions get created.
+//
+// These booleans are a MIRROR of Stripe's answer (migration 034) and are never
+// the authority — the bid gate asks the database. So this can be optimistic and
+// slightly stale without any risk beyond a confusing line of copy, which is why
+// create-connect-onboarding refreshes it on every visit.
+async function renderMakerPayoutStatus(user) {
+  const bar = document.getElementById("payouts");
+  const line = document.getElementById("dash-payout-line");
+  const note = document.getElementById("dash-payout-note");
+  const setupBtn = document.getElementById("dash-payout-setup-btn");
+  const country = document.getElementById("dash-payout-country");
+  if (!bar) return;
+
+  if (!user) { bar.hidden = true; return; }
+
+  const { data: acct } = await window.db.getPayoutAccount(user.id);
+
+  if (!acct) {
+    if (line) line.textContent = "Payouts aren't set up yet.";
+    if (note) note.textContent = "Buyers pay FotosCraft, and we pay you when they confirm delivery. Stripe handles the details — pick where you're paid, it can't be changed later.";
+    if (country) country.hidden = false;
+    if (setupBtn) { setupBtn.hidden = false; setupBtn.textContent = "Set up payouts"; }
+  } else if (!acct.details_submitted) {
+    if (line) line.textContent = "Payout setup is unfinished.";
+    if (note) note.textContent = "Stripe still needs a few details before you can be paid.";
+    if (country) country.hidden = true;
+    if (setupBtn) { setupBtn.hidden = false; setupBtn.textContent = "Finish setup"; }
+  } else if (!acct.payouts_enabled) {
+    if (line) line.textContent = "Stripe is reviewing your details.";
+    // Stripe's own words, when it gave any. Rendered via textContent — this
+    // string comes from an upstream API and is not ours to trust as markup.
+    if (note) {
+      note.textContent = acct.disabled_reason
+        ? `Stripe says: ${acct.disabled_reason}`
+        : "This usually takes a few minutes. You'll be able to bid as soon as it clears.";
+    }
+    if (country) country.hidden = true;
+    if (setupBtn) { setupBtn.hidden = false; setupBtn.textContent = "Check status"; }
+  } else {
+    if (line) line.textContent = "Payouts are active.";
+    if (note) note.textContent = "You'll receive the full price you quote. Payment is released when the buyer confirms delivery, or automatically 14 days after you mark a job sent.";
+    if (country) country.hidden = true;
+    if (setupBtn) { setupBtn.hidden = false; setupBtn.textContent = "Payout settings"; }
+  }
+
+  bar.hidden = false;
+}
+
+// Both "set up" and "payout settings" are the same call — the function decides
+// whether the maker needs onboarding or their Express dashboard, because only
+// the server knows the account's real state.
+async function openPayoutSetup(btn) {
+  const label = btn.textContent;
+  btn.disabled = true;
+  btn.textContent = "Opening…";
+  const country = document.getElementById("dash-payout-country");
+  const { data, error } = await window.db.startPayoutSetup(
+    country && !country.hidden ? country.value : null
+  );
+  if (error || !data?.url) {
+    btn.disabled = false;
+    btn.textContent = label;
+    showToast(error?.message || "Could not open payout setup");
+    return;
+  }
+  // Same-tab, deliberately: Stripe's onboarding sends the maker back to
+  // return_url when they finish, and that round trip only works if they were
+  // never in a popup the browser may have blocked.
+  window.location.href = data.url;
+}
+
 async function openMakerBillingPortal(btn) {
   const label = btn.textContent;
   btn.disabled = true;
@@ -707,6 +810,17 @@ document.addEventListener("DOMContentLoaded", async () => {
     manageBillingBtn.addEventListener("click", () => openMakerBillingPortal(manageBillingBtn));
   }
 
+  const payoutSetupBtn = document.getElementById("dash-payout-setup-btn");
+  if (payoutSetupBtn) {
+    payoutSetupBtn.addEventListener("click", () => openPayoutSetup(payoutSetupBtn));
+  }
+
+  // Stripe sends the maker back to #payouts when onboarding finishes, and to
+  // ...#payouts&refresh=1 when the single-use link expired mid-flow. Either way
+  // the bids tab is the one that has the bar on it — landing on Commissions
+  // after a KYC round trip reads as "did that work?".
+  if (location.hash === "#payouts") switchTab("bids");
+
   function setSignedOutState() {
     LOADING_IDS.forEach((id) => {
       const el = document.getElementById(id);
@@ -717,6 +831,8 @@ document.addEventListener("DOMContentLoaded", async () => {
     });
     const subBar = document.getElementById("dash-sub-status");
     if (subBar) subBar.hidden = true;
+    const payoutBar = document.getElementById("payouts");
+    if (payoutBar) payoutBar.hidden = true;
   }
 
   function clearSignedOutState() {
@@ -756,6 +872,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       }
       clearSignedOutState();
       renderMakerSubStatus(user);
+      renderMakerPayoutStatus(user);
 
       // load() can run more than once for a single sign-in — Supabase emits both
       // INITIAL_SESSION and SIGNED_IN. Every grid below appends, so without this
