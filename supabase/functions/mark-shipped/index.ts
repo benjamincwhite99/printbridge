@@ -130,9 +130,10 @@ const handler = async (req: Request): Promise<Response> => {
   // this is a digital commission that was never asked for one — those close out
   // through "Mark as delivered", not through here.
   // One statement rather than a read then a write. job_id is the PRIMARY KEY of
-  // job_shipments (migration 024), so zero rows returned means exactly one
-  // thing — no row exists — which is the same 409 the separate SELECT produced,
-  // without the round trip or the window between the two.
+  // job_shipments (migration 024), so zero rows now means one of exactly two
+  // things — no row exists, or the row is already shipped — and the branch
+  // below distinguishes them with a single follow-up read rather than widening
+  // the window between a check and a write.
   const { data: shippedRows, error: shipErr } = await supa
     .from("job_shipments")
     .update({
@@ -142,6 +143,12 @@ const handler = async (req: Request): Promise<Response> => {
       updated_at: new Date().toISOString(),
     })
     .eq("job_id", jobId)
+    // Only an unshipped row. `jobs_guard_maker_update()` guards the owner's
+    // payment and derived columns but NOT `status`, so a buyer can PATCH a
+    // `shipped` job back to `in_progress`; without this filter the maker could
+    // then be walked through here again and overwrite the only tracking number
+    // the system holds, plus send the buyer a second "on its way" mail.
+    .is("shipped_at", null)
     .select("job_id");
 
   if (shipErr) {
@@ -150,6 +157,17 @@ const handler = async (req: Request): Promise<Response> => {
   }
 
   if (!shippedRows?.length) {
+    // Distinguish "never had an address" from "already shipped" — both are 409,
+    // but telling a maker to mark an already-shipped job as delivered instead
+    // is the wrong instruction and reads like the feature is broken.
+    const { data: existing } = await supa
+      .from("job_shipments")
+      .select("shipped_at")
+      .eq("job_id", jobId)
+      .maybeSingle();
+    if (existing?.shipped_at) {
+      return json({ error: "This commission is already marked shipped" }, 409);
+    }
     return json({ error: "This commission has no shipping address — mark it delivered instead" }, 409);
   }
 

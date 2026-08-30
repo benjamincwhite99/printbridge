@@ -1211,6 +1211,8 @@ async function invoiceIdForPaymentIntent(pi: string): Promise<string | null> {
     console.error("[stripe-webhook] Resend failed:", await emailRes.text());
   }
 
-  console.log(`[stripe-webhook] Processed: job=${jobId} bid=${bidId} maker=${makerEmail}`);
+  // The address adds nothing the ids do not already give, and function logs
+  // have a wider access boundary than auth.users (service-role only).
+  console.log(`[stripe-webhook] Processed: job=${jobId} bid=${bidId}`);
   return new Response("ok", { status: 200 });
 });

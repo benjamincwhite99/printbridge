@@ -1,7 +1,10 @@
 User-agent: *
 Allow: /
 
-Disallow: /dashboard.html
-Disallow: /create.html
+# Nothing is Disallowed. `dashboard` carries a noindex meta tag, and a page that
+# is blocked from crawling can never be READ to discover that tag — so blocking
+# it here would have been the weaker signal, not the stronger one. `create` was
+# previously disallowed while the sitemap advertised it at priority 0.9; it is
+# the primary conversion page and every other signal said index it.
 
 Sitemap: https://fotoscraft.com/sitemap.xml

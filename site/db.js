@@ -14,6 +14,13 @@ if (_hasSupabase) {
   console.warn("[PrintBridge] Supabase not configured — running in localStorage fallback mode.");
 }
 
+// Seed rows are a local-development convenience and must never reach a visitor.
+// `config.js` failing to deploy is a real, previously-observed outage, and on a
+// public marketplace that outage would render eight invented commissions with
+// prices and bid counts rather than an error. Off the dev host, unconfigured
+// means empty.
+const _seedAllowed = ["localhost", "127.0.0.1", ""].includes(window.location.hostname);
+
 // ── Seed jobs (fallback only — real data lives in Supabase) ──────────────────
 const SEED_JOBS = [
   { id:"pb-001", title:"Custom desk figure from reference photo", description:"6 inch matte resin gift print. Cleanup required around hands, robe folds, and base stability. Reference photo provided.", status:"needs_cleanup", price_min:180, price_max:260, bids_count:3, timeline_days:7, materials:["Resin"], complexity:"complex", region:"North America", created_at:"2026-06-13T14:00:00Z", mesh_stats:"24.6k verts / 49.3k faces", printability:"Needs cleanup", large:true },
@@ -54,7 +61,8 @@ function _applyFilters(jobs, { status, material, sort } = {}) {
   return list;
 }
 
-window.SEED_JOBS = SEED_JOBS;
+// Not exported. Nothing outside this file may reach seed rows: the global was
+// how marketplace.js came to render eight fabricated commissions on any error.
 
 // Re-label a body as application/octet-stream for the two Storage uploads below.
 //
@@ -125,6 +133,7 @@ const db = {
 
   async getJobs({ status, material, sort } = {}) {
     if (!_client) {
+      if (!_seedAllowed) return { data: null, error: new Error("Supabase not configured") };
       const all = [..._localJobs(), ...SEED_JOBS.filter((s) => !_localJobs().find((j) => j.id === s.id))];
       return { data: _applyFilters(all, { status, material, sort }), error: null };
     }
@@ -138,10 +147,14 @@ const db = {
     else if (sort === "bids_desc")      query = query.order("bids_count", { ascending: false });
     else                                query = query.order("created_at", { ascending: false });
     const result = await query;
+    // A failed query returns NO rows, never seed rows. This used to fall back to
+    // SEED_JOBS merged with localStorage, which meant any outage showed visitors
+    // a busy marketplace of eight commissions that do not exist — and a maker
+    // could subscribe to bid on them. Callers must branch on `error` first;
+    // `makers.js` and `marketplace.js` both do.
     if (result.error) {
-      console.warn("[db] getJobs fallback:", result.error.message);
-      const all = [..._localJobs(), ...SEED_JOBS];
-      return { data: _applyFilters(all, { status, material, sort }), error: result.error };
+      console.error("[db] getJobs failed:", result.error.message);
+      return { data: null, error: result.error };
     }
     return result;
   },
@@ -226,6 +239,16 @@ const db = {
       return new Map();
     }
     return new Map((data || []).map((s) => [s.job_id, s]));
+  },
+
+  // Just the ids, for callers that only need "is this mine?". getMyJobs pulls a
+  // bids join and a follow-up shipments query, which is the wrong weight for the
+  // marketplace's own-commission check on every browse.
+  async getMyJobIds(userId) {
+    if (!_client || !userId) return { data: [], error: null };
+    const result = await _client.from("jobs").select("id").eq("owner_id", userId);
+    if (result.error) console.warn("[db] getMyJobIds:", result.error.message);
+    return result;
   },
 
   async getMyJobs(userId) {

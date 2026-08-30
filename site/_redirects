@@ -1,0 +1,5 @@
+# Apex is canonical. Every canonical tag, og:url, and sitemap <loc> on this site
+# names https://fotoscraft.com — but www served its own 200 alongside it, so the
+# whole site existed twice with no signal to search engines about which is real.
+# (HANDOFF.md's note that the apex 308s to www is stale; it does not.)
+https://www.fotoscraft.com/* https://fotoscraft.com/:splat 301

@@ -477,7 +477,8 @@ function initCreatePage() {
     viewerShell: $(".viewer-shell"),
     glbViewer: $("#glb-viewer"),
     glbCanvas: $("#glb-canvas"),
-    viewerBadge: $("#viewer-badge")
+    viewerBadge: $("#viewer-badge"),
+    turntableImg: $("#turntable-img")
   };
 
   // ponytail: the height slider is gone, so one nominal size drives the quote.
@@ -495,7 +496,6 @@ function initCreatePage() {
   let currentStlPath = null;      // storage path behind it, so it can be re-signed
   let currentUploadedFile = null; // File object from model-mode upload
   let currentVideoFile = null;    // File object from video-mode upload
-  let glbPreviewed = false;       // true once the GLB viewer has successfully loaded a model
 
   function setMode(mode) {
     currentMode = mode;
@@ -579,8 +579,10 @@ function initCreatePage() {
     try {
       const viewer = await ensureModelViewer();
       await viewer.load(modelUrl);
-      glbPreviewed = true;
-    } catch {
+    } catch (err) {
+      // Silent before: the badge said "Preview unavailable" and the console said
+      // nothing, so a broken viewer looked identical to a model with no preview.
+      console.error("[create] model preview failed to load:", err);
       refs.viewerBadge.textContent = "Preview unavailable";
     }
   }
@@ -810,11 +812,27 @@ function initCreatePage() {
       refs.heroLead.textContent = "Download the printable file, or set the print spec below and let verified makers bid on it.";
     }
 
-    // The quote and checkout live behind revealOutput(), which also claims the
-    // middle column for the preview. There is no preview, so it is asked for
-    // the panel only — `:not(.has-output)` then lays the sheet out in two
-    // columns instead of leaving a column-shaped hole.
-    revealOutput({ withPreview: false });
+    // Reconstructions emit a clay turntable render, not a GLB, so there is no
+    // interactive viewer to show — but the render is produced, stored on the
+    // job row, and was previously never displayed anywhere, which left the
+    // buyer commissioning a print of an object they had never seen. Show it
+    // when it exists and fall back to the panel-only layout when it does not.
+    const turntableUrl = job.turntable_path
+      ? await window.db.signedUrl(job.turntable_path).catch(() => null)
+      : null;
+    if (turntableUrl && refs.turntableImg) {
+      refs.turntableImg.src = turntableUrl;
+      refs.turntableImg.hidden = false;
+      if (refs.glbViewer) refs.glbViewer.hidden = true;
+      if (refs.viewerBadge) {
+        refs.viewerBadge.textContent = job.badge ? `${job.badge} · ${job.score}/100` : "Model ready";
+      }
+      revealOutput({ withPreview: true });
+    } else {
+      // `:not(.has-output)` lays the sheet out in two columns rather than
+      // leaving a column-shaped hole where the viewer would have been.
+      revealOutput({ withPreview: false });
+    }
     renderDeliveredRecord(job);
     updateRouteAvailability();
   }
@@ -892,7 +910,10 @@ function initCreatePage() {
     currentStlUrl = null;
     currentStlPath = null;
     currentUploadedFile = null;
-    glbPreviewed = false;
+    // Clear any render from a previous run so a new upload never shows the last
+    // model's picture while the new one is still reconstructing.
+    if (refs.turntableImg) { refs.turntableImg.hidden = true; refs.turntableImg.removeAttribute("src"); }
+    if (refs.glbViewer) refs.glbViewer.hidden = false;
 
     if (currentMode === "video") {
       currentVideoFile = file;

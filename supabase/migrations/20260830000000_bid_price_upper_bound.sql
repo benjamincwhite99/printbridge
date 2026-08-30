@@ -1,0 +1,21 @@
+-- Bid price: add the missing upper bound.
+--
+-- `bids_price_positive` (migration 20260727020000) pinned only the floor,
+-- because the risk it was written for was the floor: a bid at or below Stripe's
+-- $0.50 minimum renders as a real offer but can never be checked out.
+--
+-- The ceiling was left open. Stripe rejects a `unit_amount` above 99999999
+-- (999,999.99 in the smallest currency unit), and `create-checkout-session`
+-- builds `unit_amount` straight from this column. The raw exception no longer
+-- reaches the client — that leak was closed at create-checkout-session
+-- index.ts:320-339, which now logs server-side and returns a generic message —
+-- but the failure still lands on a real buyer, at checkout, on a job they have
+-- already decided to pay for. That is the worst possible moment to discover a
+-- bid was never chargeable.
+--
+-- $100,000 is far above any plausible print commission and far below Stripe's
+-- limit, so the row is refused where it is created rather than where it is
+-- charged. There are 0 bids in production at the time of writing, so nothing
+-- is grandfathered and nothing needs backfilling.
+ALTER TABLE bids DROP CONSTRAINT IF EXISTS bids_price_upper_bound;
+ALTER TABLE bids ADD CONSTRAINT bids_price_upper_bound CHECK (price <= 100000);

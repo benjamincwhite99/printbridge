@@ -1,6 +1,12 @@
 // FotosCraft — Supabase Edge Function: email buyer when a bid is placed
 // Triggered via Supabase DB Webhook on INSERT into bids.
-// Deploy:  supabase functions deploy notify-bid-placed
+// Deploy:  supabase functions deploy notify-bid-placed --no-verify-jwt
+//          The flag is REQUIRED. The caller is a Supabase DB webhook, which
+//          sends no JWT — deploying without it makes the platform reject every
+//          call before this file runs, and bid notifications stop silently.
+//          `DB_WEBHOOK_SECRET` below is the entire gate, by design. Omitting
+//          this flag from a deploy comment already caused a real outage in
+//          stripe-webhook on 2026-08-03; it is not a formality.
 // Secret:  supabase secrets set RESEND_API_KEY=re_...
 //          supabase secrets set DB_WEBHOOK_SECRET=<random>
 // Webhook: Supabase Dashboard → Database → Webhooks → New webhook
@@ -164,6 +170,8 @@ Deno.serve(async (req: Request) => {
     return new Response("Email failed", { status: 500 });
   }
 
-  console.log(`[notify-bid-placed] Sent to owner=${ownerEmail} job=${bid.job_id}`);
+  // Job id identifies the recipient for support; the address only puts PII in
+  // a log store with a wider access boundary than auth.users.
+  console.log(`[notify-bid-placed] Sent for job=${bid.job_id}`);
   return new Response("ok", { status: 200 });
 });

@@ -1,4 +1,4 @@
-// SEED_JOBS, STATUS_LABEL, STATUS_CLASS, isActiveMakerSub, safeText, daysAgo defined in db.js / app.js
+// STATUS_LABEL, STATUS_CLASS, isActiveMakerSub, safeText, daysAgo defined in db.js / app.js
 
 // Cleanup hours by complexity (from real freelance benchmarks)
 const CLEANUP_HOURS = { simple: 1.5, moderate: 3.0, complex: 5.0 };

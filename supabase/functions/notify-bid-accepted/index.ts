@@ -192,7 +192,8 @@ const handler = async (req: Request): Promise<Response> => {
     return new Response("Email failed", { status: 500, headers: CORS });
   }
 
-  console.log(`[notify-bid-accepted] Sent to maker=${makerEmail} job=${jobId} bid=${bidId}`);
+  // Ids are enough to trace a delivery; the address is PII in a retained log.
+  console.log(`[notify-bid-accepted] Sent for job=${jobId} bid=${bidId}`);
   return new Response("ok", { status: 200, headers: CORS });
 };
 

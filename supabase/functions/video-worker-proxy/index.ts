@@ -25,6 +25,11 @@ const CORS = {
 const WORKER_BASE_URL = (Deno.env.get("WORKER_BASE_URL") ?? "").replace(/\/+$/, "");
 const WORKER_API_KEY = Deno.env.get("WORKER_API_KEY") ?? "";
 
+// Every body this proxy forwards is small JSON — `{ source_url }` for upload,
+// and `start` builds its own from an allowlist. Nothing legitimate comes close
+// to this, so it is a ceiling on abuse rather than a limit anyone will meet.
+const MAX_FORWARDED_BODY_BYTES = 16 * 1024;
+
 function jsonError(status: number, error: string) {
   return new Response(JSON.stringify({ error }), {
     status,
@@ -397,7 +402,18 @@ const handler = async (req: Request): Promise<Response> => {
       body = JSON.stringify({ input_path: inputUrl.toString(), tier: startTier, run_id: runId });
       workerHeaders.set("content-type", "application/json");
     } else {
-      body = req.body ?? undefined;
+      // `/api/upload` stopped accepting bytes on 2026-08-04 — it takes a small
+      // JSON `{ source_url }` and the browser uploads to Storage itself. This
+      // was still streaming `req.body` straight through unbounded, so an
+      // authenticated caller could push arbitrary volume at the GPU box once a
+      // minute forever, with only the rate limiter between them and the tunnel.
+      // Buffer it instead and refuse anything that is not the small body the
+      // route is documented to take.
+      const raw = await req.text();
+      if (raw.length > MAX_FORWARDED_BODY_BYTES) {
+        return jsonError(413, "Request body too large");
+      }
+      body = raw.length ? raw : undefined;
     }
   }
 

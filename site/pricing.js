@@ -98,13 +98,17 @@ function qtyDiscount(qty) {
 // Estimate solid model volume from longest dimension (cm)
 // Empirical: typical organic models (figurines, props) have solid volume ≈ 0.08 × L³
 // A 15cm figurine → ~270 cm³ solid → ~134g PLA at 30% infill. Aligns with real prints.
-function solidVolumeCm3(sizeCm) {
-  return 0.08 * Math.pow(sizeCm, 3);
-}
+// Defined once in app.js, which loads before this file on pricing.html. A second
+// top-level `function` of the same name does NOT throw — the later one silently
+// wins — so duplicating it here was the same failure mode as PLATFORM_FEE_RATE
+// with none of the noise. Same guard shape as FEE_RATE below.
+const solidVolume = typeof solidVolumeCm3 === "function"
+  ? solidVolumeCm3
+  : (sizeCm) => 0.08 * Math.pow(sizeCm, 3);
 
 function estimateWeightG(sizeCm, materialKey, infillKey) {
   const mat = MATERIAL[materialKey];
-  const vol = solidVolumeCm3(sizeCm);
+  const vol = solidVolume(sizeCm);
   const fill = mat.fdm ? (INFILL_FRACTION[infillKey] || 0.40) : 1.0;
   return vol * mat.density * fill;
 }

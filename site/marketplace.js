@@ -1,26 +1,37 @@
-// SEED_JOBS, STATUS_LABEL, STATUS_CLASS defined in db.js / app.js
+// STATUS_LABEL, STATUS_CLASS defined in db.js / app.js
 
 let jobs = [];
+let loadError = null;
 let activeFilter = "all";
 let activeMaterial = "all";
 let activeSort = "newest";
 let currentJobId = null;
 
+// A failure here shows an honest error, never invented commissions. The old
+// version destructured `error` and then branched on `data` alone, so db.js's
+// seed fallback rendered eight fabricated jobs whenever the query failed, with
+// nothing on screen or in the console to say so. `makers.js` already checks
+// `error` first; this is the same shape.
 async function loadJobs() {
-  const { data, error } = await (window.db || { getJobs: async () => ({ data: null }) })
+  loadError = null;
+  if (!window.db) {
+    console.error("[marketplace] db module not loaded");
+    loadError = new Error("db unavailable");
+    jobs = [];
+    return;
+  }
+  const { data, error } = await window.db
     .getJobs({ status: activeFilter, material: activeMaterial, sort: activeSort });
 
-  if (data) {
-    // db.getJobs already applied filters when using Supabase; for local fallback it also applies them
-    jobs = data;
-  } else {
-    // Pure fallback if db module not loaded
-    jobs = [...(window.SEED_JOBS || [])];
-    try {
-      const stored = JSON.parse(localStorage.getItem("pb_jobs") || "[]");
-      jobs = [...stored, ...jobs];
-    } catch {}
+  if (error) {
+    console.error("[marketplace] job feed unavailable:", error.message);
+    loadError = error;
+    jobs = [];
+    return;
   }
+  // db.getJobs already applied filters when using Supabase; for the local
+  // fallback it applies them too.
+  jobs = data || [];
 }
 
 function filteredJobs() {
@@ -77,7 +88,7 @@ function jobCard(job) {
     <div class="job-meta">
       <span>${fcIcon("banknote")}${priceLabel(job)}</span>
       <span>${safeText(String(job.bids ?? job.bids_count ?? 0))} bid${(job.bids ?? job.bids_count ?? 0) !== 1 ? "s" : ""}</span>
-      <span>${fcIcon("clock")}${safeText(String(job.timeline_days))}d</span>
+      <span>${job.timeline_days ? `${fcIcon("clock")}${safeText(String(job.timeline_days))}d` : ""}</span>
       ${(job.materials || []).map((m) => `<span>${safeText(m)}</span>`).join("")}
     </div>
     <button class="job-view-btn">View details</button>
@@ -104,9 +115,20 @@ async function renderJobs(animate) {
   if (!list.length) {
     const empty = document.createElement("p");
     empty.className = "no-jobs-msg";
-    // Fixed string, no interpolation — safe to build as markup so it can carry
-    // the same mark the makers feed uses for its own empty state.
-    empty.innerHTML = `${fcIcon("search")}<span>No jobs match the current filters.</span>`;
+    // Three distinct states, because they ask for three different reactions:
+    // the feed is down (retry), the filters exclude everything (clear them), or
+    // nothing has been posted yet (which is what most first visitors will see
+    // at launch, and blaming filters nobody set reads as a broken page).
+    const filtered = activeFilter !== "all" || activeMaterial !== "all";
+    // Fixed strings, no interpolation — safe to build as markup so each can
+    // carry the same mark the makers feed uses for its own empty state.
+    if (loadError) {
+      empty.innerHTML = `${fcIcon("triangle-alert")}<span>Couldn't load commissions just now. Refresh to try again.</span>`;
+    } else if (filtered) {
+      empty.innerHTML = `${fcIcon("search")}<span>No jobs match the current filters.</span>`;
+    } else {
+      empty.innerHTML = `${fcIcon("inbox")}<span>No open commissions yet. New ones appear here as buyers post them.</span>`;
+    }
     grid.appendChild(empty);
     window.FigureSheet?.draw?.(empty);
     return;
@@ -173,7 +195,10 @@ function populateDetail(job) {
   panel.querySelector(".detail-job-desc").textContent = job.description;
   panel.querySelector(".detail-price").textContent = priceLabel(job);
   panel.querySelector(".detail-bids").textContent = `${job.bids_count} bid${job.bids_count !== 1 ? "s" : ""}`;
-  panel.querySelector(".detail-timeline").textContent = `${job.timeline_days} days`;
+  // `timeline_days` is nullable and only the UI hard-codes a default, so a row
+  // inserted straight through the API renders "null days" without this.
+  panel.querySelector(".detail-timeline").textContent =
+    job.timeline_days ? `${job.timeline_days} days` : "Not specified";
   panel.querySelector(".detail-materials").textContent = job.materials.join(", ");
   panel.querySelector(".detail-complexity").textContent =
     job.complexity.charAt(0).toUpperCase() + job.complexity.slice(1);
@@ -194,6 +219,19 @@ function populateDetail(job) {
 // browser decides is only a suggestion.
 
 let makerProfile = null;   // the signed-in user's maker_profiles row, or null
+let ownJobIds = new Set();  // ids of commissions the signed-in user posted
+
+// `public_jobs` deliberately carries no `owner_id` — migration 006b dropped the
+// world-readable `jobs` policy precisely because it leaked columns wholesale, so
+// the browse feed cannot say who owns a row and must not start. The buyer's own
+// job ids are already theirs to read, so ask for those instead and match on id.
+async function refreshOwnJobIds() {
+  const user = window.auth?.getUser();
+  if (!user || !window.db?.isCloud) { ownJobIds = new Set(); return ownJobIds; }
+  const { data, error } = await window.db.getMyJobIds(user.id);
+  ownJobIds = error || !data ? new Set() : new Set(data.map((j) => j.id));
+  return ownJobIds;
+}
 
 async function refreshMakerProfile() {
   const user = window.auth?.getUser();
@@ -207,15 +245,19 @@ async function refreshMakerProfile() {
   return makerProfile;
 }
 
-// "form" | "gate" | "submitted" — exactly one of the three panels is visible.
+// "form" | "gate" | "own" | "submitted" — exactly one panel is visible.
 function applyBidState(state) {
   const panel = document.getElementById("job-detail");
   if (!panel) return;
   const user = window.auth?.getUser();
-  if (state === "form" && user && !makerProfile) state = "gate";
+  // Own-commission wins over the profile gate: telling a buyer to set up a maker
+  // profile so they can bid on their own job is the wrong instruction entirely.
+  if (state === "form" && user && currentJobId && ownJobIds.has(currentJobId)) state = "own";
+  else if (state === "form" && user && !makerProfile) state = "gate";
 
   panel.querySelector(".bid-form-wrap").hidden    = state !== "form";
   panel.querySelector(".bid-gate-msg").hidden     = state !== "gate";
+  panel.querySelector(".bid-own-msg").hidden      = state !== "own";
   panel.querySelector(".bid-submitted-msg").hidden = state !== "submitted";
 
   const nameField = document.getElementById("bid-name");
@@ -361,10 +403,10 @@ document.addEventListener("DOMContentLoaded", async () => {
   // the gate — otherwise the panel keeps showing "Sign in to bid" to someone
   // who is now signed in with a profile.
   window.auth?.onAuthChange(async () => {
-    await refreshMakerProfile();
+    await Promise.all([refreshMakerProfile(), refreshOwnJobIds()]);
     if (currentJobId) applyBidState("form");
   });
-  await refreshMakerProfile();
+  await Promise.all([refreshMakerProfile(), refreshOwnJobIds()]);
 
   document.getElementById("detail-close").addEventListener("click", closeDetail);
   document.getElementById("detail-overlay").addEventListener("click", closeDetail);

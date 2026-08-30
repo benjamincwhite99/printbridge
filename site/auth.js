@@ -136,11 +136,17 @@ const auth = (() => {
         const submit = document.getElementById("auth-submit");
         const note = document.getElementById("auth-note");
         const pwInput = document.getElementById("auth-password");
+        // The heading names the dialog for screen readers (aria-labelledby), so
+        // leaving it on "Sign in" while the form says "Create account" misnames
+        // the dialog as well as reading wrong.
+        const title = document.getElementById("auth-modal-title");
         if (tab === "signin") {
+          if (title) title.textContent = "Sign in to FotosCraft";
           submit.textContent = "Sign in";
           pwInput.autocomplete = "current-password";
           note.innerHTML = `New to FotosCraft? <button class="auth-link" data-tab="signup">Create an account</button>`;
         } else {
+          if (title) title.textContent = "Create your FotosCraft account";
           submit.textContent = "Create account";
           pwInput.autocomplete = "new-password";
           note.innerHTML = `Already have an account? <button class="auth-link" data-tab="signin">Sign in</button>`;

@@ -19,10 +19,31 @@ registered and enforcing signatures, and a full sandbox purchase drove the job t
 1. Go live in Stripe: set `STRIPE_SECRET_KEY=sk_live_...` on the edge function and
    re-create the webhook destination in live mode with its new `whsec_`.
 
-**Known open bugs found by that run** — see the verification doc for detail:
-- CSP `connect-src` is missing `blob:`, so the uploaded-model 3D preview never renders
-- `makers.js` serves a fabricated matched-jobs feed and hides real commissions
-- `dashboard.js` duplicates every card when you sign in from the dashboard
+**Known open bugs found by that run — ALL THREE ARE FIXED (verified 2026-08-30):**
+- ~~CSP `connect-src` missing `blob:`~~ — `blob:` is present in `site/_headers`.
+- ~~`makers.js` fabricated matched-jobs feed~~ — `makers.js` checks `error` and
+  returns `[]`. (`marketplace.js` had the *same* bug through `db.getJobs`'s seed
+  fallback until 2026-08-30; both are closed now and `getJobs` no longer returns
+  seed rows on an error at all.)
+- ~~`dashboard.js` duplicates every card~~ — re-entrancy guard + `replaceChildren()`.
+
+> **Corrections (2026-08-30).** Several claims below are stale; treat these as
+> authoritative instead:
+> - **The apex is canonical, not www.** `fotoscraft.com` serves 200 directly and
+>   does *not* 308 to www. Every canonical tag, `og:url` and sitemap `<loc>` names
+>   the apex, and `site/_redirects` now sends `www → apex` 301. All canonical URLs
+>   are extensionless (`/create`, not `/create.html`) because that is what
+>   Cloudflare Pages actually serves.
+> - **There is no preview-before-pay gate.** The `glbPreviewed` flag was set and
+>   reset but never read in any condition — dead code, now removed. Video
+>   reconstructions emit no GLB at all; they emit a clay turntable render, which
+>   is now displayed on `create.html` (it was generated and stored on
+>   `video_jobs.turntable_path` and shown nowhere).
+> - **The photo/TripoSR worker is gone.** `create.html` offers Video and Model
+>   only, and the worker is `omegaworker-v05` on Modal — not `localhost:8787`.
+>   Anything below describing a local worker or a "photo path" is historical.
+> - **Maker payouts still do not exist.** No Stripe Connect, no transfers, while
+>   `terms.html` already promises makers "You receive the full price you quoted."
 
 ---
 
@@ -278,7 +299,9 @@ Buyer: dashboard.html → My Commissions
 - [x] Maker download button + Mark as Delivered flow
 - [x] Buyer Confirm Complete flow
 - [x] Share card on completed orders (buildShareCard — copy link + Post on X)
-- [x] Preview-before-pay gate (glbPreviewed flag — blocks checkout until GLB renders in viewer)
+- [ ] ~~Preview-before-pay gate (glbPreviewed flag)~~ — **this was never enforced.**
+      The flag was written and never read; removed 2026-08-30. What ships instead is
+      the clay turntable render on `create.html`, plus the quality score/badge.
 - [x] PostHog analytics wired (commission_submitted, bid_placed, checkout_started, delivery_confirmed)
 - [x] FAQ page live (faq.html — 16 Q&As, FAQPage JSON-LD, in sitemap, linked from all footers + homepage + pricing)
 - [x] XSS mitigated across all pages
@@ -308,18 +331,47 @@ Buyer: dashboard.html → My Commissions
       The clawback code is DEPLOYED but Stripe does not deliver these, so it never runs and
       never errors — it looks healthy while doing nothing. Without it, a customer can buy
       credits, spend them on GPU time, and charge back with no control at all.
-- [ ] **Stripe live key** — get `pk_live_...` from Stripe Dashboard → Developers → API keys → update `stripeKey` in `site/config.js` → push.
-      Note `site/config.js`'s `stripeKey` is currently **dead config** — the site redirects
-      to Stripe Checkout and never loads Stripe.js, so nothing reads it. The value that
-      actually matters at launch is the **secret** key on the edge function
-      (`supabase secrets set STRIPE_SECRET_KEY=sk_live_...`), plus re-creating the webhook
-      destination in live mode and setting the new `whsec_`.
+- [ ] **Go live in Stripe — ONE ATOMIC STEP, not one key.** A live secret key with
+      test price ids gives 503 at checkout and 500s on `invoice.paid`, so these land
+      together or not at all:
+      1. `supabase secrets set STRIPE_SECRET_KEY=sk_live_...`
+      2. Create **live-mode Price objects** and re-point `STRIPE_PRICE_HOBBY`,
+         `STRIPE_PRICE_SHOP`, `STRIPE_PRICE_STUDIO`. These three are missing from the
+         "Secrets required" table below (it predates subscriptions) and from
+         `.gitignore`'s "all eight edge-function secrets" comment — rotating from
+         either list alone misses four secrets.
+      3. Create the **live webhook endpoint** — a separate object that inherits
+         nothing — with all seven events, plus the Connect events once payouts ship.
+         Set the new `STRIPE_WEBHOOK_SECRET`.
+      4. Create the **live-mode billing portal configuration** (Dashboard → Settings
+         → Billing → Customer portal, saved once *per mode*). Without it,
+         `billingPortal.sessions.create` 500s for every subscriber. Previously on no
+         checklist anywhere.
+      5. Set Billing → **"If all retries fail"** to *cancel* or *mark unpaid*.
+         `has_active_maker_sub()` admits `past_due`, so on the default setting a maker
+         whose card dies keeps bidding forever. Dashboard-only, no API write.
+      6. Split the three plans into **three Stripe products** — the portal rejects
+         three monthly prices on one product, so self-serve plan switching is broken
+         until this is done. Free now at zero subscribers.
+      7. Delete `stripeKey` from `site/config.js` rather than swapping it: it is read
+         by nothing (checkout is a top-level redirect; Stripe.js is never loaded) and
+         has repeatedly cost audit time.
 - [x] End-to-end test — DONE 2026-07-30. Full loop driven in a real browser with two
       accounts: commission → bid → accept → Stripe checkout (sandbox 4242) → webhook →
       `in_progress` → maker downloads signed file → `delivered` → `complete`. All three
       transactional emails delivered and rendered. See `docs/E2E-VERIFICATION-2026-07-30.md`
       for the phase-by-phase record and the findings it turned up.
+- [ ] **Stripe Connect / maker payouts** — does not exist, and `terms.html` already
+      promises makers the full quoted price. See the pre-launch plan's Phase 2.
+- [ ] **Supply** — production holds 1 maker profile, 0 bids and 5 users, all owner
+      test accounts (checked 2026-08-30). A public marketplace launched into this
+      returns zero bids on every commission. Longest-lead item; start now.
+- [ ] **Run the video path end to end** — `VIDEO-FLOW-HANDOFF.md §7`'s seven checks
+      have still never executed, and the last production attempt (2026-08-09) failed.
 - [ ] Google Search Console — verify domain (DNS TXT), submit sitemap, request indexing per page. Do LAST.
+      (`robots.txt` no longer Disallows `/create`, and the sitemap now lists
+      extensionless apex URLs plus `/privacy` and `/terms` — fixed 2026-08-30, so the
+      sitemap and robots no longer contradict each other.)
 
 ---
 
