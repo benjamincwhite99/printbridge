@@ -1,5 +1,26 @@
-# Apex is canonical. Every canonical tag, og:url, and sitemap <loc> on this site
-# names https://fotoscraft.com — but www served its own 200 alongside it, so the
-# whole site existed twice with no signal to search engines about which is real.
-# (HANDOFF.md's note that the apex 308s to www is stale; it does not.)
-https://www.fotoscraft.com/* https://fotoscraft.com/:splat 301
+# INTENTIONALLY EMPTY OF HOST RULES — read this before adding one.
+#
+# Cloudflare Pages matches `_redirects` sources against the request PATH only.
+# A source written as a full origin, e.g.
+#
+#   https://www.fotoscraft.com/* https://fotoscraft.com/:splat 301
+#
+# never matches anything, because Pages compares the rule against `/create`, not
+# against `https://www.fotoscraft.com/create`. Pages still CONSUMES the file
+# (requesting /_redirects returns 404, not the file), so it looks deployed and
+# does nothing. That exact rule was added and verified inert on 2026-08-30.
+#
+# The apex is canonical: every canonical tag, og:url and sitemap <loc> names
+# https://fotoscraft.com. Redirecting www to it has to happen at the ZONE level,
+# above Pages:
+#
+#   Cloudflare dashboard -> fotoscraft.com -> Rules -> Redirect Rules -> Create
+#     If:   hostname equals www.fotoscraft.com
+#     Then: dynamic redirect, 301,
+#           concat("https://fotoscraft.com", http.request.uri.path)
+#           preserve query string
+#
+# Leave www as a Pages custom domain — the zone rule runs first, so links already
+# pointing at www keep working through the 301 instead of breaking.
+#
+# Path-only redirects (e.g. `/old /new 301`) DO work here and belong in this file.
