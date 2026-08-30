@@ -781,6 +781,69 @@ else
   ok "anon INSERT and unfiltered DELETE on job_shipments both refused (delete http $ship_del)"
 fi
 
+# ── #44 #45 #46 (Connect payouts, migrations 034/035) ────────────────────────
+# maker_payout_accounts links a real person to a real Stripe account that real
+# money moves through. Same two-part shape as #32/#33 and for the same reason:
+# a combined check goes green while the privilege is still held.
+echo
+echo "#44 anon must not read maker_payout_accounts"
+pay_anon=$(curl -s "$URL/rest/v1/maker_payout_accounts?select=*&limit=5" \
+  -H "apikey: $KEY" -H "Authorization: Bearer $KEY")
+# `[]` IS NOT A PASS, and this is not pedantry — it was caught here. Control-
+# tested on 2026-08-30 by granting anon SELECT: this check went green anyway,
+# because the table has no rows yet and an empty table answers `[]` whether the
+# privilege is held or not. It would have stayed green until the first maker
+# onboarded, which is the exact moment nobody re-reads a passing check.
+#
+# The design REVOKEs all from anon (migration 034), so the only correct answer
+# is a privilege refusal. `[]` means the probe could not tell, and says so.
+if echo "$pay_anon" | grep -q '"stripe_account_id"'; then
+  bad "ANON CAN READ CONNECTED ACCOUNTS — every maker's Stripe account id is public: $(echo "$pay_anon" | head -c 160)"
+elif echo "$pay_anon" | grep -q 'permission denied\|42501'; then
+  ok "anon is refused maker_payout_accounts outright (42501)"
+elif [ "$pay_anon" = "[]" ]; then
+  bad "#44 PROVED NOTHING — empty result. An empty table answers [] whether or not anon holds SELECT; expected a 42501 privilege refusal. If the table is genuinely empty, re-run once a maker exists, but do not read this as a pass."
+else
+  bad "unexpected response reading maker_payout_accounts as anon: $(echo "$pay_anon" | head -c 160)"
+fi
+
+echo
+echo "#45 anon must hold no write privilege on maker_payout_accounts"
+# A forged row here is the whole game: payouts_enabled is what the bid gate
+# reads, and stripe_account_id is where release-payout sends the transfer.
+# Writing either would let an attacker be paid for someone else's work.
+pay_ins=$(curl -s -X POST "$URL/rest/v1/maker_payout_accounts" \
+  -H "apikey: $KEY" -H "Authorization: Bearer $KEY" -H "Content-Type: application/json" \
+  -d '{"user_id":"00000000-0000-0000-0000-000000000000","stripe_account_id":"acct_probe045","payouts_enabled":true}')
+pay_patch=$(curl -s -o /dev/null -w '%{http_code}' -X PATCH "$URL/rest/v1/maker_payout_accounts?payouts_enabled=eq.false" \
+  -H "apikey: $KEY" -H "Authorization: Bearer $KEY" -H "Content-Type: application/json" \
+  -d '{"payouts_enabled":true}')
+if echo "$pay_ins" | grep -q '"stripe_account_id"'; then
+  bad "ANON INSERTED A CONNECTED ACCOUNT — an attacker can point a payout at their own Stripe account: $(echo "$pay_ins" | head -c 160)"
+elif [ "$pay_patch" = "200" ] || [ "$pay_patch" = "204" ]; then
+  bad "ANON PATCH ON maker_payout_accounts RETURNED $pay_patch — anyone can switch payouts_enabled on and pass the bid gate"
+else
+  ok "anon INSERT and PATCH on maker_payout_accounts both refused (patch http $pay_patch)"
+fi
+
+echo
+echo "#46 anon must not call has_payout_account (it is a can-this-person-be-paid oracle)"
+# Same class as #38's has_active_maker_sub probe, and the same trap: calling it
+# with WRONG parameter names returns PGRST202 "function not found", which looks
+# like a pass and is not one. Use the real signature.
+pay_rpc=$(curl -s -X POST "$URL/rest/v1/rpc/has_payout_account" \
+  -H "apikey: $KEY" -H "Authorization: Bearer $KEY" -H "Content-Type: application/json" \
+  -d '{"p_user_id":"00000000-0000-0000-0000-000000000000"}')
+if echo "$pay_rpc" | grep -q 'PGRST202'; then
+  bad "#46 PROVED NOTHING — PGRST202 means the signature was wrong, not that the function is locked down. Fix the probe."
+elif echo "$pay_rpc" | grep -q '42501\|permission denied'; then
+  ok "anon is refused has_payout_account (42501, correct signature)"
+elif echo "$pay_rpc" | grep -qi 'true\|false'; then
+  bad "ANON CAN CALL has_payout_account — payout status for any user id is readable with the published key: $(echo "$pay_rpc" | head -c 160)"
+else
+  bad "unexpected response calling has_payout_account as anon: $(echo "$pay_rpc" | head -c 160)"
+fi
+
 # ── #37–#42 (maker subscriptions, migrations 029/030/031) ────────────────────
 # The subscription surface was verified by hand at deploy time and by hand only,
 # which means nothing re-checks it. These pin that verification.
