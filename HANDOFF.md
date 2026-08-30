@@ -361,8 +361,27 @@ Buyer: dashboard.html → My Commissions
       `in_progress` → maker downloads signed file → `delivered` → `complete`. All three
       transactional emails delivered and rendered. See `docs/E2E-VERIFICATION-2026-07-30.md`
       for the phase-by-phase record and the findings it turned up.
-- [ ] **Stripe Connect / maker payouts** — does not exist, and `terms.html` already
-      promises makers the full quoted price. See the pre-launch plan's Phase 2.
+- [x] **Stripe Connect / maker payouts** — BUILT 2026-08-30 (separate charges +
+      transfers, escrow released on buyer confirm, 14-day auto-release). Schema
+      migrations 034/035, functions `create-connect-onboarding` + `release-payout`,
+      payout bar at `dashboard#payouts`, terms rewritten to match. Remaining
+      OPERATOR steps before it can carry money:
+      1. **Enable Connect on the platform account** (Stripe → Connect → Get started)
+         and complete the platform profile. Nothing in the repo can do this, and
+         without it `accounts.create` fails and the only symptom is a 500.
+      2. **Subscribe `account.updated`** on the webhook endpoint — that is now the
+         EIGHTH event, and like the other seven an unsubscribed event is not an
+         error, it is a branch that silently never runs. Without it a maker whose
+         payouts get disabled keeps passing the bid gate.
+      3. **Schedule the auto-release sweep**: run `supabase/cron/release-payout-sweep.sql`
+         BY HAND in the SQL editor with the real `POLLER_SECRET`. It is deliberately
+         not a migration — a `db push` would schedule a job posting the literal
+         placeholder, take a 401, and fail silently forever while cron history
+         shows it running. Without the sweep, escrow is a one-way door.
+      4. **Arm the gate LAST**, after makers are actually onboarded:
+         `update platform_flags set bid_requires_payout_account = true where id = 1;`
+         Arming it with zero connected accounts stops every bid.
+      5. Test the KYC friction yourself end to end before depending on it for supply.
 - [ ] **Supply** — production holds 1 maker profile, 0 bids and 5 users, all owner
       test accounts (checked 2026-08-30). A public marketplace launched into this
       returns zero bids on every commission. Longest-lead item; start now.
