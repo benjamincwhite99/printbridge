@@ -60,8 +60,8 @@
 # The two lines below are the record of what is vendored. update-supabase-js.sh
 # rewrites them; do not hand-edit, and do not reformat them — the script matches
 # on this exact shape.
-#   supabase-js: 2.117.3
-#   sha384: BWcjm9OdFth9TbhCxZPdm+gAOUMAzQy9nmTs12ioXdCcbVnJaPMn+fMUoQCLt60R
+#   supabase-js: 2.118.0
+#   sha384: TcHRA3zBbn+Lexh5n+Oil4guNPOS3rjNDpGRAN46u/s/mB2IZ50ceC6TYDU2yvgK
 #
 # Upgrading is automated: .github/workflows/update-supabase-js.yml runs weekly,
 # and the script refuses to write anything that is not a 2.x release which
