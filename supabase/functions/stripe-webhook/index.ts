@@ -26,6 +26,11 @@
 //                   customer.subscription.deleted
 //                   account.updated            (Connect, migration 034)
 //
+// account.updated goes on a SECOND endpoint created with connect=true (same
+// URL, that one event), with its whsec_ in STRIPE_CONNECT_WEBHOOK_SECRET. On the
+// platform endpoint it only ever reports the platform's own account. Test mode:
+// created 2026-10-25. Live mode needs its own pair of endpoints.
+//
 // All eight, not just the first. Each of the other six is the sole trigger for
 // a branch below, so an unsubscribed event does not fail — it makes that branch
 // dead code that logs nothing and never errors. That is how the clawback path
@@ -339,12 +344,23 @@ Deno.serve(async (req: Request) => {
     return new Response("Webhook secret not configured", { status: 503 });
   }
 
+  // account.updated for a maker's Express account is a CONNECTED-account event,
+  // and Stripe delivers those only to an endpoint created with connect=true —
+  // subscribing it on the platform endpoint above is accepted and never fires.
+  // That Connect endpoint is a separate object with its own whsec_, so both
+  // secrets are tried. Optional: unset just means no Connect endpoint yet.
+  const connectSecret = Deno.env.get("STRIPE_CONNECT_WEBHOOK_SECRET") ?? "";
   let event: Stripe.Event;
   try {
     event = await stripe.webhooks.constructEventAsync(body, sig, webhookSecret);
   } catch (err) {
-    console.error("[stripe-webhook] Signature verification failed:", err);
-    return new Response("Invalid signature", { status: 400 });
+    try {
+      if (!connectSecret) throw err;
+      event = await stripe.webhooks.constructEventAsync(body, sig, connectSecret);
+    } catch (err2) {
+      console.error("[stripe-webhook] Signature verification failed:", err2);
+      return new Response("Invalid signature", { status: 400 });
+    }
   }
 
   // Money going backwards. Handled before the `completed` gate below, which

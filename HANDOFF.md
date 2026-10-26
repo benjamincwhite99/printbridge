@@ -369,11 +369,21 @@ Buyer: dashboard.html → My Commissions
       1. **Enable Connect on the platform account** (Stripe → Connect → Get started)
          and complete the platform profile. Nothing in the repo can do this, and
          without it `accounts.create` fails and the only symptom is a 500.
-      2. **Subscribe `account.updated`** on the webhook endpoint — that is now the
-         EIGHTH event, and like the other seven an unsubscribed event is not an
-         error, it is a branch that silently never runs. Without it a maker whose
-         payouts get disabled keeps passing the bid gate.
-      3. **Schedule the auto-release sweep**: run `supabase/cron/release-payout-sweep.sql`
+      2. **TEST MODE DONE 2026-10-25:** Connect endpoint `we_1UUcFoJyxvg6iKfnulBmCaXJ`
+         (account.updated, connect=true), secret set, stripe-webhook deployed; proven with a
+         control (404 URL -> pending 1, real URL -> pending 0). **Live mode needs its own.**
+         **`account.updated` needs its OWN endpoint with `connect=true`** (corrected
+         2026-10-25 — the original instruction here was wrong). Makers are Express
+         accounts, so their account.updated is a connected-account event, and
+         Stripe never delivers those to the platform endpoint: subscribing it there
+         is accepted and silently never fires. Create a second endpoint, same URL,
+         `connect=true`, event `account.updated`, and put its whsec_ in
+         `STRIPE_CONNECT_WEBHOOK_SECRET` (stripe-webhook tries both secrets).
+         Without it a maker whose payouts get disabled keeps passing the bid gate.
+      3. ~~Schedule the auto-release sweep~~ **DONE 2026-10-25** in production
+         (`release-payout-sweep`, 02:23 daily; secret copied server-side from the
+         video-job-poller job; proof call returned 200 `{"due":0,"released":0}`).
+         Original instructions: run `supabase/cron/release-payout-sweep.sql`
          BY HAND in the SQL editor with the real `POLLER_SECRET`. It is deliberately
          not a migration — a `db push` would schedule a job posting the literal
          placeholder, take a 401, and fail silently forever while cron history
@@ -385,9 +395,11 @@ Buyer: dashboard.html → My Commissions
 - [ ] **Supply** — production holds 1 maker profile, 0 bids and 5 users, all owner
       test accounts (checked 2026-08-30). A public marketplace launched into this
       returns zero bids on every commission. Longest-lead item; start now.
-- [ ] **Run the video path end to end** — `VIDEO-FLOW-HANDOFF.md §7`'s seven checks
+- [x] **Video path ran end to end from the live site 2026-10-25** — job `fc-2a959c46…`, phoenix orbit, 100/100 Excellent, STL + turntable, ~18 min. The run's page exposed a layout bug (sticky brief covering the required description field on `?videoJob=`), fixed in figure-sheet.css v31, deployed 2026-10-25. Still need a success RATE over 10–20 varied objects. Original note:
+      **Run the video path end to end** — `VIDEO-FLOW-HANDOFF.md §7`'s seven checks
       have still never executed, and the last production attempt (2026-08-09) failed.
-- [ ] **Redirect www -> apex (Cloudflare dashboard, ~2 min).** Both hostnames
+- [x] **DONE 2026-10-25** — zone Redirect Rule `www to apex (canonical host)`: `https://www.fotoscraft.com/*` -> 301 `https://fotoscraft.com/${1}`, query string preserved; verified with curl (path + query survive, apex still 200). Original note:
+      **Redirect www -> apex (Cloudflare dashboard, ~2 min).** Both hostnames
       currently serve 200, so the whole site exists twice with no canonical signal.
       This CANNOT be done in `site/_redirects` — Pages matches on path, not host, so
       a full-URL source is silently inert (tried and verified inert 2026-08-30; see
@@ -396,7 +408,8 @@ Buyer: dashboard.html → My Commissions
       301 to `concat("https://fotoscraft.com", http.request.uri.path)`, preserve
       query string. Leave www as a Pages custom domain so existing links 301 rather
       than break. **Do this before Google Search Console below.**
-- [ ] **DMARC `rua=`.** `_dmarc.fotoscraft.com` is `v=DMARC1; p=none;` with no
+- [x] **DONE 2026-10-25** — Cloudflare DMARC Management enabled; record is now `v=DMARC1; p=none; rua=mailto:…@dmarc-reports.cloudflare.net;` (reports in dash → Email → DMARC Management). Original note:
+      **DMARC `rua=`.** `_dmarc.fotoscraft.com` is `v=DMARC1; p=none;` with no
       reporting address, so the staged p=none -> p=quarantine rollout has never had
       any data to act on. One TXT record change.
 - [ ] Google Search Console — verify domain (DNS TXT), submit sitemap, request indexing per page. Do LAST.

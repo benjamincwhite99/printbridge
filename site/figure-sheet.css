@@ -2257,7 +2257,15 @@
   border-radius: var(--radius);
   background: var(--sheet);
 }
+/* Static, always. The header above says the preview is hidden here, and the
+   layout leaned on `:not(.has-output)` to switch sticky off — but since the
+   turntable render (2026-08-30) a delivered model DOES set .has-output, so the
+   brief stayed `position: sticky` in a one-column card and slid over the
+   preview on scroll, burying the required "What is it" field under the image.
+   Found by the first live end-to-end run, 2026-10-25. */
+.fs.is-delivered-model .studio-layout > * { position: static; }
 .fs.is-delivered-model .control-panel,
+.fs.is-delivered-model .model-panel,
 .fs.is-delivered-model .quote-panel {
   border: 0;
   border-radius: 0;
